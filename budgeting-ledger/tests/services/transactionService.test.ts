@@ -55,6 +55,91 @@ describe('transactionService', () => {
     });
   });
 
+  describe('addTransactions (all or nothing)', () => {
+    const valid = { amount: 10, type: 'expense' as const, date: '2026-03-15' };
+
+    it('stores every item and returns their ids in order', () => {
+      const a = makeCategory();
+      const b = makeCategory();
+      const ids = transactionService.addTransactions([
+        { ...valid, amount: 3.5, categoryId: a, note: 'first' },
+        { ...valid, amount: 6.5, categoryId: b },
+      ]);
+      expect(ids).toHaveLength(2);
+      expect(transactionRepository.getById(ids[0])).toMatchObject({ amount: 3.5, categoryId: a, note: 'first' });
+      expect(transactionRepository.getById(ids[1])).toMatchObject({ amount: 6.5, categoryId: b });
+      expect(ids[1]).not.toBe(ids[0]);
+    });
+
+    it('an empty list does nothing and returns an empty list', () => {
+      expect(transactionService.addTransactions([])).toEqual([]);
+      expect(countRows('transactions')).toBe(0);
+    });
+
+    it('saves nothing when any item is invalid, even the last one, and says why', () => {
+      const cat = makeCategory();
+      expect(() =>
+        transactionService.addTransactions([
+          { ...valid, categoryId: cat },
+          { ...valid, categoryId: cat },
+          { ...valid, amount: 0, categoryId: cat },
+        ])
+      ).toThrow('Amount must be a positive number.');
+      expect(countRows('transactions')).toBe(0);
+    });
+
+    it('uses the same checks as addTransaction: type, date and category', () => {
+      expect(() => transactionService.addTransactions([{ ...valid }, { ...valid, type: 'transfer' as any }])).toThrow(
+        "Type must be 'income' or 'expense'."
+      );
+      expect(() => transactionService.addTransactions([{ ...valid }, { ...valid, date: 'nope' }])).toThrow(
+        'Date must be a valid ISO string.'
+      );
+      expect(() => transactionService.addTransactions([{ ...valid }, { ...valid, categoryId: 999 }])).toThrow(
+        'Category with id 999 does not exist.'
+      );
+      expect(countRows('transactions')).toBe(0);
+    });
+
+    it('validates before it writes anything (no transaction is even opened for invalid input)', () => {
+      const execSync = jest.spyOn(db, 'execSync');
+      expect(() => transactionService.addTransactions([{ ...valid, amount: -1 }])).toThrow();
+      expect(execSync).not.toHaveBeenCalled();
+    });
+
+    it('rolls everything back and rethrows when an insert fails part way', () => {
+      const cat = makeCategory();
+      const create = transactionRepository.create;
+      let calls = 0;
+      jest.spyOn(transactionRepository, 'create').mockImplementation((t) => {
+        calls += 1;
+        if (calls === 3) throw new Error('insert failed');
+        return create(t);
+      });
+      expect(() =>
+        transactionService.addTransactions([
+          { ...valid, categoryId: cat },
+          { ...valid, categoryId: cat },
+          { ...valid, categoryId: cat },
+        ])
+      ).toThrow('insert failed');
+      expect(calls).toBe(3);
+      expect(countRows('transactions')).toBe(0);
+      // The database transaction was closed: starting a new one works.
+      expect(() => db.execSync('BEGIN TRANSACTION')).not.toThrow();
+      db.execSync('ROLLBACK');
+    });
+
+    it('leaves earlier transactions alone when it fails', () => {
+      makeTransaction({ note: 'already there' });
+      jest.spyOn(transactionRepository, 'create').mockImplementation(() => {
+        throw new Error('insert failed');
+      });
+      expect(() => transactionService.addTransactions([valid])).toThrow('insert failed');
+      expect(countRows('transactions')).toBe(1);
+    });
+  });
+
   describe('updateTransaction', () => {
     it('changes the given fields and keeps the rest', () => {
       const cat = makeCategory();

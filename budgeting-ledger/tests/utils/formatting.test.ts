@@ -18,6 +18,23 @@ describe('parseMaybeDate', () => {
     expect(parseMaybeDate('not a date')).toBeNull();
     expect(parseMaybeDate('')).toBeNull();
   });
+
+  it('reads a date-only string as the local midnight of that day, in every time zone', () => {
+    // new Date('2026-03-15') would be UTC midnight: the evening of the 14th in Los Angeles
+    expect(parseMaybeDate('2026-03-15')).toEqual(new Date(2026, 2, 15));
+    expect(parseMaybeDate('2026-03-01')).toEqual(new Date(2026, 2, 1));
+    expect(parseMaybeDate('2025-12-31')).toEqual(new Date(2025, 11, 31));
+  });
+
+  it('keeps reading a date with a time part as before (local without a zone, exact with one)', () => {
+    expect(parseMaybeDate('2026-03-15T10:30:00')).toEqual(new Date(2026, 2, 15, 10, 30));
+    expect(parseMaybeDate('2026-03-15T10:30:00+02:00')?.toISOString()).toBe('2026-03-15T08:30:00.000Z');
+  });
+
+  it('still returns null for a date-only string that is not a real calendar date', () => {
+    expect(parseMaybeDate('2026-13-45')).toBeNull();
+    expect(parseMaybeDate('2026-00-10')).toBeNull();
+  });
 });
 
 describe('formatRelativeDate', () => {
@@ -34,6 +51,11 @@ describe('formatRelativeDate', () => {
   it('says "just now" for the future and for text that is not a date', () => {
     expect(formatRelativeDate(ago(-5 * MIN))).toBe('just now');
     expect(formatRelativeDate('garbage')).toBe('just now');
+  });
+
+  it('reads a date-only string as the local midnight of that day, in every time zone', () => {
+    expect(formatRelativeDate('2026-03-15')).toBe('12 hours ago'); // now is 12:00 local on the 15th
+    expect(formatRelativeDate('2026-03-14')).toBe('1 day ago');
   });
 
   it('counts minutes, with a minimum of one', () => {

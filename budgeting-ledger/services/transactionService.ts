@@ -59,6 +59,25 @@ export const transactionService = {
     return transactionRepository.create(transaction);
   },
 
+  /**
+   * Adds several transactions as one unit (for example the slices of a split bill): every item is
+   * validated first, then all are inserted in one database transaction, so either all are saved or none.
+   * Returns the new ids in the order given.
+   */
+  addTransactions: (transactions: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>[]): number[] => {
+    transactions.forEach(validateTransaction);
+    if (transactions.length === 0) return [];
+    db.execSync('BEGIN TRANSACTION');
+    try {
+      const ids = transactions.map((transaction) => transactionRepository.create(transaction));
+      db.execSync('COMMIT');
+      return ids;
+    } catch (error) {
+      db.execSync('ROLLBACK');
+      throw error;
+    }
+  },
+
   getTransactions: () => {
     return transactionRepository.getAll();
   },
@@ -93,7 +112,7 @@ export const transactionService = {
     transactions.forEach(t => {
       if (t.type === 'income') {
         totalIncome += t.amount;
-      } else if (t.type === 'expense') {
+      } else /* istanbul ignore else -- the database CHECK allows only income and expense, so no third type exists */ if (t.type === 'expense') {
         totalExpenses += t.amount;
       }
     });
@@ -167,7 +186,9 @@ export const transactionService = {
       .getDeletedSince(lastSync)
       .map((row) => ({
         id: row.transactionId,
-        deletedAt: toIsoDate(row.deletedAt) || row.deletedAt,
+        // deletedAt is NOT NULL and compared after a non-empty time, so toIsoDate never returns ''
+        // and the fallback cannot happen.
+        deletedAt: toIsoDate(row.deletedAt) || /* istanbul ignore next */ row.deletedAt,
       }));
   },
 

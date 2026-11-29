@@ -18,6 +18,9 @@ jest.mock('@/database/connection', () => ({
   initDbConnection: jest.fn(async () => {}),
 }));
 
+// Screens and components read the safe-area insets; use the library's own Jest mock (zero insets).
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
 afterEach(() => {
   require('@/tests/support/db').closeDb();
   // Undo spies and frozen clocks so one test cannot leak into the next.

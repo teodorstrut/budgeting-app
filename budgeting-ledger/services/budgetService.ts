@@ -108,6 +108,8 @@ export const budgetService = {
   /** Returns true when at least one budget row exists. */
   hasBudgets: (): boolean => {
     const result = db.getFirstSync('SELECT COUNT(*) AS count FROM budgets') as { count: number } | null;
+    // COUNT(*) always returns a row, so the fallback to 0 cannot happen.
+    /* istanbul ignore next */
     return (result?.count ?? 0) > 0;
   },
 

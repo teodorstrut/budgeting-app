@@ -65,6 +65,9 @@ export const AddTransactionButton: React.FC = () => {
         <TouchableOpacity
           style={[styles.iconButton, { backgroundColor: theme.colors.primary }]}
           onPress={() => setExpanded((prev) => !prev)}
+          testID="add-expand"
+          accessibilityRole="button"
+          accessibilityLabel="More add options"
           activeOpacity={0.8}
         >
           <Animated.Text

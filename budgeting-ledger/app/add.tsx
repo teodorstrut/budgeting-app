@@ -56,7 +56,10 @@ export default function AddTransaction() {
     return new Date();
   });
   const [categories, setCategories] = useState(categoryRepository.getAllSortedByUsage());
-  const [categoryId, setCategoryId] = useState<number | null>(null);
+  // The category chosen for each type, kept for the lifetime of the screen so switching the type away
+  // and back restores it. A type with no entry uses the default (first category of that type); an entry
+  // of null means "no category" on purpose (an uncategorised transaction being edited).
+  const [chosenByType, setChosenByType] = useState<Partial<Record<'income' | 'expense', number | null>>>({});
   const [categoryPickerVisible, setCategoryPickerVisible] = useState(false);
 
   useFocusEffect(
@@ -86,7 +89,7 @@ export default function AddTransaction() {
     setAmount(existing.amount.toString());
     setType(existing.type);
     setNote(existing.note ?? '');
-    setCategoryId(existing.categoryId ?? null);
+    setChosenByType({ [existing.type]: existing.categoryId ?? null });
 
     const parsedDate = new Date(existing.date);
     if (!Number.isNaN(parsedDate.getTime())) {
@@ -99,27 +102,27 @@ export default function AddTransaction() {
     [categories, type]
   );
 
+  // The category in use: the one remembered for this type if it still exists (null = none on purpose),
+  // otherwise the first category of the type. Derived, so it follows `type` and a reloaded `categories`.
+  const categoryId = useMemo(() => {
+    const chosen = chosenByType[type];
+    if (chosen === null) {
+      return null;
+    }
+    if (chosen !== undefined && filteredCategories.some((cat) => cat.id === chosen)) {
+      return chosen;
+    }
+    return filteredCategories[0]?.id ?? null;
+  }, [chosenByType, type, filteredCategories]);
+
   const selectedCategory = useMemo(
     () => categories.find((cat) => cat.id === categoryId) ?? null,
     [categories, categoryId]
   );
 
-  // Re-validates categoryId against both `type` and `categories` (which can change
-  // independently via useFocusEffect above) — keeping this as an effect avoids a
-  // fragile render-time diff across two independent dependencies.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCategoryId((prev) => {
-      if (prev != null && categories.some((cat) => cat.id === prev && cat.type === type)) {
-        return prev;
-      }
-      return categories.find((cat) => cat.type === type)?.id ?? null;
-    });
-  }, [type, categories]);
-
   const handleSave = () => {
-    const parsedAmount = parseFloat(amount.replace(/[^0-9.]/g, ''));
-    if (!parsedAmount || parsedAmount <= 0) {
+    const parsedAmount = parseFloat(amount);
+    if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
       Alert.alert('Invalid amount', 'Please enter a valid amount greater than 0.');
       return;
     }
@@ -137,6 +140,7 @@ export default function AddTransaction() {
       return;
     }
 
+    // Saving without a category is intentional: a transaction may be uncategorised (shown as "Uncategorized").
     transactionService.addTransaction({
       amount: parsedAmount,
       type,
@@ -178,8 +182,6 @@ export default function AddTransaction() {
           titleColor={theme.colors.primary}
           showBackButton
           onBackPress={() => router.back()}
-          rightIconName="history"
-          onRightPress={() => { }}
           containerStyle={styles.addHeaderSpacing}
         />
 
@@ -206,7 +208,7 @@ export default function AddTransaction() {
           />
 
           <AppInputLabel>Category</AppInputLabel>
-          <AppSelectorField onPress={() => { Keyboard.dismiss(); setCategoryPickerVisible(true); }}>
+          <AppSelectorField testID="category-field" onPress={() => { Keyboard.dismiss(); setCategoryPickerVisible(true); }}>
             {selectedCategory ? (
               <Text style={[styles.categorySelectorText, { color: theme.colors.onSurface ?? theme.colors.onSurfaceVariant }]}>
                 {selectedCategory.emoji ? `${selectedCategory.emoji} ` : ''}{selectedCategory.name}
@@ -251,6 +253,9 @@ export default function AddTransaction() {
             <TouchableOpacity
               style={[styles.deleteButton, { borderColor: theme.colors.secondary }]}
               onPress={handleDelete}
+              testID="delete-transaction"
+              accessibilityRole="button"
+              accessibilityLabel="Delete transaction"
             >
               <FontAwesome name="trash" size={14} color={theme.colors.secondary} style={{ padding: 12 }} />
             </TouchableOpacity>
@@ -265,7 +270,7 @@ export default function AddTransaction() {
         selectedCategoryId={categoryId}
         selectedColor={type === 'expense' ? theme.colors.secondary : theme.colors.primary}
         onSelectCategory={(cat) => {
-          setCategoryId(cat.id ?? null);
+          setChosenByType((prev) => ({ ...prev, [type]: cat.id ?? null }));
           setCategoryPickerVisible(false);
           setTimeout(() => noteRef.current?.focus(), 300);
         }}

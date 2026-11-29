@@ -209,6 +209,16 @@ describe('budgetService', () => {
       expect(budgetService.getBudgetHealthData(...PERIOD).map((e) => e.categoryName)).toEqual(['Other', 'Zero']);
     });
 
+    it('orders two zero-budget categories by spend', () => {
+      const small = makeCategory({ name: 'ZeroSmall' });
+      const big = makeCategory({ name: 'ZeroBig' });
+      makeBudget(small, 0);
+      makeBudget(big, 0);
+      makeTransaction({ categoryId: small, amount: 5, date: '2026-03-05' });
+      makeTransaction({ categoryId: big, amount: 50, date: '2026-03-05' });
+      expect(budgetService.getBudgetHealthData(...PERIOD).map((e) => e.categoryName)).toEqual(['ZeroBig', 'ZeroSmall']);
+    });
+
     it('shows 💰 for a category without an emoji', () => {
       const cat = makeCategory({ emoji: null });
       makeBudget(cat, 10);

@@ -26,7 +26,7 @@ export const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({
         { opacity, zIndex },
       ]}
     >
-      <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onPress} />
+      <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onPress} testID="sheet-backdrop" />
     </Animated.View>
   );
 };

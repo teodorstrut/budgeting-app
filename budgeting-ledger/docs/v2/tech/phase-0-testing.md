@@ -340,3 +340,137 @@ Left as they are (not bugs in the app's own flow): the Sheets-only items in GOTC
 3. Edit a category that has an emoji, clear the emoji field, save: the emoji is gone.
 4. Change the month start day in Settings to 1, 15 and 28: accepted; the picker offers no other values.
 5. Open a transaction from last month in History: the label says "N weeks ago" until a full month has passed.
+
+## 18. Step 0.4 results: first coverage run, exclusions, baseline (2026-11-29, branch `phase-0-testing`)
+
+**Configuration added** to `jest.config.js`: `collectCoverageFrom` (the seven in-scope folders minus the exclusions), reporters `text`, `text-summary`, `html`, `json-summary`, output folder `coverage/` (added to `.gitignore`). **No threshold yet**: the numbers are reported only. Enforcement comes in step 0.9, so the build stays green while the screens are still untested. Run it with `npm run test:coverage`.
+
+**The exclusion list** is in `docs/v2/tech/coverage-exclusions.md`: the Sheets code (decided), five styling wrappers (proposed, the owner confirms), the folders outside scope, five line-level ignores with reasons, and the decisions on the plan's other candidates. Findings that differ from the plan: `app/_layout.tsx` and `database/mockData.ts` are **not** excluded, because the first has real logic (the database failure path) and the second is now tested.
+
+**Baseline (first run, before the step's own additions): 31.7% statements, 32.1% lines, 25.2% branches.** After this step:
+
+| Area | Files | Lines | Branches |
+|---|---|---|---|
+| `services` | 3 | 100% (155/155) | 100% (76/76) |
+| `utils` | 6 | 100% (112/112) | 100% (67/67) |
+| `database` (incl. repositories, schema, `connection.ts`, `mockData.ts`) | 9 | 100% (234/234) | 100% (101/101) |
+| `hooks` | 4 | 0% (0/61) | 0% (0/18) |
+| `providers` | 1 | 0% (0/24) | 0% (0/8) |
+| `components` | 21 | 0% (0/288) | 0% (0/250) |
+| `app` (screens) | 10 | 0% (0/564) | 0% (0/392) |
+| **All in scope** | 54 | **34.8% (501/1438)** | **26.8% (244/912)** |
+
+To reach 90% overall, 794 more lines and 577 more branches must be covered. All of it is in the four untested areas: the screens are 39% of the lines and 43% of the branches, so step 0.6 decides whether the gate is reached.
+
+**Closing the logic gaps in the tested layers** (all logic, no exclusions needed): tests for `database/connection.ts` (7 tests, see 5.3: key creation and reuse, the unencrypted fallback with a warning, forwarding, opening once, the web stub), one more ordering case in Budget Health, and the sheet-name and last-sync clearing rules of `syncConfigRepository`. Five branches that cannot happen carry a line-level ignore with the reason beside them (coverage-exclusions.md, section 3).
+
+**Logic density of the untested files** (conditions, state, effects, handlers counted from the code) was the evidence for the classification. Highest, to be tested first in 0.5 and 0.6: `app/bill-splitter.tsx` (51 conditions), `app/add.tsx` (40, 15 state, 20 handlers), `app/manage-categories.tsx` (41), `app/history.tsx` (32), `components/ui/CalculatorKeypad.tsx` (29, 25 handlers), `app/reports.tsx` (27), `app/budgets.tsx` (22).
+
+**Result of the run:** 17 suites, 321 tests, all passing, also in `America/Los_Angeles` and `Pacific/Auckland`. `tsc` 0 errors, lint clean, bundle check passes.
+
+## 19. Step 0.5 results: hooks, provider, components (2026-11-29, branch `phase-0-testing`)
+
+**Result:** 27 suites, 509 tests, all passing, also in `America/Los_Angeles` and `Pacific/Auckland`. `tsc` 0 errors, lint clean, bundle check passes (1,991 modules, none test-only).
+
+| Area | Files | Lines | Branches |
+|---|---|---|---|
+| `components` | 21 | 99.7% (287/288) | 98.4% (246/250) |
+| `hooks` | 4 | 100% | 100% |
+| `providers` | 1 | 100% | 100% |
+| `services`, `utils`, `database` | 18 | 100% | 100% |
+| `app` (screens) | 10 | 0% (0/564) | 0% (0/392) |
+| **All in scope** | 54 | **60.7% (873/1438)** | **56.6% (516/912)** |
+
+Only the screens remain: 422 more lines and 305 more branches are needed to reach 90%, so the gate now depends entirely on step 0.6.
+
+**What was added**
+- Helpers: `tests/support/focus.ts` (a controllable `useFocusEffect`, so a test can say "the screen came into focus again"), `tests/support/render.tsx` (`renderWithTheme`, inside the real `ThemeProvider`), and a global mock of `react-native-safe-area-context` in `setup.ts`.
+- Hooks: `useMonthAnchor` and `useCurrentMonthPeriod` (period for start day 1, 15 and 28, stepping across the year boundary, no snap-back after manual navigation, realigning on focus, picking up a changed month start day), `useCalculatorKeypad` (including target `0`, GOTCHAS), `useAnimatedSheet` (no animation before the first layout, resting position follows the measured height while closed).
+- `ThemeProvider`: stored scheme, dark fallback for anything not exactly light, database not ready, persistence and its failure, restart.
+- Components, 152 tests in 6 files: `CalculatorKeypad` (32 tests: digits, one decimal point, 14-character limit, backspace, left-to-right chaining, operator swap, division by zero, confirm formats, reset on reopen), pickers and modals, rows and lists, widgets and charts (data shaping with the chart library replaced by stand-ins), sheet, slider and date field, and the small components.
+- `testID` and `accessibilityLabel` props on icon-only controls and on the calculator keys and display (month arrows, header back and action, modal close buttons, backdrop, add-expand, 11 calculator keys). These are the only app-code edits, apart from the fix below. They are also the hooks the Maestro flows in 0.7 will use.
+
+**Bug found and fixed (red, then green):** `SpendingBarChart` divided by `barCount - 1`, so a chart with a single bar got infinite spacing. It now divides by at least 1.
+
+**Findings, pinned as current behaviour**
+1. `CalculatorKeypad` shows the raw operator characters on its tape (`8 /`, `2 *`) while the keys show `÷` and `×`. Cosmetic; pinned in a test named for it.
+2. Accessibility labels on header action buttons use the icon name (for example "gear"). Better than no label, but a proper label prop is a later improvement.
+
+**Branches left uncovered (4 of 250), all defensive:** the `onSurface ?? onSurfaceVariant` colour fallback in three components (both bundled themes define `onSurface`), and the `total > 0` guard in `DonutChart`'s legend (the empty case returns earlier). They are left as they are rather than annotated, since the gate is global and they are not logic.
+
+**Method notes for step 0.6**
+- Testing Library 14 is asynchronous throughout (`await render`, `await fireEvent.press`, `await renderHook`).
+- A component that starts a real `Animated` animation on mount must have `Animated.timing` stubbed, or React warns about updates outside `act`.
+- Elements with no text or label need a `testID`; adding them is allowed in app code.
+
+## 20. Step 0.6 results: the screens (2026-11-29, branch `phase-0-testing`)
+
+**Result:** 37 suites, 910 tests, all passing, also in `America/Los_Angeles` and `Pacific/Auckland`. `tsc` 0 errors, lint clean with no warnings, bundle check passes (1,991 modules, none test-only).
+
+**Coverage, all in-scope code: 99.7% lines (1434/1439), 96.7% branches (882/912).** The 90% and 90% gate is met with a wide margin, before the thresholds are switched on in step 0.9.
+
+| Screen | Tests | Lines | Branches |
+|---|---|---|---|
+| `_layout` | 22 | 100% | 100% |
+| `add` | 55 | 98.8% | 91.0% |
+| `bill-splitter` | 61 | 100% | 94.6% |
+| `budget-health` | 11 | 100% | 80%* |
+| `budgets` | 39 | 100% | 92.3% |
+| `history` | 42 | 97.3% | 90.9% |
+| `index` (Ledger) | 14 | 95.5% | 90% |
+| `manage-categories` | 56 | 100% | 97.1% |
+| `reports` | 49 | 100% | 97.4% |
+| `settings` | 46 | 100% | 87.5%* |
+
+\* Below 90% as single files; the gate is global. Every uncovered branch of every screen was inspected: they are `theme.colors.onSurface ?? onSurfaceVariant`-style fallbacks that both bundled themes always satisfy, key fallbacks for rows that always have an id, and guards that cannot be reached from the screen. They are defensive, so they were left as they are.
+
+**What these tests are:** screen-level integration tests: the real screen, its real components, the real services, repositories and schema on an in-memory SQLite database. Replaced: the router (`tests/support/router.ts`), native modules, animations (`tests/support/animation.ts`) and the clock.
+
+**How they were written.** `index` and `budget-health` were written first, by hand, to prove the harness (router stand-in, animation stubbing, `renderWithTheme`, `freezeTime`). The other eight screens were written by four parallel agents, two screens each, with those two files as the worked example and with strict rules: tests only in `tests/app/`, no edits to shared helpers, only `testID` / accessibility props in their own screen files, no logic changes, suspicious behaviour pinned in a test titled "(current behaviour)" and reported. Every report was checked: each agent's files were re-run and re-measured, the combined suite was run in three time zones, and the diff of `app/` was audited (only attribute lines changed, apart from the one fix below). Several agents also broke the screen code on purpose to confirm the tests fail (about 15 mutations in `bill-splitter` and `settings`, six in `_layout`, five in `history` and `reports`); all were caught.
+
+**Infrastructure added**
+- `tests/support/router.ts`, `tests/support/animation.ts` (shared by all screen tests).
+- `tests/support/dynamicImportToRequire.js`, wired into `jest.config.js` through jest-expo's own transform: a test-only Babel plugin that turns `import('x')` into `Promise.resolve().then(() => require('x'))`. Needed because `app/_layout.tsx` opens the database with `await import(...)`, which Jest cannot run (it needs `--experimental-vm-modules`, which then loads a second copy of every module outside the mocks). One agent proposed changing the production layout instead; that was rejected because it would touch app start-up code for the sake of the tests.
+- `eslint.config.js`: `@typescript-eslint/no-require-imports` is off for test files only (`jest.mock` factories must use `require`).
+
+**Bug found and fixed (red, then green): the month start day after the 15th.** With a start day above 15, History and Reports opened one period too early (on 20 March with start day 25: 25 Jan to 24 Feb instead of 25 Feb to 24 Mar). `useMonthAnchor` asked for the period holding the 15th of the anchor month, which is the previous period when the start day is after the 15th. It now asks for the period that begins on the start day. The hook tests had only used day 15, which is why step 0.5 missed it; they now cover 16, 25 and 28. The Ledger screen uses `useCurrentMonthPeriod` and was not affected. The two screen tests that had pinned the wrong behaviour were rewritten.
+
+**Documents corrected:** `GOTCHAS.md` (the `manage-categories` modal now uses `BottomSheetModal`; the manual `translateY` reset it described no longer exists) and `MANUAL_TESTING.md` (the Mine/All toggle is always shown on the Ledger and History screens).
+
+### Findings: all 21 resolved (round 2, 2026-11-29)
+
+Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and settled. For every fix the pinned test was first rewritten to the correct behaviour and seen to fail, then the code was changed. Two were intentional and only got a comment and a retitled test. Two further problems found along the way were fixed as well (22 and 23).
+
+**Result after round 2:** 37 suites, 963 tests, all passing, also in `America/Los_Angeles` and `Pacific/Auckland`. `tsc` 0 errors, lint clean, bundle check passes. Coverage of all in-scope code: **99.6% lines (1493/1499), 96.7% branches (924/956)**.
+
+| # | Screen | Finding | Outcome |
+|---|---|---|---|
+| 1 | bill-splitter | A cent goes missing | **Fixed.** Money is added up in whole cents; the last saved row absorbs a difference within 1 cent. $10 in three equal parts saves 3.33 + 3.33 + 3.34. |
+| 2 | bill-splitter | Lowered total keeps old amounts | **Fixed.** Percentages are derived from the current total. An over-allocated split shows "Over-allocated" and Finalize is blocked with "Allocation too high". |
+| 3 | bill-splitter | Continue leaves the total's keypad open | **Fixed.** Continue (and Back) close the calculator. |
+| 4 | bill-splitter | Finalize not atomic, no error message | **Fixed.** New `transactionService.addTransactions` (validate all, one database transaction, rollback); Finalize shows "Could not save split" and saves nothing. |
+| 5 | bill-splitter | Removing a row leaves the calculator on its index | **Fixed.** Removing a row closes the calculator. |
+| 6 | add | A negative result was saved as positive | **Fixed.** A zero or negative amount shows the "Invalid amount" alert and is not saved. |
+| 7 | add | Saving without a category | **Intentional.** Comment added, test retitled. |
+| 8 | add | Switching type drops the chosen category | **Fixed.** The choice is remembered per type. |
+| 9 | add | Editing an uncategorised transaction assigns a category | **Fixed.** It stays uncategorised unless the user picks one. |
+| 10 | add | Header history icon does nothing | **Fixed.** Removed. |
+| 11 | budgets | Save failure is silent | **Fixed.** "Could not save budgets" alert; the screen stays as it is. |
+| 12 | budgets | Unsaved edits lost on focus | **Fixed.** No reload from the database while there are unsaved edits. |
+| 13 | budgets | Added then dismissed leaves a $0 row | **Fixed.** The row is taken out again. |
+| 14 | manage-categories | Stale "used by N" counts | **Fixed.** Refreshed on focus and after every change; Delete counts at the moment it is pressed. |
+| 15 | manage-categories | No type selector when editing | **Intentional.** Changing the type would leave transactions under the wrong kind of category. Comment added, test retitled. |
+| 16 | history | Search ignores "Uncategorized" / "Unnamed" | **Fixed.** The search matches what the row shows. |
+| 17 | history | Category names read once | **Fixed.** Reloaded on every focus. |
+| 18 | history | Date-only strings parsed as UTC | **Fixed.** `parseMaybeDate` reads `YYYY-MM-DD` as a local date (shown red under `America/Los_Angeles` first). |
+| 19 | reports | Empty donut always says "No expenses" | **Fixed.** `DonutChart` takes `emptyTitle` / `emptySubtitle`; Income shows the income wording. |
+| 20 | reports | Filter on a deleted category | **Fixed.** The filter falls back to "All Categories" in the same render. |
+| 21 | calculator | Tape shows `/` and `*` | **Fixed.** The tape shows `÷ × − +`, as the keys do. |
+| 22 | reports | With a start day after the 15th the bar chart was one period out (found while fixing 16 to 20) | **Fixed.** Each bar is the period that begins in its month, so the displayed period is the highlighted bar. |
+| 23 | utils | `formatRelativeDate` read date-only strings as UTC (found while fixing 18) | **Fixed.** It uses `parseMaybeDate`. |
+
+**Noticed, not fixed (outside this round, to be decided):**
+- Bill splitter: after picking a category, a 300 ms timer opens the calculator on the new row's index. If the row is removed, or the user goes back, within those 300 ms, the keypad opens on an index that is gone or is now another row.
+- Transactions are saved with `new Date().toISOString()`, a UTC timestamp, while period filters use the first 10 characters (the UTC date). A transaction made late in the evening, or just after midnight, in a time zone away from UTC can land on the neighbouring calendar day's period. This matters for households in several time zones, so it needs a decision before Phase 1.
+
+**Method note for later phases:** the screen tests found one real bug in code that already had unit tests (the month anchor) and 21 behaviours worth a decision, all now settled. That is the case for keeping the household-sharing work behind these tests.

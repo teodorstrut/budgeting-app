@@ -6,6 +6,9 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../providers/ThemeProvider';
 import { formatAmountForCalculator } from '../../utils/formatting';
 
+// The tape shows the same symbols as the keys.
+const OPERATOR_SYMBOL = { '+': '+', '-': '−', '*': '×', '/': '÷' } as const;
+
 interface CalculatorKeypadProps {
   visible: boolean;
   initialValue: string;
@@ -91,7 +94,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
       // No new input typed yet — just swap the pending operator
       if (input === '' && pendingOp !== null) {
         setPendingOp(key);
-        setTape((prev) => prev.trimEnd().slice(0, -1) + key);
+        setTape((prev) => prev.trimEnd().slice(0, -1) + OPERATOR_SYMBOL[key]);
         return;
       }
 
@@ -102,14 +105,14 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
         // First operator press
         setRunningVal(inputVal);
         setPendingOp(key);
-        setTape(`${formatAmountForCalculator(inputVal)} ${key}`);
+        setTape(`${formatAmountForCalculator(inputVal)} ${OPERATOR_SYMBOL[key]}`);
         setInput('');
       } else {
         // Subsequent operator press — evaluate previous step, show result in tape
         const newVal = applyOp(runningVal, inputVal, pendingOp!);
         setRunningVal(newVal);
         setPendingOp(key);
-        setTape(`${formatAmountForCalculator(newVal)} ${key}`);
+        setTape(`${formatAmountForCalculator(newVal)} ${OPERATOR_SYMBOL[key]}`);
         setInput('');
       }
       return;
@@ -145,7 +148,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
     >
         {/* Tape: accumulated expression above the main number */}
         <Text
-          style={[styles.tapeValue, { color: theme.colors.onSurfaceVariant }]}
+          style={[styles.tapeValue, { color: theme.colors.onSurfaceVariant }]} testID="calculator-tape"
           numberOfLines={1}
         >
           {tape}
@@ -153,7 +156,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
 
         {/* Main display */}
         <Text
-          style={[styles.displayValue, { color: onSurface }]}
+          style={[styles.displayValue, { color: onSurface }]} testID="calculator-display"
           numberOfLines={1}
           adjustsFontSizeToFit
         >
@@ -165,11 +168,11 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
           {/* Row 1 */}
           <View style={styles.row}>
             {['7', '8', '9'].map((k) => (
-              <TouchableOpacity key={k} style={keyStyle()} onPress={() => handleKey(k)} activeOpacity={0.7}>
+              <TouchableOpacity key={k} style={keyStyle()} onPress={() => handleKey(k)} testID={`key-${k}`} activeOpacity={0.7}>
                 <Text style={[styles.keyText, { color: theme.colors.onSurfaceVariant }]}>{k}</Text>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('/')} activeOpacity={0.7}>
+            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('/')} testID="key-/" activeOpacity={0.7}>
               <Text style={[styles.operatorText, { color: theme.colors.primary }]}>÷</Text>
             </TouchableOpacity>
           </View>
@@ -177,11 +180,11 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
           {/* Row 2 */}
           <View style={styles.row}>
             {['4', '5', '6'].map((k) => (
-              <TouchableOpacity key={k} style={keyStyle()} onPress={() => handleKey(k)} activeOpacity={0.7}>
+              <TouchableOpacity key={k} style={keyStyle()} onPress={() => handleKey(k)} testID={`key-${k}`} activeOpacity={0.7}>
                 <Text style={[styles.keyText, { color: theme.colors.onSurfaceVariant }]}>{k}</Text>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('*')} activeOpacity={0.7}>
+            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('*')} testID="key-*" activeOpacity={0.7}>
               <Text style={[styles.operatorText, { color: theme.colors.primary }]}>×</Text>
             </TouchableOpacity>
           </View>
@@ -189,27 +192,27 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
           {/* Row 3 */}
           <View style={styles.row}>
             {['1', '2', '3'].map((k) => (
-              <TouchableOpacity key={k} style={keyStyle()} onPress={() => handleKey(k)} activeOpacity={0.7}>
+              <TouchableOpacity key={k} style={keyStyle()} onPress={() => handleKey(k)} testID={`key-${k}`} activeOpacity={0.7}>
                 <Text style={[styles.keyText, { color: theme.colors.onSurfaceVariant }]}>{k}</Text>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('-')} activeOpacity={0.7}>
+            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('-')} testID="key--" activeOpacity={0.7}>
               <Text style={[styles.operatorText, { color: theme.colors.primary }]}>−</Text>
             </TouchableOpacity>
           </View>
 
           {/* Row 4 */}
           <View style={styles.row}>
-            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('backspace')} activeOpacity={0.7}>
+            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('backspace')} testID="key-backspace" accessibilityLabel="Backspace" activeOpacity={0.7}>
               <FontAwesome name="long-arrow-left" size={20} color={theme.colors.onSurfaceVariant} />
             </TouchableOpacity>
-            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('0')} activeOpacity={0.7}>
+            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('0')} testID="key-0" activeOpacity={0.7}>
               <Text style={[styles.keyText, { color: theme.colors.onSurfaceVariant }]}>0</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('.')} activeOpacity={0.7}>
+            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('.')} testID="key-." activeOpacity={0.7}>
               <Text style={[styles.keyText, { color: theme.colors.onSurfaceVariant }]}>.</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('+')} activeOpacity={0.7}>
+            <TouchableOpacity style={keyStyle()} onPress={() => handleKey('+')} testID="key-+" activeOpacity={0.7}>
               <Text style={[styles.operatorText, { color: theme.colors.primary }]}>+</Text>
             </TouchableOpacity>
           </View>
@@ -218,7 +221,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
           <View style={styles.row}>
             <TouchableOpacity
               style={[styles.key, { backgroundColor: theme.colors.primary }]}
-              onPress={() => handleKey('done')}
+              onPress={() => handleKey('done')} testID="key-done"
               activeOpacity={0.85}
             >
               <Text style={[styles.doneText, { color: theme.colors.onPrimary }]}>DONE</Text>

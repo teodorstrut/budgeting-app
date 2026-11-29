@@ -41,6 +41,17 @@ describe('syncConfigRepository', () => {
     expect(syncConfigRepository.getGoogleConfig()).toMatchObject({ spreadsheetId: undefined, sheetName: 'Tab' });
   });
 
+  it('clears the sheet name or last sync time when they are given as undefined or null, and keeps them when left out', () => {
+    syncConfigRepository.upsertGoogleConfig({ spreadsheetId: 's', sheetName: 'Tab', lastSync: '2026-03-01T00:00:00.000Z' });
+    syncConfigRepository.upsertGoogleConfig({ spreadsheetId: 's2' }); // sheet name and last sync left out: kept
+    expect(syncConfigRepository.getGoogleConfig()).toMatchObject({ spreadsheetId: 's2', sheetName: 'Tab', lastSync: '2026-03-01T00:00:00.000Z' });
+    syncConfigRepository.upsertGoogleConfig({ sheetName: undefined, lastSync: undefined });
+    expect(syncConfigRepository.getGoogleConfig()).toMatchObject({ sheetName: undefined, lastSync: undefined });
+    syncConfigRepository.upsertGoogleConfig({ sheetName: 'Tab2', lastSync: '2026-04-01T00:00:00.000Z' });
+    syncConfigRepository.upsertGoogleConfig({ sheetName: null as any, lastSync: null as any });
+    expect(syncConfigRepository.getGoogleConfig()).toMatchObject({ sheetName: undefined, lastSync: undefined });
+  });
+
   it('keeps the old status when none is given, and changes it with setGoogleStatus', () => {
     syncConfigRepository.setGoogleStatus('active' as any);
     syncConfigRepository.upsertGoogleConfig({ sheetName: 'Tab' });

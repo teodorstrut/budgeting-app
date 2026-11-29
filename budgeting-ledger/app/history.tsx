@@ -23,6 +23,11 @@ import { Transaction } from '../database/repositories/transactionRepository';
 import { parseMaybeDate } from '../utils/formatting';
 import { useMonthAnchor } from '../hooks/useMonthAnchor';
 
+// What a row shows for a transaction without a category / without a note (the latter is the fallback
+// in TransactionItem); the search matches these labels too.
+const UNCATEGORIZED_LABEL = 'Uncategorized';
+const UNNAMED_LABEL = 'Unnamed';
+
 interface GroupedTransactions {
   key: string;
   heading: string;
@@ -72,9 +77,11 @@ export default function History() {
   const [ownershipFilter, setOwnershipFilter] = useState<'mine' | 'all'>('mine');
   const { periodStart, periodEnd, monthStartDay, moveMonth, focusTick } = useMonthAnchor();
 
+  // Reloaded on every focus, so a category created or renamed while the screen was away shows up.
   const categoriesById = useMemo(
     () => new Map(categoryRepository.getAll().map((category) => [category.id, category])),
-    []
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [focusTick]
   );
 
   const monthWindow = useMemo(() => {
@@ -108,8 +115,9 @@ export default function History() {
         return true;
       }
 
-      const categoryName = item.categoryId != null ? categoriesById.get(item.categoryId)?.name ?? '' : '';
-      const note = item.note ?? '';
+      // Search what the row shows: its fallback labels included.
+      const categoryName = (item.categoryId != null ? categoriesById.get(item.categoryId)?.name : undefined) || UNCATEGORIZED_LABEL;
+      const note = item.note || UNNAMED_LABEL;
       const amount = item.amount.toString();
 
       return (
@@ -221,6 +229,8 @@ export default function History() {
                     <TouchableOpacity
                       style={[styles.dayAddButton, { backgroundColor: theme.colors.primary }]}
                       onPress={() => router.push({ pathname: '/add', params: { date: group.items[0].date } })}
+                      testID={`day-add-${group.key}`}
+                      accessibilityLabel={`Add transaction on ${group.heading}`}
                       activeOpacity={0.8}
                     >
                       <Text style={[styles.dayAddButtonText, { color: theme.colors.onPrimary }]}>+</Text>
@@ -237,7 +247,7 @@ export default function History() {
                         key={transaction.id?.toString() || `${transaction.amount}-${transaction.date}`}
                         transaction={transaction}
                         categoryEmoji={category?.emoji}
-                        categoryName={category?.name || 'Uncategorized'}
+                        categoryName={category?.name || UNCATEGORIZED_LABEL}
                         onPress={transaction.isReadOnly !== 1 ? navigateToEdit : undefined}
                         dateDisplayMode="time"
                         isForeign={transaction.isReadOnly === 1}

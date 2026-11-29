@@ -51,7 +51,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
     <BottomSheetModal visible={visible} onClose={onClose} sheetStyle={styles.sheet}>
       <View style={shared.modal.sheetHeader}>
         <Text style={shared.modal.sheetTitle}>{title}</Text>
-        <TouchableOpacity onPress={onClose}>
+        <TouchableOpacity onPress={onClose} testID="picker-close" accessibilityRole="button" accessibilityLabel="Close">
           <FontAwesome name="times" size={18} color={theme.colors.onSurfaceVariant} />
         </TouchableOpacity>
       </View>

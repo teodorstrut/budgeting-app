@@ -118,6 +118,8 @@ export const transactionRepository = {
       [type, startDate, endDate, categoryId ?? null, categoryId ?? null]
     ) as { total: number } | null;
 
+    // SUM wrapped in COALESCE always returns exactly one row, so the fallback cannot happen.
+    /* istanbul ignore next */
     return row?.total ?? 0;
   },
 

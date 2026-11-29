@@ -9,10 +9,13 @@ const anchorFromPeriodStart = (startStr: string): Date => {
   return new Date(y, m - 1, 1);
 };
 
-const dateInMonth = (anchorMonth: Date): string => {
+// A date that lies inside the period which BEGINS in the anchor month: the start day itself.
+// (The 15th would be inside the previous period whenever the start day is after the 15th.)
+const dateInMonth = (anchorMonth: Date, monthStartDay: number): string => {
   const y = anchorMonth.getFullYear();
   const m = String(anchorMonth.getMonth() + 1).padStart(2, '0');
-  return `${y}-${m}-15`;
+  const d = String(monthStartDay).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 };
 
 export interface UseMonthAnchorResult {
@@ -52,7 +55,7 @@ export function useMonthAnchor(): UseMonthAnchorResult {
   );
 
   const { periodStart, periodEnd, monthLabel } = useMemo(() => {
-    const [start, end] = monthUtils.getMonthPeriodForDate(monthStartDay, dateInMonth(anchorMonth));
+    const [start, end] = monthUtils.getMonthPeriodForDate(monthStartDay, dateInMonth(anchorMonth, monthStartDay));
     return { periodStart: start, periodEnd: end, monthLabel: formatMonthLabel(start) };
   }, [anchorMonth, monthStartDay]);
 

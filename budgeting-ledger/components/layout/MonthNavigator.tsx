@@ -28,6 +28,9 @@ export const MonthNavigator: React.FC<MonthNavigatorProps> = ({ label, onPreviou
       <TouchableOpacity
         style={[shared.buttons.iconButton, { backgroundColor: theme.colors.surfaceContainerHigh }]}
         onPress={onPrevious}
+        testID="month-previous"
+        accessibilityRole="button"
+        accessibilityLabel="Previous month"
         activeOpacity={0.7}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
@@ -39,6 +42,9 @@ export const MonthNavigator: React.FC<MonthNavigatorProps> = ({ label, onPreviou
       <TouchableOpacity
         style={[shared.buttons.iconButton, { backgroundColor: theme.colors.surfaceContainerHigh }]}
         onPress={onNext}
+        testID="month-next"
+        accessibilityRole="button"
+        accessibilityLabel="Next month"
         activeOpacity={0.7}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >

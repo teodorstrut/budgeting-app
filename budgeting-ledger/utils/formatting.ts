@@ -1,6 +1,23 @@
 import { parseLocalDate } from './monthUtils';
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Parses a date or date-time string, or returns null when it is not a date.
+ * A date-only string ('YYYY-MM-DD') is the LOCAL midnight of that day: `new Date('2026-03-15')`
+ * would be UTC midnight, which is the evening of the 14th west of UTC (docs/GOTCHAS.md "Date math").
+ * Everything else is read by the Date constructor as before.
+ */
 export const parseMaybeDate = (value: string): Date | null => {
+  const dateOnly = DATE_ONLY.exec(value);
+  if (dateOnly) {
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return parseLocalDate(value);
+    }
+  }
+
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
@@ -9,7 +26,7 @@ export const parseMaybeDate = (value: string): Date | null => {
  * Formats a date string as a human-readable relative time (e.g. "3 hours ago").
  */
 export const formatRelativeDate = (dateString: string): string => {
-  const date = new Date(dateString);
+  const date = parseMaybeDate(dateString) ?? new Date(NaN);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
 
