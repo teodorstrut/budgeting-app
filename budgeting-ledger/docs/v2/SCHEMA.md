@@ -1,0 +1,267 @@
+# v2 data schema: household sharing
+
+Status: draft 0.1, 2026-11-29. Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
+
+## 1. Today (v1) for comparison
+
+```mermaid
+erDiagram
+    categories ||--o{ transactions : "categoryId"
+    categories ||--o| budgets : "categoryId (unique)"
+    transactions ||--o| sync_deletions : "transactionId (tombstone)"
+
+    categories {
+        INTEGER id PK
+        TEXT emoji
+        TEXT name
+        TEXT type "income or expense"
+        TEXT ownerKey "foreign owner, Sheets only"
+        INTEGER isAdopted "Sheets only"
+    }
+    transactions {
+        INTEGER id PK
+        REAL amount
+        TEXT type
+        INTEGER categoryId FK
+        TEXT note
+        TEXT date
+        TEXT createdAt
+        TEXT updatedAt
+        TEXT ownerKey "random install id"
+        INTEGER isReadOnly "1 = another person's row"
+    }
+    budgets {
+        INTEGER id PK
+        INTEGER categoryId UK
+        REAL amount
+    }
+    sync_deletions {
+        INTEGER transactionId PK
+        TEXT deletedAt
+    }
+    settings {
+        INTEGER id PK
+        TEXT key UK
+        TEXT value
+    }
+    sync_configs {
+        INTEGER id PK
+        TEXT provider "google"
+        TEXT spreadsheetId
+        TEXT sheetName
+        TEXT lastSync
+        TEXT status
+    }
+```
+
+## 2. After the household feature (v2): local SQLite
+
+```mermaid
+erDiagram
+    categories ||--o{ transactions : "categoryId"
+    categories ||--o| budgets : "categoryId (unique)"
+    categories }o--o| household_categories : "remoteId (link, 1 to 1)"
+    household_categories ||--o{ remote_transactions : "remoteCategoryId"
+    household_members ||--o{ remote_transactions : "memberUid"
+    transactions ||--o| sync_deletions : "tombstone"
+    household ||--o{ household_members : "has"
+    household ||--o{ sync_cursors : "tracks"
+
+    categories {
+        INTEGER id PK
+        TEXT emoji
+        TEXT name
+        TEXT type
+        TEXT remoteId UK "NEW: household category id, null = private"
+        TEXT ownerKey "legacy, removed with Sheets"
+        INTEGER isAdopted "legacy, removed with Sheets"
+    }
+    transactions {
+        INTEGER id PK
+        REAL amount
+        TEXT type
+        INTEGER categoryId FK
+        TEXT note
+        TEXT date
+        TEXT createdAt
+        TEXT updatedAt
+        TEXT remoteId UK "NEW: cloud document id, null = never shared"
+        TEXT ownerKey "legacy, removed with Sheets"
+        INTEGER isReadOnly "legacy, removed with Sheets"
+    }
+    budgets {
+        INTEGER id PK
+        INTEGER categoryId UK
+        REAL amount "linked categories: mirrors the household budget"
+    }
+    sync_deletions {
+        INTEGER transactionId PK
+        TEXT remoteId "NEW: which cloud document to withdraw"
+        TEXT deletedAt
+    }
+    settings {
+        INTEGER id PK
+        TEXT key UK "monthStartDay mirrors the household value when connected"
+        TEXT value
+    }
+    household {
+        INTEGER id PK "always 1"
+        TEXT projectId
+        TEXT ownerUid
+        TEXT myUid
+        TEXT myEmail
+        TEXT myName
+        TEXT myRole "owner, manager or member"
+        INTEGER keyEpoch
+        TEXT status "connected, removed or disconnected"
+        TEXT lastSyncAt
+        TEXT lastError
+    }
+    household_members {
+        TEXT uid PK
+        TEXT email
+        TEXT displayName
+        TEXT role
+        TEXT status "active, left or removed"
+        TEXT updatedAt
+    }
+    household_categories {
+        TEXT remoteId PK
+        TEXT emoji
+        TEXT name
+        TEXT type
+        REAL budget "expense only, null otherwise"
+        TEXT updatedAt
+    }
+    remote_transactions {
+        TEXT memberUid PK
+        TEXT remoteId PK
+        TEXT remoteCategoryId FK
+        REAL amount
+        TEXT type
+        TEXT note
+        TEXT date
+        TEXT updatedAt
+    }
+    sync_cursors {
+        TEXT scope PK "tx:uid, categories, members or config"
+        TEXT cursor
+        TEXT updatedAt
+    }
+```
+
+`sync_configs` stays as it is until Google Sheets sync is removed. It is left out of the diagram because the household feature does not touch it.
+
+Never stored in SQLite: the household key, the Firebase project settings and the sign-in session. These live in `expo-secure-store`.
+
+### Invariants the code must keep
+
+1. `categories.remoteId` is unique when set. A household category is linked to at most one local category.
+2. `transactions.remoteId` is set only while the transaction's category is linked. Unlinking or recategorising a transaction to an unlinked category clears it and writes a `sync_deletions` row, so the cloud copy is withdrawn.
+3. `remote_transactions` is a cache of other members' data. It is never edited by the user and can be dropped and rebuilt from the cloud, except rows of members who have left (see below).
+4. `household_categories` mirrors the cloud list. A row that disappears from the cloud means the category was deleted. Every local category linked to it is unlinked (it keeps its last name, emoji and budget), and its `remote_transactions` rows are removed.
+5. For a linked category, the local row's emoji, name, type and `budgets.amount` are overwritten from `household_categories` on every pull. The UI blocks local edits.
+6. `settings.monthStartDay` is overwritten from the household config on join and on every pull. After leaving a household the last value stays, and the user can change it again.
+7. When a member leaves or is removed, their `household_members.status` changes and their `remote_transactions` rows stay on the phones of the people who remain. On the leaver's own phone the whole `remote_transactions` table is emptied, linked categories are unlinked, and `household` is set to `disconnected` or `removed`.
+
+## 3. Cloud (Firestore) layout
+
+Plain-text fields are only the ones the rules or a query need. Everything the user typed is encrypted on the phone with the household key (AES-GCM) before upload.
+
+```mermaid
+erDiagram
+    CONFIG_HOUSEHOLD ||--o{ MEMBERS : "ownerUid"
+    MEMBERS ||--o{ ENTRY_TX : "uid"
+    MEMBERS ||--o| JOIN_REQUESTS : "uid (before approval)"
+    CATEGORIES ||--o{ ENTRY_TX : "categoryId inside the encrypted payload"
+
+    CONFIG_HOUSEHOLD {
+        TEXT path "config/household"
+        TEXT ownerUid
+        INTEGER monthStartDay "1 to 28"
+        INTEGER keyEpoch
+        TEXT keyCheck "encrypted constant, detects a wrong key"
+        TEXT purgedBefore "tombstone watermark"
+    }
+    MEMBERS {
+        TEXT path "members/uid"
+        TEXT email
+        TEXT displayName
+        TEXT role "owner, manager or member"
+        TEXT status "active, left or removed"
+        TIMESTAMP updatedAt
+    }
+    JOIN_REQUESTS {
+        TEXT path "join_requests/uid"
+        TEXT email
+        TEXT displayName
+        TIMESTAMP createdAt
+    }
+    CATEGORIES {
+        TEXT path "categories/categoryId"
+        BLOB payload "encrypted: emoji, name, type, budget"
+        TIMESTAMP updatedAt
+    }
+    ENTRY_TX {
+        TEXT path "entries/uid/tx/txId"
+        BLOB payload "encrypted: amount, type, categoryId, note, date"
+        BOOLEAN deleted "tombstone"
+        TIMESTAMP updatedAt "set by the server"
+    }
+```
+
+How each cloud collection is read:
+
+| Collection | Written by | Read by | How it is pulled |
+|---|---|---|---|
+| `config/household` | owner, managers (month start day) | all members | read on every sync |
+| `members` | owner (role, status); each member (own display name only) | all members | read the whole list on every sync |
+| `join_requests` | the person asking | owner | read when the owner opens the household screen |
+| `categories` | owner and managers | all members | read the whole list on every sync, then diff. Deleted categories are removed outright, so absence means deleted |
+| `entries/{uid}/tx` | only that member | all members | one query per member: `updatedAt > cursor`. Deletions are tombstones, purged after 90 days. A phone whose cursor is older than `purgedBefore` re-reads that member's collection in full |
+
+Security rules (published once by the owner, drafted and tested in Phase 1) have to enforce:
+- writes to `categories` and `config/household` only for owner or manager;
+- writes to `entries/{uid}/...` only when `request.auth.uid == uid` and the caller is an active member;
+- a member can never write their own `role` or `status`;
+- every active member can read `config`, `members`, `categories` and all `entries`;
+- a removed member can read and write nothing.
+
+## 4. What changes from the old schema
+
+### Existing tables
+
+| Table | Change | Detail |
+|---|---|---|
+| `categories` | modified | Add `remoteId TEXT` with a unique index (partial, where not null). `ownerKey` and `isAdopted` become legacy: still present, no longer written by new code, dropped when Sheets sync is removed. |
+| `transactions` | modified | Add `remoteId TEXT` with a unique index (partial, where not null). `ownerKey` and `isReadOnly` become legacy. Other people's transactions no longer go in this table. |
+| `budgets` | unchanged | Same columns. For a linked category the amount is written by the sync, not by the user. |
+| `settings` | unchanged | Same table. `monthStartDay` also becomes a household value, mirrored here. |
+| `sync_deletions` | modified | Add `remoteId TEXT`, because the transaction row is gone when the tombstone is used. Also used when a transaction is withdrawn (unlinked, recategorised). |
+| `sync_configs` | unchanged | Used only by Sheets until Sheets sync is removed. |
+
+### New tables
+
+| Table | Purpose |
+|---|---|
+| `household` | One row: the connection to the household cloud, my account, my role, key epoch, status. |
+| `household_members` | Cache of members for names (name, email fallback) and roles. Includes people who left. |
+| `household_categories` | Cache of the household's canonical category list, including ones not linked to any local category. |
+| `remote_transactions` | Other members' transactions, keyed by (member uid, cloud id). Replaces the read-only rows that Sheets sync stored in `transactions`. |
+| `sync_cursors` | Per-scope pull cursors (one per member's transactions, plus categories, members, config). |
+
+### Behaviour that changes with the schema
+
+| Today | v2 |
+|---|---|
+| Other people's transactions are rows in `transactions` with `isReadOnly = 1`, matched by owner, date and amount. | They live in `remote_transactions`, keyed by (member uid, cloud id). Duplicate and edited rows are no longer a problem. |
+| Other people's categories are extra `categories` rows (`ownerKey` set, "From Other Users"), merged by emoji and name. | One household list in `household_categories`; a local category links to it through `categories.remoteId`. |
+| The owner key is a random per-install id with no recovery. | The member's Firebase uid is the identity and survives a reinstall. |
+| Budgets are one per local category and merged with "highest wins". | A linked category's budget is the household's value, overwritten on every pull. |
+| Month start day is a per-phone setting. | Household value, copied into the same setting. |
+| Mine / All toggle. | Mine / Household. |
+| Sync once a day after 2 AM. | Push on change, pull when the app opens, plus manual refresh. |
+
+### Migration (Phase 2)
+
+All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the Sheets sync will be removed and replaced by a CSV export.
