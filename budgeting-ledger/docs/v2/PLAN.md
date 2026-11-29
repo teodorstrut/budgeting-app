@@ -96,6 +96,8 @@ Not drawn yet: the sync problem banner, the empty states (no household categorie
 
 Rule for every phase: all automated tests from Phase 0 stay green, coverage of the in-scope code stays at or above 90% line and 90% branch (new household code included), every new library passes the licence check, and no code change that alters existing behaviour is merged while they are red.
 
+**Test isolation (applies to every phase, including Phase 7 releases):** all testing runs on test-only environments (the developer's machine, GitHub Actions runners, the CI Android emulator, and from Phase 1 the Firebase emulators). No test is ever run on a user's device. No testing library, test helper, test file or end-to-end flow is bundled into any build that leaves CI, `preview` builds included. This is enforced, not assumed: a lint rule forbids app code from importing testing libraries or `tests/`; all tests live under `tests/`, never in `app/` (expo-router would bundle them as routes); `npm run check:bundle` exports the Android bundle and fails if any test-only module is in it; the end-to-end build exists only inside the CI run, is never uploaded as a release artefact and is never installed anywhere but the CI emulator. Test-only behaviour switches in app code (a flag that loads test data, a hidden screen) are not allowed. Details: `docs/v2/tech/phase-0-testing.md` section 3.2.
+
 ### Phase 0: safety net and baseline (before any feature code)
 Goal: be able to prove that what works today still works.
 

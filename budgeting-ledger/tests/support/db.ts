@@ -7,7 +7,7 @@
  * better-sqlite3 database, so repositories and services run real SQL against
  * the real schema.
  *
- * How it is wired: test/setup.ts mocks 'database/connection' so that its
+ * How it is wired: tests/support/setup.ts mocks 'database/connection' so that its
  * default export is `testConnection` below. `freshDb()` gives the current test
  * a new empty database; call it in `beforeEach`.
  *
@@ -138,7 +138,7 @@ export const freshDb = (options: FreshDbOptions = {}): TestDb => {
     // Required lazily: schema.ts imports 'database/connection', which is mocked
     // to use this module, so a top-level import would be circular.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { createTables, initDatabase } = require('../database/schema');
+    const { createTables, initDatabase } = require('@/database/schema');
     if (seed) initDatabase();
     else createTables();
   }

@@ -1,4 +1,4 @@
-import { getBudgetRatioColor } from './budgetColors';
+import { getBudgetRatioColor } from '@/utils/budgetColors';
 
 describe('getBudgetRatioColor', () => {
   const primary = '#primary';

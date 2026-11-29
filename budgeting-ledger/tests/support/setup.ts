@@ -10,14 +10,17 @@ jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock
 
 // Every test that touches the database gets real SQL on an in-memory database.
 // Production code imports the default export of database/connection; here it
-// forwards to whatever freshDb() (test/db.ts) created for the current test.
+// forwards to whatever freshDb() (tests/support/db.ts) created for the current test.
 // A test of connection.ts itself can use jest.requireActual.
-jest.mock('../database/connection', () => ({
+jest.mock('@/database/connection', () => ({
   __esModule: true,
-  default: require('./db').testConnection,
+  default: require('@/tests/support/db').testConnection,
   initDbConnection: jest.fn(async () => {}),
 }));
 
 afterEach(() => {
-  require('./db').closeDb();
+  require('@/tests/support/db').closeDb();
+  // Undo spies and frozen clocks so one test cannot leak into the next.
+  jest.restoreAllMocks();
+  jest.useRealTimers();
 });

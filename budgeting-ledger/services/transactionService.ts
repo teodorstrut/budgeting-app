@@ -73,6 +73,8 @@ export const transactionService = {
   },
 
   deleteTransaction: (id: number) => {
+    // An id that is not there (already deleted, or never existed) needs no tombstone.
+    if (!transactionRepository.getById(id)) return;
     db.execSync('BEGIN TRANSACTION');
     try {
       syncDeletionRepository.recordTransactionDeletion(id, new Date().toISOString());

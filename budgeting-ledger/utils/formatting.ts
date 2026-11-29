@@ -36,9 +36,14 @@ export const formatRelativeDate = (dateString: string): string => {
     return `${days} ${days === 1 ? 'day' : 'days'} ago`;
   }
 
-  const months =
-    (now.getFullYear() - date.getFullYear()) * 12 +
-    (now.getMonth() - date.getMonth());
+  // Whole months: the calendar-month difference, minus one while the day of the month (and
+  // time) has not come round again. 20 Feb to 15 Mar is 23 days, not a month.
+  const dayAndTime = (d: Date) =>
+    ((d.getDate() * 24 + d.getHours()) * 60 + d.getMinutes()) * 60000 +
+    d.getSeconds() * 1000 +
+    d.getMilliseconds();
+  let months = (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth());
+  if (dayAndTime(now) < dayAndTime(date)) months -= 1;
 
   if (months < 1) {
     const weeks = Math.floor(diffMs / weekMs);
@@ -58,10 +63,15 @@ export const formatAmount = (amount: number, type: 'income' | 'expense' | string
 };
 
 /**
- * Formats a plain dollar amount with no +/- sign, e.g. formatCurrency(124.5) => '$124.50'
+ * Formats a plain dollar amount, e.g. formatCurrency(124.5) => '$124.50'.
+ * A negative amount gets its minus sign in front of the dollar sign: '-$12.00'.
+ * An amount that rounds to zero has no sign.
  */
-export const formatCurrency = (amount: number, decimals: number = 2): string =>
-  `$${amount.toFixed(decimals)}`;
+export const formatCurrency = (amount: number, decimals: number = 2): string => {
+  const digits = Math.abs(amount).toFixed(decimals);
+  const sign = amount < 0 && Number(digits) !== 0 ? '-' : '';
+  return `${sign}$${digits}`;
+};
 
 /**
  * Formats a 'YYYY-MM-DD' period-start string as a long month + year label,

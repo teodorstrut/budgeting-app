@@ -125,7 +125,7 @@ export default function ManageCategories() {
 
     if (isEditMode && editingCategoryId != null) {
       categoryRepository.update(editingCategoryId, {
-        emoji: normalizedEmoji || undefined,
+        emoji: normalizedEmoji || null, // null clears the emoji; undefined would keep the old one
         name: normalizedName,
         type: modalForm.type,
       });

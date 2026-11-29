@@ -47,12 +47,27 @@ export const categoryRepository = {
     return result as Category | null;
   },
 
-  update: (id: number, category: Partial<Omit<Category, 'id'>>) => {
+  /**
+   * Changes the given fields only. A field that is undefined is left alone; the emoji is
+   * cleared by passing null. The name is trimmed and, as in create, must not be blank.
+   */
+  update: (id: number, category: Partial<Omit<Category, 'id' | 'emoji'>> & { emoji?: string | null }) => {
+    let name = category.name;
+    if (name !== undefined) {
+      name = name?.trim();
+      if (!name) {
+        throw new Error('Category name is required.');
+      }
+    }
+    if (category.type !== undefined && !isValidTransactionType(category.type)) {
+      throw new Error("Category type must be 'income' or 'expense'.");
+    }
     const { clause, values } = buildSetClause({
       emoji: category.emoji,
-      name: category.name,
+      name,
       type: category.type,
     });
+    if (!clause) return; // nothing to change
     db.runSync(`UPDATE categories SET ${clause} WHERE id = ?`, [...values, id]);
   },
 

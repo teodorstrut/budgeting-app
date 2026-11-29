@@ -2,9 +2,9 @@
  * Builders for test data. They insert straight into the test database with
  * plain SQL (not through the repositories), so a bug in a repository cannot
  * hide in the arrange step of its own test. Every builder returns the new id.
- * Call freshDb() first (see test/db.ts).
+ * Call freshDb() first (see tests/support/db.ts).
  */
-import db from '../database/connection';
+import db from '@/database/connection';
 
 export interface CategoryInput {
   emoji?: string | null;
@@ -21,8 +21,9 @@ export interface TransactionInput {
   note?: string | null;
   /** ISO date or date-time string. Default is a fixed date so tests do not depend on today. */
   date?: string;
-  createdAt?: string;
-  updatedAt?: string;
+  /** Pass null to store NULL (the column default only applies when the column is left out). */
+  createdAt?: string | null;
+  updatedAt?: string | null;
   ownerKey?: string | null;
   isReadOnly?: number;
 }

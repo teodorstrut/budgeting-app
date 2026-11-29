@@ -3,9 +3,9 @@
  * wrapper for every way the app calls it, and that the production schema
  * builds on it. Behaviour references: node_modules/expo-sqlite/src/paramUtils.ts.
  */
-import db from '../database/connection';
-import { createTestDb, freshDb } from './db';
-import { makeBudget, makeCategory, makeTransaction, setSetting } from './factories';
+import db from '@/database/connection';
+import { createTestDb, freshDb } from '@/tests/support/db';
+import { makeBudget, makeCategory, makeTransaction, setSetting } from '@/tests/support/factories';
 
 describe('test database adapter', () => {
   beforeEach(() => {
@@ -127,9 +127,9 @@ describe('freshDb', () => {
   });
 
   it('fails with a clear message when no database was created', () => {
-    // afterEach in test/setup.ts closes the database; simulate a test that forgot freshDb().
+    // afterEach in tests/support/setup.ts closes the database; simulate a test that forgot freshDb().
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('./db').closeDb();
+    require('@/tests/support/db').closeDb();
     expect(() => db.getAllSync('SELECT 1')).toThrow(/Call freshDb\(\)/);
   });
 

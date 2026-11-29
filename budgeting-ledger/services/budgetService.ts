@@ -37,15 +37,23 @@ export const budgetService = {
   },
 
   /**
-   * Atomically replaces all budgets.
+   * Atomically replaces all budgets: either every change is saved or, if one fails,
+   * the previous budgets are left exactly as they were.
    * Items with amount <= 0 are skipped (treated as removed).
    */
   saveBudgets: (items: { categoryId: number; amount: number }[]): void => {
-    budgetRepository.deleteAll();
-    for (const item of items) {
-      if (item.amount > 0) {
-        budgetRepository.upsert(item.categoryId, item.amount);
+    db.execSync('BEGIN TRANSACTION');
+    try {
+      budgetRepository.deleteAll();
+      for (const item of items) {
+        if (item.amount > 0) {
+          budgetRepository.upsert(item.categoryId, item.amount);
+        }
       }
+      db.execSync('COMMIT');
+    } catch (error) {
+      db.execSync('ROLLBACK');
+      throw error;
     }
   },
 
@@ -63,8 +71,8 @@ export const budgetService = {
        LEFT JOIN transactions t
          ON t.categoryId = b.categoryId
          AND t.type = 'expense'
-         AND t.date >= ?
-         AND t.date <= ?
+         AND substr(t.date, 1, 10) >= ?
+         AND substr(t.date, 1, 10) <= ?
        GROUP BY b.categoryId`,
       [start, end]
     ) as Array<{
