@@ -1,0 +1,109 @@
+appId: com.teodorstrut.budgetingledger
+---
+# History: three transactions with distinct notes, amounts and categories; search by note, by amount
+# and by category; clear the search; step to the previous period (empty) and back.
+# No assertion depends on today's date (no month name, no day heading).
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# ---- data: 45 Groceries "Weekly shop", 12 Transport "Bus pass", 230 Utilities "Power bill" ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "45"
+      CATEGORY: Groceries
+      NOTE: Weekly shop
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "12"
+      CATEGORY: Transport
+      NOTE: Bus pass
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "230"
+      CATEGORY: Utilities
+      NOTE: Power bill
+
+# ---- History lists all three ----
+- tapOn:
+    id: nav-history
+- assertVisible:
+    id: history-search
+- assertVisible: Weekly shop
+- assertVisible: Bus pass
+- assertVisible: Power bill
+- assertVisible: '-\$45\.00'
+- assertVisible: '-\$12\.00'
+- assertVisible: '-\$230\.00'
+- assertNotVisible: No transactions in this period
+
+# ---- search by note (a part of the note, any case) ----
+- tapOn:
+    id: history-search
+- inputText: shop
+- hideKeyboard
+- assertVisible: Weekly shop
+- assertNotVisible: Bus pass
+- assertNotVisible: Power bill
+
+# ---- search by amount ----
+- tapOn:
+    id: history-search
+- eraseText: 30
+- inputText: '230'
+- hideKeyboard
+- assertVisible: Power bill
+- assertNotVisible: Weekly shop
+- assertNotVisible: Bus pass
+
+# ---- search by category ----
+- tapOn:
+    id: history-search
+- eraseText: 30
+- inputText: Transport
+- hideKeyboard
+- assertVisible: Bus pass
+- assertNotVisible: Weekly shop
+- assertNotVisible: Power bill
+
+# ---- a search with no match ----
+- tapOn:
+    id: history-search
+- eraseText: 30
+- inputText: zzzz
+- hideKeyboard
+- assertVisible: No transactions in this period
+- assertVisible: Adjust month or search to see entries.
+
+# ---- clear the search: everything is back ----
+- tapOn:
+    id: history-search
+- eraseText: 30
+- hideKeyboard
+- assertVisible: Weekly shop
+- assertVisible: Bus pass
+- assertVisible: Power bill
+- assertNotVisible: No transactions in this period
+
+# ---- periods: the previous one is empty, the current one has the rows again ----
+- tapOn:
+    id: month-previous
+- assertVisible: No transactions in this period
+- assertNotVisible: Weekly shop
+- assertNotVisible: Bus pass
+- assertNotVisible: Power bill
+- tapOn:
+    id: month-next
+- assertVisible: Weekly shop
+- assertVisible: Bus pass
+- assertVisible: Power bill
+- assertNotVisible: No transactions in this period

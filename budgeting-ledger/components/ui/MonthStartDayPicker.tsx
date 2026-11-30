@@ -42,6 +42,8 @@ export function MonthStartDayPicker({ value, onChange, theme, onOpenCustomPicker
             ]}
             onPress={() => onChange(preset.value)}
             activeOpacity={0.7}
+            testID={`month-start-${preset.value}`}
+            accessibilityState={{ selected: value === preset.value }}
           >
             <Text
               style={[
@@ -63,6 +65,8 @@ export function MonthStartDayPicker({ value, onChange, theme, onOpenCustomPicker
           ]}
           onPress={onOpenCustomPicker}
           activeOpacity={0.7}
+          testID="month-start-custom"
+          accessibilityState={{ selected: !isPreset }}
         >
           <Text
             style={[

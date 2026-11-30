@@ -201,6 +201,7 @@ export default function History() {
             value={query}
             onChangeText={setQuery}
             placeholder="Search note, category, or amount"
+            testID="history-search"
           />
         </View>
 

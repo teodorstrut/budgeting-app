@@ -1,0 +1,17 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Taps ONE calculator key. Env: KEY = a single character: 0-9 or "."
+# The "." key needs its own branch because Maestro reads `id` as a regular expression, where an
+# unescaped "." would match every key.
+- runFlow:
+    when:
+      true: "${KEY == '.'}"
+    commands:
+      - tapOn:
+          id: 'key-\.'
+- runFlow:
+    when:
+      true: "${KEY != '.'}"
+    commands:
+      - tapOn:
+          id: 'key-${KEY}'

@@ -1,0 +1,77 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Create, rename and delete an expense category. "Archery" and "Bowling" sort before the seeded
+# categories, so the row is always at the top of the list without scrolling.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+- tapOn:
+    id: header-right
+- scrollUntilVisible:
+    element:
+      id: settings-manage-categories
+- tapOn:
+    id: settings-manage-categories
+
+# The Expense tab is selected when the screen opens.
+- assertVisible:
+    id: category-type-expense
+    selected: true
+- assertVisible: Expense Categories
+
+# ---- create ----
+- tapOn:
+    id: add-category
+- assertVisible: New Expense Category
+- tapOn:
+    id: category-name-input
+- inputText: Archery
+- tapOn:
+    id: category-save
+- assertVisible: Archery
+- assertVisible:
+    text: Edit Archery
+- assertVisible:
+    text: Delete Archery
+
+# ---- edit the name ----
+# the add sheet is still sliding away after Save: a tap now would be swallowed
+- waitForAnimationToEnd
+- tapOn:
+    text: Edit Archery
+- assertVisible: Edit Category
+- tapOn:
+    id: category-name-input
+# The field holds "Archery" already: remove it (up to 50 characters) and type the new name.
+- eraseText: 50
+- inputText: Bowling
+- tapOn:
+    id: category-save
+- assertVisible: Bowling
+- assertVisible:
+    text: Edit Bowling
+- assertNotVisible:
+    text: Edit Archery
+
+# ---- delete ----
+# A new category has no transactions, so the app asks for confirmation (Alert "Delete category",
+# message "Delete Bowling?", buttons Cancel and Delete).
+- waitForAnimationToEnd
+- tapOn:
+    text: Delete Bowling
+- assertVisible: Delete category
+- assertVisible: 'Delete Bowling\?'
+- tapOn: Delete
+# Checked through the row's labels (the add/edit sheet is always mounted off screen and its name
+# field still holds "Bowling", so the plain name is not a reliable "gone" check).
+- assertNotVisible:
+    text: Edit Bowling
+- assertNotVisible:
+    text: Delete Bowling
+
+# The seeded categories are untouched.
+- assertVisible: Groceries

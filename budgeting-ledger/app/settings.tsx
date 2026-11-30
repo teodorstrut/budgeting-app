@@ -96,6 +96,7 @@ export default function Settings() {
                   { label: 'Dark', value: 'dark' as const },
                   { label: 'Light', value: 'light' as const },
                 ]}
+                testIDPrefix="theme-toggle"
                 selected={colorScheme}
                 onSelect={setColorScheme}
                 activeColor={theme.colors.primary}
@@ -116,6 +117,7 @@ export default function Settings() {
               style={[styles.linkButton, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surfaceContainerHigh }]}
               onPress={() => router.push('/manage-categories')}
               activeOpacity={0.8}
+              testID="settings-manage-categories"
             >
               <View>
                 <Text style={[styles.linkTitle, { color: theme.colors.onSurface }]}>Manage Categories</Text>

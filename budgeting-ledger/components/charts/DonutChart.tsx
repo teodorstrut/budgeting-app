@@ -72,10 +72,10 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           showText={false}
           centerLabelComponent={() => (
             <View style={styles.centerLabel}>
-              <Text style={[styles.centerLabelTitle, { color: theme.colors.onSurfaceVariant }]}>
+              <Text testID="donut-total-label" style={[styles.centerLabelTitle, { color: theme.colors.onSurfaceVariant }]}>
                 {totalLabel}
               </Text>
-              <Text style={[styles.centerLabelValue, { color: theme.colors.onSurface }]}>
+              <Text testID="donut-total-value" style={[styles.centerLabelValue, { color: theme.colors.onSurface }]}>
                 {totalValue}
               </Text>
             </View>

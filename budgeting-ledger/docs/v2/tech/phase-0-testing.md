@@ -469,8 +469,69 @@ Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and
 | 22 | reports | With a start day after the 15th the bar chart was one period out (found while fixing 16 to 20) | **Fixed.** Each bar is the period that begins in its month, so the displayed period is the highlighted bar. |
 | 23 | utils | `formatRelativeDate` read date-only strings as UTC (found while fixing 18) | **Fixed.** It uses `parseMaybeDate`. |
 
-**Noticed, not fixed (outside this round, to be decided):**
-- Bill splitter: after picking a category, a 300 ms timer opens the calculator on the new row's index. If the row is removed, or the user goes back, within those 300 ms, the keypad opens on an index that is gone or is now another row.
-- Transactions are saved with `new Date().toISOString()`, a UTC timestamp, while period filters use the first 10 characters (the UTC date). A transaction made late in the evening, or just after midnight, in a time zone away from UTC can land on the neighbouring calendar day's period. This matters for households in several time zones, so it needs a decision before Phase 1.
+**Noticed, not fixed:**
+- Bill splitter (**accepted as is, owner decision 2026-11-29: too unlikely to matter**): after picking a category, a 300 ms timer opens the calculator on the new row's index. If the row is removed, or the user goes back, within those 300 ms, the keypad opens on an index that is gone or is now another row.
+- Transactions (**accepted as is, owner decision 2026-11-29: members in different time zones may see slightly different reports, which is acceptable**) are saved with `new Date().toISOString()`, a UTC timestamp, while period filters use the first 10 characters (the UTC date). A transaction made late in the evening, or just after midnight, in a time zone away from UTC can land on the neighbouring calendar day's period. This matters for households in several time zones. Left as is.
 
 **Method note for later phases:** the screen tests found one real bug in code that already had unit tests (the month anchor) and 21 behaviours worth a decision, all now settled. That is the case for keeping the household-sharing work behind these tests.
+
+## 21. Step 0.7: end-to-end flows, first runs on an emulator (2026-11-29 and 2026-11-30, branch `phase-0-testing`)
+
+**Status: all 11 flows have run on an emulator. 8 passed on the first run; the other 3 failed for one app defect, which is fixed, and they have passed since (run one at a time). The whole suite has not yet been run in one go on the final APK; the first such run is the `e2e` job of step 0.8.**
+
+**First run** (2026-11-29, release APK on a local API 34 x86_64 emulator, Maestro 2.13.0, about 9 minutes for all 11): passed 01, 03, 04, 05, 07, 09, 10, 11; failed 02, 06, 08.
+
+**Cause of the three failures, found with screenshots right after the Save tap (2026-11-30):** not the flows, a defect in the app. After saving a category the sheet closed, but the name field inside it kept focus, so the keyboard stayed open over the list. The list is a `ScrollView`, which uses the first tap while a keyboard is open only to dismiss it, so the next tap (Edit, or the header's back arrow) did nothing. A user hits the same thing: the keyboard hangs around after Save and the first tap on a row is lost. My first diagnosis (that Save did nothing) was wrong; the screenshots showed the category had been created.
+- **Fix:** `closeModal` in `app/manage-categories.tsx` calls `Keyboard.dismiss()` (Save, Cancel and the X all go through it). Test first, red then green: `tests/app/manage-categories.test.tsx`, "hides the keyboard when the form closes".
+- After rebuilding the APK, 02, 06 and 08 passed when run one at a time (08 now edits and deletes the category, which it could not reach before).
+
+**Lesson for the flows:** never assert on text that also sits in an input (the add/edit sheet is always mounted off screen and its field holds the typed name); assert on the row's labels (`Edit <name>`) instead. 08 does.
+
+**Local setup on Windows (what it took, for the next person):**
+- Android SDK, AVD and Maestro live on `D:` (nothing in permanent environment variables; the emulator needs `ANDROID_AVD_HOME=D:\Android\avd` for the one process). Virtualization (WHPX) must be on in the BIOS.
+- A build from the repository path fails on the 260-character path limit even with long paths enabled, so the app is built from a short-path copy (`D:\b`): sync it with robocopy (absolute `/XD` paths, so `config\android` is kept), `npm ci --ignore-scripts`, `npx expo prebuild --platform android --no-install --clean`, then `gradlew assembleRelease -PreactNativeArchitectures=x86_64`. A rebuild after a JavaScript-only change takes about 1 minute; a cold build about 10.
+- The ninja 1.10.2 that ships with CMake 3.22.1 fails on long Windows paths; it was replaced by ninja 1.13.2 (original kept as `ninja.exe.orig-1.10.2`).
+- Animations are switched off on the emulator (`adb shell settings put global window_animation_scale 0`, and the transition and animator scales); the CI job does the same through the emulator action.
+- `takeScreenshot` writes to Maestro's own folder (`%USERPROFILE%\.maestro\tests\<time>\<flow>\takeScreenshot\`), whatever the working directory.
+- Never install the APK on a real device (section 3.2).
+
+**The 11 flows** (`.maestro/`, as in section 7.1): `01-first-launch`, `02-add-transactions`, `03-edit-delete`, `04-budgets-health`, `05-history`, `06-reports`, `07-bill-splitter`, `08-categories`, `09-month-start-day`, `10-persistence`, `11-theme`. Shared steps are in `.maestro/subflows/`: `add-transaction` (env `TYPE`, `AMOUNT` (quoted), `CATEGORY`, `NOTE`; run from the Ledger, ends on the Ledger), `enter-amount` and `tap-amount-key` (the calculator is not a text field, so the amount is tapped key by key).
+
+**Static check: `npm run check:e2e`** (`scripts/check-maestro-flows.js`, uses `js-yaml`, MIT). It runs anywhere in seconds and fails on: invalid YAML; a wrong or missing `appId`; a top-level flow that does not start with `launchApp` + `clearState: true`; a Maestro command that is unknown or a fixed wait (`sleep`, `wait`); a `runFlow` target that does not exist; an `id:` selector that matches no `testID` in `app/` or `components/`. It is to be added to the `ci` job in step 0.8. Limit: ids built from a template (`theme-toggle-*`, `month-start-*`) are only checked against a loose pattern.
+
+**App-code changes** were test hooks only (`testID`, `accessibilityLabel`, `accessibilityRole`, `accessibilityState`), checked against the diff, with one small addition: the Budget Health entries carry the state in words ("on track", "near limit", "over budget", using the same 80% and 100% limits as the bar colour). Hooks: navigation bar, add buttons, Dashboard values, `SummaryTile` (`valueTestID`), `ToggleButtonGroup` (`testIDPrefix`), month start day picker, ownership toggle, Manage Categories form, Add screen (`amount-field`, `note-input`, `save-transaction`), category picker options, Budgets, Budget Health, History search, Reports donut, Bill Splitter. The 963 Jest tests, `tsc`, lint and the bundle check are unchanged and green.
+
+**Not proven until a flow runs** (guesses the authors flagged):
+- Android alert buttons ("Delete", "OK") matched by text, assumed case-insensitive.
+- `hideKeyboard` on Android: assumed to close the keyboard and not to go back.
+- `accessibilityState.selected` and `accessibilityLabel` reaching Maestro as `selected` and `text`.
+- Maestro evaluating `${...}` expressions inside `id`, `env` and `when` in the subflows, and `runFlow` accepting `when` with `file` and `env`.
+- Text with spaces through `inputText`; the 300 ms calculator opening in the bill splitter; screen layout (the Dashboard widget and first rows visible without scrolling).
+
+**Left out on purpose:** editing a transaction's date (the native Android date picker cannot be driven reliably by text); the bill splitter slider (covered by Jest only).
+
+## 22. Step 0.8: licence check and the two CI workflows (2026-11-30, branch `phase-0-testing`)
+
+**Status: written and rehearsed locally. Not yet run on GitHub: nothing is committed or pushed, so neither workflow has run. Step 0.8 is finished only when both are green on a real pull request into `main` and branch protection is set (the two manual steps at the end).**
+
+**Licence check: `npm run licenses`** (`scripts/check-licenses.js`, `licenses-exceptions.json`, tests in `tests/scripts/checkLicenses.test.ts`, dev dependency `license-checker-rseidelsohn` 5.0.1, BSD-3-Clause).
+- Scans everything installed (1,122 packages today, development tools included: the stricter reading of "all libraries"), evaluates each package's SPDX expression against the allow-list (MIT, MIT-0, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, Apache-2.0, BlueOak-1.0.0, Unlicense, CC0-1.0, CC-BY-4.0), with `OR` (either side is enough) and `AND` (both needed) evaluated properly. I wrote the evaluator instead of using the tool's `--onlyAllow`, whose handling of compound expressions is loose, and because exceptions by name prefix are needed for per-platform binary packages (`lightningcss-win32-x64-msvc` here, a different name on the Linux runner).
+- Fails on a licence outside the list, on an unknown or guessed licence, and on an exception that matches nothing installed (so the file cannot rot). Each exception needs a written reason.
+- **Four approved exceptions** (all build-time, none shipped in the app): `lightningcss*` (MPL-2.0, Expo's web tooling; unmodified), `argparse` (Python-2.0, permissive), `spdx-exceptions` (CC-BY-3.0, a data set) and `spdx-ranges` (MIT AND CC-BY-3.0, same data). This corrects section 3.1, which expected only `lightningcss`: the full installed tree (with the test tooling) is larger than the 700 packages counted then, and MIT-0 (`@csstools/color-helpers`) is permissive and was added to the allow-list.
+- Proof it has teeth: with the exceptions removed it fails and names exactly those five packages; 29 unit tests cover the evaluator (GPL, AGPL, MPL, UNKNOWN and guessed `MIT*` rejected; `AND` needing both; malformed input rejected rather than allowed; stale and over-broad exceptions).
+
+**Workflows** (repository root `.github/workflows/`, both with `working-directory: budgeting-ledger` because the app is one level down):
+- **`ci`** (runs on pull requests into `main`, and on pushes to `main`): Node 24 with the npm cache; `npm ci`; lint; `typecheck`; `licenses`; `check:bundle`; `check:e2e`; `test:coverage`; `test:tz` (the suite again in a zone west and a zone east of UTC); coverage report uploaded. 20-minute cap. Locally the same steps all pass (38 suites, 993 tests, 99.6% lines, 96.7% branches, green in the three time zones).
+- **`e2e`** (pull requests into `main`): Node 24, Java 17 (Temurin), Gradle cache (`actions/cache`, not `gradle/actions`, see 3.1); `npm ci --ignore-scripts`; installs the exact SDK parts the generated project asks for (platform 37.0, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.22.1); `expo prebuild`; release APK for x86_64 only; Maestro 2.13.0 from its pinned release; KVM enabled; emulator API 34 x86_64 (Pixel 6 profile, animations off) through `reactivecircus/android-emulator-runner`; `scripts/run-e2e-ci.sh` runs the 11 flows, **each with one automatic retry** and a warning annotation for any flow that passed only on the retry (so flakiness stays visible); screenshots and the Maestro report upload only on failure. `concurrency` cancels a superseded run; 45-minute cap. Per section 3.2, the APK is never uploaded.
+- Third-party actions used: `actions/checkout`, `setup-node`, `setup-java`, `cache`, `upload-artifact` (MIT, version 4) and `reactivecircus/android-emulator-runner` (Apache-2.0, version 2). The two tag-pinned (not commit-pinned) majors are a known trade-off; pinning to commit hashes is a later hardening.
+
+**Not verifiable from here, to watch on the first GitHub run:**
+1. Whether the hosted runner's SDK takes the explicit `sdkmanager` install (licence acceptance, `cmdline-tools/latest` path).
+2. The Gradle build time on the runner (about 10 minutes cold locally, with a 4-core, 16 GB runner it is expected to be similar) and the total `e2e` time against the 45-minute cap; the emulator boots without hardware acceleration problems only if KVM is enabled, which the KVM step does.
+3. Whether the first full run of all 11 flows is green: flows 02, 06 and 08 were fixed after the first run and have not run together with the others since.
+4. `test:tz` and `check:bundle` on Linux (only run on Windows so far).
+5. The repository's visibility (not readable here: the GitHub CLI is not installed). A private repository is billed in minutes; at about 25 minutes per `e2e` run that matters, and the concurrency cancel and the 45-minute cap limit it.
+
+**Manual steps for the owner (GitHub settings, cannot be done from the repository):**
+1. Make sure `main` is the default branch.
+2. Settings > Branches > protect `main`: require status checks `ci` and `e2e`, and require branches to be up to date before merging. The checks only appear in the list after they have run once, so do this after the first pull request.

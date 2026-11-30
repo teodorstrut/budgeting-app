@@ -1,0 +1,95 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Set a $100 budget for Groceries, then spend 50 (50 percent), 85 (85 percent, near the limit) and
+# 105 (over the budget) and check Budget Health each time. The widget and the Budget Health screen
+# say the state in words through an accessibility label "<category> budget: on track | near limit |
+# over budget" (the bar colour alone cannot be asserted). Thresholds: 80 percent and 100 percent.
+# "$" is a regex anchor in Maestro selectors, hence the backslashes in the amounts.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# ---- the budget: Ledger > Budget > Add New > Groceries > 100 > Save ----
+- tapOn:
+    id: nav-budget
+- assertVisible: No budgets set yet
+- tapOn:
+    id: add-budget
+- tapOn:
+    id: category-option-Groceries
+# The calculator opens by itself for the new row.
+- extendedWaitUntil:
+    visible:
+      id: key-done
+- runFlow:
+    file: subflows/enter-amount.yaml
+    env:
+      AMOUNT: "100"
+- tapOn:
+    id: key-done
+- assertVisible: Edit budget for Groceries
+- tapOn:
+    id: save-budgets
+# Alert "Saved" with one button, OK; OK goes back to the Ledger.
+- assertVisible: Saved
+- tapOn: OK
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+
+# Nothing spent yet: Budget Health lists a category only once it has spending.
+- assertVisible: No transactions present
+
+# ---- 50 spent: 50 percent, on track ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "50"
+      CATEGORY: Groceries
+      NOTE: Shop one
+- scrollUntilVisible:
+    element:
+      text: 'Groceries budget: on track'
+- assertNotVisible: 'Groceries budget: near limit'
+- assertNotVisible: 'Groceries budget: over budget'
+
+# ---- 85 spent (50 + 35): 85 percent, near the limit ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "35"
+      CATEGORY: Groceries
+      NOTE: Shop two
+- scrollUntilVisible:
+    element:
+      text: 'Groceries budget: near limit'
+- assertNotVisible: 'Groceries budget: on track'
+
+# ---- 105 spent (85 + 20): over the budget ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "20"
+      CATEGORY: Groceries
+      NOTE: Shop three
+- scrollUntilVisible:
+    element:
+      text: 'Groceries budget: over budget'
+- assertNotVisible: 'Groceries budget: near limit'
+
+# ---- the Budget Health screen (See all) says the same, with the amounts ----
+- tapOn: See all
+- assertVisible: 'Groceries budget: over budget'
+- assertVisible: '\+\$5\.00 over'
+- assertVisible: '\$105\.00'
+- tapOn:
+    id: header-back
+- extendedWaitUntil:
+    visible:
+      id: balance-value

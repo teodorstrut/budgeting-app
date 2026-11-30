@@ -74,6 +74,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                 },
               ]}
               onPress={() => { onSelectAll?.(); onClose(); }}
+              testID="category-option-all"
               activeOpacity={0.8}
             >
               <Text
@@ -104,6 +105,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                   },
                 ]}
                 onPress={() => onSelectCategory(cat)}
+                testID={`category-option-${cat.name}`}
                 activeOpacity={0.8}
               >
                 <Text style={[styles.chipText, { color: isSelected ? theme.colors.onPrimary : onSurface }]}>

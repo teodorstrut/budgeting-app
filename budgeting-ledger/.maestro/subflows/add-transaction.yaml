@@ -1,0 +1,82 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Adds one transaction through the Add Transaction screen.
+#
+# START: the Dashboard (Ledger) screen.   END: the Dashboard again, the transaction saved.
+#
+# Usage:
+#   - runFlow:
+#       file: subflows/add-transaction.yaml     # path relative to the calling flow
+#       env:
+#         TYPE: expense                          # "expense" or "income"
+#         AMOUNT: "12.50"                        # QUOTED string: digits and at most one ".", max 10 chars
+#         CATEGORY: Groceries                    # the exact name of an existing category of that TYPE,
+#                                                # or "" to keep the screen's default (see below)
+#         NOTE: Weekly shop                      # required, plain text (use a unique note: flows find the row by it)
+#
+# All four variables are required (Maestro has no optional variables).
+# CATEGORY "": for an expense the screen already selects the first expense category; for an income
+# with no income category the transaction is saved without a category.
+# An income category does not exist on a clean install: create it first (Settings > Manage
+# Categories), or pass CATEGORY: "".
+#
+# Order of the screen: it opens with the calculator up; DONE closes it and opens the category
+# picker (for the current type, expense), so for TYPE income the picker is closed, the type is
+# switched and the picker is opened again.
+- tapOn:
+    id: add-transaction
+- extendedWaitUntil:
+    visible:
+      id: key-done
+
+- runFlow:
+    file: enter-amount.yaml
+    env:
+      AMOUNT: "${AMOUNT}"
+- tapOn:
+    id: key-done
+
+# The category picker opens by itself after DONE.
+- extendedWaitUntil:
+    visible:
+      id: picker-close
+- runFlow:
+    when:
+      true: "${TYPE == 'income'}"
+    commands:
+      - tapOn:
+          id: picker-close
+      - tapOn:
+          id: toggle-income
+      - tapOn:
+          id: category-field
+      - extendedWaitUntil:
+          visible:
+            id: picker-close
+- runFlow:
+    when:
+      true: "${CATEGORY != ''}"
+    commands:
+      - tapOn:
+          id: 'category-option-${CATEGORY}'
+- runFlow:
+    when:
+      true: "${CATEGORY == ''}"
+    commands:
+      - tapOn:
+          id: picker-close
+
+# The app moves the focus to the note field 300 ms after a category is chosen; tapping it makes
+# sure of it either way.
+- tapOn:
+    id: note-input
+- inputText: "${NOTE}"
+# The system keyboard would cover the Save button.
+- hideKeyboard
+- tapOn:
+    id: save-transaction
+
+# Back on the Dashboard.
+- extendedWaitUntil:
+    visible:
+      id: balance-value

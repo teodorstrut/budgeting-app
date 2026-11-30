@@ -311,6 +311,26 @@ describe('Categories screen: adding', () => {
     expect(screen.getByText('0 linked transactions')).toBeTruthy();
   });
 
+  it('hides the keyboard when the form closes, so the next tap on the list reaches its button', async () => {
+    // Found by the end-to-end run: the name field stays focused inside the closed sheet, the keyboard
+    // stayed up, and the list's ScrollView used the first tap on Edit only to dismiss it.
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await renderWithTheme(<ManageCategories />);
+
+    await openAdd();
+    await fireEvent.changeText(screen.getByPlaceholderText('Category name'), 'Archery');
+    await fireEvent.press(screen.getByText('Add Category'));
+    expect(dismiss).toHaveBeenCalledTimes(1); // saved
+
+    await openAdd();
+    await fireEvent.press(screen.getByText('Cancel'));
+    expect(dismiss).toHaveBeenCalledTimes(2); // cancelled
+
+    await openAdd();
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(dismiss).toHaveBeenCalledTimes(3); // closed with the X
+  });
+
   it('creates an income category when the Income tab is selected', async () => {
     await renderWithTheme(<ManageCategories />);
     await fireEvent.press(screen.getByText('Income'));

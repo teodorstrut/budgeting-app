@@ -64,6 +64,7 @@ export default function Index() {
 
         <View style={[styles.balanceBubble, { backgroundColor: theme.colors.primaryContainer }]}> 
           <Text
+            testID="balance-value"
             style={[
               styles.balanceValue,
               { color: summary.balance >= 0 ? theme.colors.onPrimary : theme.colors.secondary },
@@ -76,11 +77,13 @@ export default function Index() {
         <View style={styles.summaryRow}>
           <SummaryTile
             title="Month Income"
+            valueTestID="income-value"
             value={formatCurrency(summary.totalIncome)}
             color={theme.colors.primary}
           />
           <SummaryTile
             title="Month Expenses"
+            valueTestID="expenses-value"
             value={formatCurrency(summary.totalExpenses)}
             color={theme.colors.secondary}
           />

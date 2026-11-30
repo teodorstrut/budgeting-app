@@ -1,0 +1,79 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Add an expense, change its amount, then delete it. The date is NOT edited here: it would need the
+# native Android date picker, and a date assertion would depend on today's date.
+# "$" is a regex anchor in Maestro selectors, hence the backslashes in the amounts.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "12.50"
+      CATEGORY: Groceries
+      NOTE: Edit me
+- assertVisible:
+    id: expenses-value
+    text: '\$12\.50'
+- assertVisible:
+    id: balance-value
+    text: '-\$12\.50'
+
+# ---- edit: open the row, change the amount to 20 ----
+- tapOn: Edit me
+- assertVisible: Edit Transaction
+# The calculator is not open when editing: open it from the amount field. The first key typed
+# replaces the current value.
+- tapOn:
+    id: amount-field
+- extendedWaitUntil:
+    visible:
+      id: key-done
+- runFlow:
+    file: subflows/enter-amount.yaml
+    env:
+      AMOUNT: "20"
+- tapOn:
+    id: key-done
+- tapOn:
+    id: save-transaction
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+- assertVisible:
+    id: expenses-value
+    text: '\$20\.00'
+- assertVisible:
+    id: balance-value
+    text: '-\$20\.00'
+- assertVisible:
+    id: income-value
+    text: '\$0\.00'
+
+# ---- delete: the app asks for confirmation (Alert "Delete transaction", buttons Cancel / Delete) ----
+- tapOn: Edit me
+- assertVisible: Edit Transaction
+- tapOn:
+    id: delete-transaction
+- assertVisible: Delete transaction
+- assertVisible: This cannot be undone. Are you sure\?
+- tapOn: Delete
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+- assertVisible:
+    id: balance-value
+    text: '\$0\.00'
+- assertVisible:
+    id: expenses-value
+    text: '\$0\.00'
+- assertVisible:
+    id: income-value
+    text: '\$0\.00'
+- assertVisible: No transactions yet
+- assertNotVisible: Edit me

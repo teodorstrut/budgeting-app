@@ -54,6 +54,10 @@ export const NavBar: React.FC = () => {
                 { backgroundColor: active ? theme.colors.primary : 'transparent' },
               ]}
               onPress={() => { if (!active) router.replace(route); }}
+              testID={`nav-${label.toLowerCase()}`}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: active }}
               activeOpacity={0.8}
             >
               <FontAwesome name={icon} size={14} color={color} style={styles.icon} />

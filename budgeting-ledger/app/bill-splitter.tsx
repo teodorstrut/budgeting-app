@@ -233,6 +233,7 @@ export default function BillSplitter() {
               value={note}
               onChangeText={setNote}
               placeholder="What's this bill for?"
+              testID="split-note"
             />
           </View>
 
@@ -249,6 +250,7 @@ export default function BillSplitter() {
               setStep(2);
             }}
             disabled={total <= 0}
+            testID="split-continue"
             activeOpacity={0.8}
           >
             <Text
@@ -385,6 +387,7 @@ export default function BillSplitter() {
               },
             ]}
             onPress={openCategoryPicker}
+            testID="split-add-category"
             disabled={availableCategories.length === 0}
             activeOpacity={0.75}
           >
@@ -408,6 +411,7 @@ export default function BillSplitter() {
               { backgroundColor: allocatedCents > 0 ? theme.colors.primary : theme.colors.surfaceContainerHigh },
             ]}
             onPress={handleFinalize}
+            testID="split-finalize"
             disabled={allocatedCents <= 0}
             activeOpacity={0.85}
           >

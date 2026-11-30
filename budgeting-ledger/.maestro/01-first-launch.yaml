@@ -1,0 +1,53 @@
+appId: com.teodorstrut.budgetingledger
+---
+# First launch on a clean install: the Ledger is empty, and Manage Categories lists the five seeded
+# expense categories (and no income category).
+- launchApp:
+    clearState: true
+
+# The database is created and seeded before the first screen shows, so allow for a slow cold start.
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# Zero balance, income and expenses. The month name in the "<Month> Balance" label depends on today's
+# date, so only its shape is asserted. "$" is a regex anchor, hence the backslashes.
+- assertVisible:
+    text: '.* Balance'
+- assertVisible:
+    id: balance-value
+    text: '\$0\.00'
+- assertVisible:
+    id: income-value
+    text: '\$0\.00'
+- assertVisible:
+    id: expenses-value
+    text: '\$0\.00'
+
+# Ledger -> Settings (cog in the header) -> Manage Categories.
+- tapOn:
+    id: header-right
+- scrollUntilVisible:
+    element:
+      id: settings-manage-categories
+- tapOn:
+    id: settings-manage-categories
+
+# The screen opens on the Expense tab: the five seeded categories (listed alphabetically).
+- assertVisible: Expense Categories
+- assertVisible: Dining Out
+- assertVisible: Groceries
+- assertVisible: Rent
+- scrollUntilVisible:
+    element:
+      text: Transport
+- scrollUntilVisible:
+    element:
+      text: Utilities
+
+# No income category is seeded.
+- tapOn:
+    id: category-type-income
+- assertVisible: Income Categories
+- assertVisible: No income categories

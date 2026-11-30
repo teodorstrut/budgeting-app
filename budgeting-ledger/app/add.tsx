@@ -187,7 +187,7 @@ export default function AddTransaction() {
 
         <View style={[styles.card, { backgroundColor: theme.colors.surfaceContainerHigh }]}>
           <AppInputLabel>Amount</AppInputLabel>
-          <AppSelectorField onPress={() => { Keyboard.dismiss(); calc.open(); }}>
+          <AppSelectorField testID="amount-field" onPress={() => { Keyboard.dismiss(); calc.open(); }}>
             <Text style={[styles.amountDisplayText, { color: amount ? theme.colors.onSurface ?? theme.colors.onSurfaceVariant : theme.colors.outline }]}>
               {amount ? `$${amount}` : '$0.00'}
             </Text>
@@ -222,6 +222,7 @@ export default function AddTransaction() {
           <AppInputLabel>Note</AppInputLabel>
           <AppTextInput
             ref={noteRef}
+            testID="note-input"
             placeholder="Optional details"
             value={note}
             onChangeText={setNote}
@@ -244,6 +245,7 @@ export default function AddTransaction() {
           <TouchableOpacity
             style={[shared.buttons.primaryLarge, styles.saveButton, { backgroundColor: theme.colors.primary }]}
             onPress={handleSave}
+            testID="save-transaction"
           >
             <Text style={[shared.buttons.primaryLargeText, { color: theme.colors.onPrimary }]}>
               {isEditing ? 'Update Transaction' : 'Save Transaction'}

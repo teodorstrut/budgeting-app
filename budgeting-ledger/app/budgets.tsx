@@ -175,6 +175,7 @@ export default function Budgets() {
           <TouchableOpacity
             style={[styles.addNewPill, { backgroundColor: theme.colors.primaryContainer + '22' }]}
             onPress={() => setCategoryPickerVisible(true)}
+            testID="add-budget"
             activeOpacity={0.8}
           >
             <Text style={[styles.addNewText, { color: theme.colors.primary }]}>Add New</Text>
@@ -242,6 +243,7 @@ export default function Budgets() {
         <TouchableOpacity
           style={[shared.buttons.primaryLarge, styles.saveButton, { backgroundColor: theme.colors.primaryContainer }]}
           onPress={handleSave}
+          testID="save-budgets"
           activeOpacity={0.85}
         >
           <FontAwesome name="save" size={18} color={theme.colors.onPrimary} style={styles.saveIcon} />

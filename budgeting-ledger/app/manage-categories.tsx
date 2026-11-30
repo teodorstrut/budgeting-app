@@ -113,6 +113,8 @@ export default function ManageCategories() {
   };
 
   const closeModal = () => {
+    // The name field keeps focus inside the closed sheet, so without this the keyboard stays up over the list.
+    Keyboard.dismiss();
     setModalVisible(false);
     setEditingCategoryId(null);
   };
@@ -193,6 +195,7 @@ export default function ManageCategories() {
           ]}
           selected={selectedType}
           onSelect={(value: CategoryType) => setSelectedType(value)}
+          testIDPrefix="category-type"
           activeColor={activeToggleColor}
           activeTextColor={selectedType === 'expense' ? (theme.colors.onSecondary ?? theme.colors.onPrimary) : theme.colors.onPrimary}
           inactiveTextColor={theme.colors.onSurfaceVariant}
@@ -206,6 +209,7 @@ export default function ManageCategories() {
             style={[styles.addNewPill, { backgroundColor: activeToggleColor + '22' }]}
             onPress={openAddModal}
             activeOpacity={0.8}
+            testID="add-category"
           >
             <Text style={[styles.addNewText, { color: activeToggleColor }]}>+ Add {typeLabel}</Text>
           </TouchableOpacity>
@@ -321,6 +325,7 @@ export default function ManageCategories() {
               <AppInputLabel>Emoji</AppInputLabel>
               <AppTextInput
                 placeholder="e.g. 🛒"
+                testID="category-emoji-input"
                 value={modalForm.emoji}
                 onChangeText={(text) => setModalForm((prev) => ({ ...prev, emoji: text }))}
                 maxLength={8}
@@ -333,6 +338,7 @@ export default function ManageCategories() {
               <AppInputLabel>Name</AppInputLabel>
               <AppTextInput
                 placeholder="Category name"
+                testID="category-name-input"
                 value={modalForm.name}
                 onChangeText={(text) => setModalForm((prev) => ({ ...prev, name: text }))}
               />
@@ -350,6 +356,7 @@ export default function ManageCategories() {
                   style={[shared.buttons.primary, { flex: 1 }]}
                   onPress={handleModalSave}
                   activeOpacity={0.85}
+                  testID="category-save"
                 >
                   <Text style={shared.buttons.primaryText}>
                     {isEditMode ? 'Update Category' : 'Add Category'}

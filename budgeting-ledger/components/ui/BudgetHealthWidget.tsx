@@ -26,6 +26,13 @@ export const BudgetHealthWidget: React.FC<BudgetHealthWidgetProps> = ({ entries 
     return theme.colors.primary; // healthy: primary (mint)
   };
 
+  // The state in words, for screen readers and the end-to-end flows (the bar colour alone says it only to the eye).
+  const stateForRatio = (ratio: number): string => {
+    if (ratio >= 1) return 'over budget';
+    if (ratio >= 0.8) return 'near limit';
+    return 'on track';
+  };
+
   const top5 = entries.slice(0, 5);
   const isEmpty = top5.length === 0;
 
@@ -57,7 +64,12 @@ export const BudgetHealthWidget: React.FC<BudgetHealthWidgetProps> = ({ entries 
             const isLast = index === top5.length - 1;
 
             return (
-              <View key={entry.categoryId} style={[styles.entryRow, !isLast && styles.entryRowBorder, { borderColor: theme.colors.outlineVariant }]}>
+              <View
+                key={entry.categoryId}
+                style={[styles.entryRow, !isLast && styles.entryRowBorder, { borderColor: theme.colors.outlineVariant }]}
+                testID={`budget-health-entry-${entry.categoryName}`}
+                accessibilityLabel={`${entry.categoryName} budget: ${stateForRatio(ratio)}`}
+              >
                 {/* Top row: emoji + name | spent/budget */}
                 <View style={[shared.containers.rowBetween, styles.entryTopRow]}>
                   <View style={styles.entryLeft}>

@@ -30,6 +30,14 @@ module.exports = defineConfig([
     ignores: ['dist/*'],
   },
   {
+    // Node scripts (CommonJS) run with Node, not in the app.
+    files: ['scripts/**/*.js'],
+    languageOptions: {
+      globals: { __dirname: 'readonly', __filename: 'readonly', process: 'readonly', console: 'readonly' },
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // jest.mock() factories must use require(): they run before imports are available.
     files: TEST_FILES,
     rules: { '@typescript-eslint/no-require-imports': 'off' },
