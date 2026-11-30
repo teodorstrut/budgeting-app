@@ -96,6 +96,25 @@ describe('test database adapter', () => {
     expect(() => db.runSync('INSERT INTO nope (x) VALUES (1)')).toThrow(/no such table/);
   });
 
+  it.each([
+    ['execSync', () => db.execSync('DROP TABLE nope')],
+    ['runSync', () => db.runSync('INSERT INTO nope (x) VALUES (1)')],
+    ['getAllSync', () => db.getAllSync('SELECT * FROM nope')],
+    ['getFirstSync', () => db.getFirstSync('SELECT * FROM nope')],
+  ])('%s throws a real Error with the SQLite message, so app code can use instanceof Error', (_name, run) => {
+    // better-sqlite3 is a native addon shared by every test file in a process; without the adapter's
+    // re-throw its errors can come from another test file's realm and fail this check (jest -i showed it).
+    let thrown: unknown;
+    try {
+      run();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toMatch(/no such table: nope/);
+    expect((thrown as { code?: string }).code).toBe('SQLITE_ERROR');
+  });
+
   it('enforces foreign keys like production (PRAGMA foreign_keys = ON)', () => {
     db.execSync('CREATE TABLE parent (id INTEGER PRIMARY KEY)');
     db.execSync('CREATE TABLE child (id INTEGER PRIMARY KEY, parentId INTEGER REFERENCES parent(id))');

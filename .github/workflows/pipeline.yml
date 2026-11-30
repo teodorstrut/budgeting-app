@@ -1,16 +1,18 @@
-name: e2e
+name: pipeline
 
-# Check 2 of 2 (docs/v2/tech/phase-0-testing.md, section 8.2). Required on every pull request into main.
-#
-# Test isolation (section 3.2): the APK built here exists only inside this job. It is installed on the CI
-# emulator only, is never uploaded, never published and never handed to a person. The artifact uploaded on
-# failure holds screenshots and the Maestro report, not the APK.
+# One workflow, two jobs, which are the two required checks on `main`
+# (docs/v2/tech/phase-0-testing.md, section 8):
+#   ci   runs on every pull request into main and on every push to main.
+#   e2e  runs only on pull requests, and only after ci has passed: if ci fails, e2e is skipped, so no
+#        runner minutes are spent on a 25-minute emulator run for code that already fails the fast checks.
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: pipeline-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -22,14 +24,67 @@ env:
   GOOGLE_ANDROID_CLIENT_ID: ''
   GOOGLE_IOS_CLIENT_ID: ''
 
+defaults:
+  run:
+    working-directory: budgeting-ledger
+
 jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: budgeting-ledger/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Licences
+        run: npm run licenses
+
+      - name: Bundle contains no test code
+        run: npm run check:bundle
+
+      - name: End-to-end flows are well formed
+        run: npm run check:e2e
+
+      - name: Unit, integration and screen tests with coverage
+        run: npm run test:coverage
+
+      - name: Tests in time zones west and east of UTC
+        run: npm run test:tz
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: budgeting-ledger/coverage
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Test isolation (section 3.2): the APK built here exists only inside this job. It is installed on the CI
+  # emulator only, is never uploaded, never published and never handed to a person. The artifact uploaded on
+  # failure holds screenshots and the Maestro report, not the APK.
   e2e:
     name: e2e
+    needs: ci
+    # `needs` already skips this job when ci fails or is cancelled; the condition limits it to pull requests.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: budgeting-ledger
     steps:
       - uses: actions/checkout@v4
 

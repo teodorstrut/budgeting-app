@@ -59,37 +59,71 @@ export interface TestDb {
   close: () => void;
 }
 
+/**
+ * Runs a database call and makes sure any error it throws is an `Error` of the current test realm.
+ *
+ * better-sqlite3 is a native addon. Node loads an addon once per process and it keeps the error class
+ * it was first given, which belongs to the Jest sandbox of whichever test file loaded it first. In every
+ * later test file in the same process, its errors are therefore NOT `instanceof Error` here, and app
+ * code that does `error instanceof Error ? error.message : 'An unexpected error occurred.'` shows the
+ * generic text. Which file loads it first depends on how Jest schedules workers, so this showed up as a
+ * failure on one machine and not another (`jest -i` reproduces it). expo-sqlite, in the app, throws
+ * real Errors, so re-creating them here matches production. Message and code are kept.
+ */
+const asLocalError = (thrown: unknown): unknown => {
+  if (thrown instanceof Error) return thrown;
+  if (typeof thrown === 'object' && thrown !== null && 'message' in thrown) {
+    const source = thrown as { message: unknown; code?: unknown };
+    const error = new Error(String(source.message)) as Error & { code?: unknown };
+    if (source.code !== undefined) error.code = source.code;
+    return error;
+  }
+  return thrown; // something that is not an error-like object: pass it through, as the app would see it
+};
+
+const guard = <T>(call: () => T): T => {
+  try {
+    return call();
+  } catch (thrown) {
+    throw asLocalError(thrown);
+  }
+};
+
 /** Creates an empty in-memory database with the same API as the app's wrapper. */
 export const createTestDb = (): TestDb => {
   const raw = new Database(':memory:');
   raw.pragma('foreign_keys = ON');
 
   return {
-    execSync: (sql) => {
-      raw.exec(sql);
-    },
-    runSync: (sql, ...params) => {
-      const result = raw.prepare(sql).run(...(normalizeParams(params) as []));
-      return { lastInsertRowId: Number(result.lastInsertRowid), changes: result.changes };
-    },
-    getAllSync: (sql, ...params) => {
-      const statement = raw.prepare(sql);
-      // Statements that return no columns (INSERT, PRAGMA key = ...) cannot be
-      // read with all(); expo-sqlite returns an empty list for them.
-      if (!statement.reader) {
-        statement.run(...(normalizeParams(params) as []));
-        return [];
-      }
-      return statement.all(...(normalizeParams(params) as []));
-    },
-    getFirstSync: (sql, ...params) => {
-      const statement = raw.prepare(sql);
-      if (!statement.reader) {
-        statement.run(...(normalizeParams(params) as []));
-        return null;
-      }
-      return statement.get(...(normalizeParams(params) as [])) ?? null;
-    },
+    execSync: (sql) =>
+      guard(() => {
+        raw.exec(sql);
+      }),
+    runSync: (sql, ...params) =>
+      guard(() => {
+        const result = raw.prepare(sql).run(...(normalizeParams(params) as []));
+        return { lastInsertRowId: Number(result.lastInsertRowid), changes: result.changes };
+      }),
+    getAllSync: (sql, ...params) =>
+      guard(() => {
+        const statement = raw.prepare(sql);
+        // Statements that return no columns (INSERT, PRAGMA key = ...) cannot be
+        // read with all(); expo-sqlite returns an empty list for them.
+        if (!statement.reader) {
+          statement.run(...(normalizeParams(params) as []));
+          return [];
+        }
+        return statement.all(...(normalizeParams(params) as []));
+      }),
+    getFirstSync: (sql, ...params) =>
+      guard(() => {
+        const statement = raw.prepare(sql);
+        if (!statement.reader) {
+          statement.run(...(normalizeParams(params) as []));
+          return null;
+        }
+        return statement.get(...(normalizeParams(params) as [])) ?? null;
+      }),
     close: () => {
       if (raw.open) raw.close();
     },
