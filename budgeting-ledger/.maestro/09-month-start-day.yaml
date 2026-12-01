@@ -1,0 +1,56 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Change the month start day to the 15th. The label in the Ledger holds a month name that depends on
+# today's date, so the flow checks that the setting is stored and shown again, and that the Ledger
+# still shows its period label, without computing any date.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+- assertVisible:
+    text: '.* Balance'
+
+- tapOn:
+    id: header-right
+
+# The default is the 1st.
+- assertVisible:
+    id: month-start-1
+    selected: true
+- assertVisible:
+    id: month-start-15
+    selected: false
+
+- tapOn:
+    id: month-start-15
+- assertVisible:
+    id: month-start-15
+    selected: true
+- assertVisible:
+    id: month-start-1
+    selected: false
+
+# Back to the Ledger: it still shows a period label and the (empty) totals.
+- tapOn:
+    id: header-back
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 30000
+- assertVisible:
+    text: '.* Balance'
+- assertVisible:
+    id: balance-value
+    text: '\$0\.00'
+
+# Reopen Settings: the 15th is still the chosen day.
+- tapOn:
+    id: header-right
+- assertVisible:
+    id: month-start-15
+    selected: true
+- assertVisible:
+    id: month-start-1
+    selected: false

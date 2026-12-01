@@ -43,8 +43,8 @@ export const settingsService = {
   },
 
   setMonthStartDay: (day: number): void => {
-    if (day < 1 || day > 28) {
-      throw new Error('Month start day must be between 1 and 28');
+    if (!Number.isInteger(day) || day < 1 || day > 28) {
+      throw new Error('Month start day must be a whole number between 1 and 28');
     }
     settingsService.setNumberSetting(SETTING_KEYS.MONTH_START_DAY, day);
   },

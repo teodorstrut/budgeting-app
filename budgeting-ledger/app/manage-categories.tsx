@@ -27,6 +27,16 @@ import { getCategoryAccentBg } from '../utils/categoryColors';
 
 type CategoryType = 'income' | 'expense';
 
+function countTransactionsByCategory(): Map<number, number> {
+  const map = new Map<number, number>();
+  transactionRepository.getAll().forEach((transaction) => {
+    if (transaction.categoryId != null) {
+      map.set(transaction.categoryId, (map.get(transaction.categoryId) ?? 0) + 1);
+    }
+  });
+  return map;
+}
+
 const EMPTY_MODAL_FORM = { emoji: '', name: '', type: 'expense' as CategoryType };
 
 export default function ManageCategories() {
@@ -54,8 +64,11 @@ export default function ManageCategories() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
   const [modalForm, setModalForm] = useState(EMPTY_MODAL_FORM);
+  // How many transactions use each category. Refreshed on every focus and after every change.
+  const [usageByCategoryId, setUsageByCategoryId] = useState<Map<number, number>>(() => new Map());
 
   const loadCategories = useCallback(() => {
+    setUsageByCategoryId(countTransactionsByCategory());
     setCategories(categoryRepository.getAll().filter((c) => !c.ownerKey || c.isAdopted === 1));
     setForeignCategories(categoryRepository.getForeignCategories());
   }, []);
@@ -65,16 +78,6 @@ export default function ManageCategories() {
       loadCategories();
     }, [loadCategories])
   );
-
-  const usageByCategoryId = useMemo(() => {
-    const map = new Map<number, number>();
-    transactionRepository.getAll().forEach((transaction) => {
-      if (transaction.categoryId != null) {
-        map.set(transaction.categoryId, (map.get(transaction.categoryId) ?? 0) + 1);
-      }
-    });
-    return map;
-  }, []);
 
   const filteredCategories = useMemo(
     () =>
@@ -110,6 +113,8 @@ export default function ManageCategories() {
   };
 
   const closeModal = () => {
+    // The name field keeps focus inside the closed sheet, so without this the keyboard stays up over the list.
+    Keyboard.dismiss();
     setModalVisible(false);
     setEditingCategoryId(null);
   };
@@ -125,8 +130,9 @@ export default function ManageCategories() {
 
     if (isEditMode && editingCategoryId != null) {
       categoryRepository.update(editingCategoryId, {
-        emoji: normalizedEmoji || undefined,
+        emoji: normalizedEmoji || null, // null clears the emoji; undefined would keep the old one
         name: normalizedName,
+        // Intentional: the type is never edited, since existing transactions would end up under the wrong kind of category.
         type: modalForm.type,
       });
     } else {
@@ -145,7 +151,8 @@ export default function ManageCategories() {
   const handleDelete = (category: Category) => {
     if (category.id == null) return;
 
-    const usageCount = usageByCategoryId.get(category.id) ?? 0;
+    // Counted now, not taken from the list on screen, which may be out of date.
+    const usageCount = countTransactionsByCategory().get(category.id) ?? 0;
     if (usageCount > 0) {
       Alert.alert(
         'Category in use',
@@ -188,6 +195,7 @@ export default function ManageCategories() {
           ]}
           selected={selectedType}
           onSelect={(value: CategoryType) => setSelectedType(value)}
+          testIDPrefix="category-type"
           activeColor={activeToggleColor}
           activeTextColor={selectedType === 'expense' ? (theme.colors.onSecondary ?? theme.colors.onPrimary) : theme.colors.onPrimary}
           inactiveTextColor={theme.colors.onSurfaceVariant}
@@ -201,6 +209,7 @@ export default function ManageCategories() {
             style={[styles.addNewPill, { backgroundColor: activeToggleColor + '22' }]}
             onPress={openAddModal}
             activeOpacity={0.8}
+            testID="add-category"
           >
             <Text style={[styles.addNewText, { color: activeToggleColor }]}>+ Add {typeLabel}</Text>
           </TouchableOpacity>
@@ -235,6 +244,8 @@ export default function ManageCategories() {
                   <TouchableOpacity
                     style={[styles.iconButton, { backgroundColor: theme.colors.surfaceContainerHighest }]}
                     onPress={() => openEditModal(category)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${category.name}`}
                     activeOpacity={0.8}
                   >
                     <FontAwesome name="pencil" size={14} color={theme.colors.primary} />
@@ -242,6 +253,8 @@ export default function ManageCategories() {
                   <TouchableOpacity
                     style={[styles.iconButton, { backgroundColor: theme.colors.surfaceContainerHighest }]}
                     onPress={() => handleDelete(category)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${category.name}`}
                     activeOpacity={0.8}
                   >
                     <FontAwesome name="trash" size={14} color={theme.colors.secondary} />
@@ -278,6 +291,8 @@ export default function ManageCategories() {
                     <TouchableOpacity
                       style={[styles.iconButton, { backgroundColor: theme.colors.primaryContainer }]}
                       onPress={() => handleAdoptCategory(category)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add ${category.name} to my categories`}
                       activeOpacity={0.8}
                     >
                       <FontAwesome name="plus" size={14} color={theme.colors.primary} />
@@ -301,7 +316,7 @@ export default function ManageCategories() {
                 <Text style={[shared.modal.sheetTitle, { color: onSurface }]}>
                   {isEditMode ? 'Edit Category' : `New ${typeLabel} Category`}
                 </Text>
-                <TouchableOpacity onPress={closeModal}>
+                <TouchableOpacity onPress={closeModal} accessibilityRole="button" accessibilityLabel="Close">
                   <FontAwesome name="times" size={18} color={theme.colors.onSurfaceVariant} />
                 </TouchableOpacity>
               </View>
@@ -310,6 +325,7 @@ export default function ManageCategories() {
               <AppInputLabel>Emoji</AppInputLabel>
               <AppTextInput
                 placeholder="e.g. 🛒"
+                testID="category-emoji-input"
                 value={modalForm.emoji}
                 onChangeText={(text) => setModalForm((prev) => ({ ...prev, emoji: text }))}
                 maxLength={8}
@@ -322,6 +338,7 @@ export default function ManageCategories() {
               <AppInputLabel>Name</AppInputLabel>
               <AppTextInput
                 placeholder="Category name"
+                testID="category-name-input"
                 value={modalForm.name}
                 onChangeText={(text) => setModalForm((prev) => ({ ...prev, name: text }))}
               />
@@ -339,6 +356,7 @@ export default function ManageCategories() {
                   style={[shared.buttons.primary, { flex: 1 }]}
                   onPress={handleModalSave}
                   activeOpacity={0.85}
+                  testID="category-save"
                 >
                   <Text style={shared.buttons.primaryText}>
                     {isEditMode ? 'Update Category' : 'Add Category'}

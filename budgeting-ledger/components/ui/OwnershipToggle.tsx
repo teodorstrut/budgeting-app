@@ -25,6 +25,8 @@ export const OwnershipToggle: React.FC<OwnershipToggleProps> = ({ value, onChang
             ]}
             onPress={() => onChange(option)}
             activeOpacity={0.8}
+            testID={`ownership-${option}`}
+            accessibilityState={{ selected: isActive }}
           >
             <Text
               style={[

@@ -79,7 +79,11 @@ export default function BudgetHealth() {
                 </View>
 
                 {/* Row 2: spent / budget amounts */}
-                <View style={styles.amountRow}>
+                <View
+                  style={styles.amountRow}
+                  testID={`budget-health-entry-${entry.categoryName}`}
+                  accessibilityLabel={`${entry.categoryName} budget: ${ratio >= 1 ? 'over budget' : ratio >= 0.8 ? 'near limit' : 'on track'}`}
+                >
                   <Text style={[styles.spentAmount, { color: barColor }]}>
                     ${entry.spent.toFixed(2)}
                   </Text>

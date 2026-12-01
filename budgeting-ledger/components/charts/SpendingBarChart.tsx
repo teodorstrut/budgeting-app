@@ -27,7 +27,7 @@ export const SpendingBarChart: React.FC<SpendingBarChartProps> = ({ data }) => {
   const barCount = data.length || 7;
   const spacing = Math.max(
     8,
-    Math.floor((chartWidth - 2 * EDGE_SPACING - barCount * BAR_WIDTH) / (barCount - 1))
+    Math.floor((chartWidth - 2 * EDGE_SPACING - barCount * BAR_WIDTH) / Math.max(barCount - 1, 1)) // a single bar has no gap to divide by
   );
 
   const isEmpty = data.every((d) => d.value === 0);

@@ -1,0 +1,132 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Bill splitter: a bill of 200 split into Dining Out 120 (typed) and Groceries 80 (the remainder,
+# worked out on the calculator as 200 - 120). Each slice becomes an expense with the bill's note.
+# Percentage by slider is NOT driven here (a slider cannot be set reliably from a flow); it is
+# covered by the Jest screen tests. The percentages shown (split-pct-<i>, allocated-pct) are checked.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# ---- Dashboard > expand the add button > Split Bill ----
+- tapOn:
+    id: add-expand
+- tapOn:
+    id: split-bill
+
+# ---- step 1: the total (the calculator is open for it) and a note ----
+- extendedWaitUntil:
+    visible:
+      id: key-done
+- tapOn:
+    id: key-2
+- tapOn:
+    id: key-0
+- tapOn:
+    id: key-0
+- tapOn:
+    id: key-done
+- assertVisible:
+    id: total-amount
+    text: '200'
+- tapOn:
+    id: split-note
+- inputText: Dinner party
+- hideKeyboard
+- tapOn:
+    id: split-continue
+
+# ---- step 2: nothing assigned yet ----
+- assertVisible: Allocate Split
+- assertVisible:
+    id: allocated-pct
+    text: '0% Assigned'
+- assertVisible:
+    id: remaining-amount
+    text: '\$200\.00'
+
+# ---- first slice: Dining Out 120 (the calculator opens for the new row) ----
+- tapOn:
+    id: split-add-category
+- tapOn:
+    id: 'category-option-Dining Out'
+- extendedWaitUntil:
+    visible:
+      id: key-done
+- tapOn:
+    id: key-1
+- tapOn:
+    id: key-2
+- tapOn:
+    id: key-0
+- tapOn:
+    id: key-done
+- assertVisible:
+    id: split-pct-0
+    text: '60% of total'
+- assertVisible:
+    id: allocated-pct
+    text: '60% Assigned'
+- assertVisible:
+    id: remaining-amount
+    text: '\$80\.00'
+
+# ---- second slice: Groceries = the remainder, typed as 200 - 120 ----
+- tapOn:
+    id: split-add-category
+- tapOn:
+    id: category-option-Groceries
+- extendedWaitUntil:
+    visible:
+      id: key-done
+- tapOn:
+    id: key-2
+- tapOn:
+    id: key-0
+- tapOn:
+    id: key-0
+- tapOn:
+    id: key--
+- tapOn:
+    id: key-1
+- tapOn:
+    id: key-2
+- tapOn:
+    id: key-0
+- tapOn:
+    id: key-done
+- assertVisible:
+    id: split-pct-1
+    text: '40% of total'
+- assertVisible:
+    id: allocated-pct
+    text: '100% Assigned'
+- assertVisible:
+    id: remaining-amount
+    text: '\$0\.00'
+
+# ---- finalize: back on the Dashboard with the month's expenses at 200 ----
+- tapOn:
+    id: split-finalize
+- extendedWaitUntil:
+    visible:
+      id: expenses-value
+    timeout: 30000
+- assertVisible:
+    id: expenses-value
+    text: '\$200\.00'
+- assertVisible:
+    id: balance-value
+    text: '-\$200\.00'
+
+# ---- History: one transaction per slice, both with the bill's note ----
+- tapOn:
+    id: nav-history
+- assertVisible: Dinner party
+- assertVisible: Dining Out
+- assertVisible: '-\$120\.00'
+- assertVisible: Groceries
+- assertVisible: '-\$80\.00'

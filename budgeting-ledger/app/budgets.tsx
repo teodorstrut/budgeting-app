@@ -41,10 +41,18 @@ export default function Budgets() {
 
   const scrollViewRef = useRef<ScrollViewInstance>(null);
 
+  // True while the rows on screen differ from what is saved. A focus must not throw those edits away.
+  const hasUnsavedChangesRef = useRef(false);
+  // The category just added from the picker, until its amount is confirmed: if the calculator is
+  // dismissed first, the row is taken out again. wasDirty restores the flag above.
+  const pendingNewRowRef = useRef<{ categoryId: number; wasDirty: boolean } | null>(null);
+
   useFocusEffect(
     useCallback(() => {
-      const existing = budgetService.getBudgetsWithCategories();
-      setRows(existing.map((e) => ({ ...e })));
+      if (!hasUnsavedChangesRef.current) {
+        const existing = budgetService.getBudgetsWithCategories();
+        setRows(existing.map((e) => ({ ...e })));
+      }
       const allCats = categoryRepository.getAllSortedByUsage().filter((c) => c.type === 'expense');
       setAllExpenseCategories(allCats);
     }, [])
@@ -65,6 +73,8 @@ export default function Budgets() {
 
   const handleAddCategory = (cat: Category) => {
     const newIndex = rows.length;
+    pendingNewRowRef.current = { categoryId: cat.id!, wasDirty: hasUnsavedChangesRef.current };
+    hasUnsavedChangesRef.current = true;
     setRows((prev) => [
       ...prev,
       { categoryId: cat.id!, categoryName: cat.name, emoji: cat.emoji ?? '💰', amount: 0 },
@@ -77,6 +87,7 @@ export default function Budgets() {
   };
 
   const handleRemoveRow = (index: number) => {
+    hasUnsavedChangesRef.current = true;
     setRows((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -87,9 +98,24 @@ export default function Budgets() {
   const handleCalculatorConfirm = (value: string) => {
     const amount = parseFloat(value) || 0;
     const target = calc.target ?? 0;
+    hasUnsavedChangesRef.current = true;
+    if (pendingNewRowRef.current?.categoryId === rows[target]?.categoryId) {
+      pendingNewRowRef.current = null; // an amount was confirmed: the new row stays
+    }
     setRows((prev) =>
       prev.map((r, i) => (i === target ? { ...r, amount } : r))
     );
+    calc.close();
+  };
+
+  const handleCalculatorDismiss = () => {
+    const pending = pendingNewRowRef.current;
+    if (pending && pending.categoryId === rows[calc.target ?? 0]?.categoryId) {
+      // A category was added but no amount confirmed: do not leave a $0 row behind.
+      pendingNewRowRef.current = null;
+      hasUnsavedChangesRef.current = pending.wasDirty;
+      setRows((prev) => prev.filter((r) => r.categoryId !== pending.categoryId));
+    }
     calc.close();
   };
 
@@ -99,7 +125,14 @@ export default function Budgets() {
   };
 
   const handleSave = () => {
-    budgetService.saveBudgets(rows.map((r) => ({ categoryId: r.categoryId, amount: r.amount })));
+    try {
+      budgetService.saveBudgets(rows.map((r) => ({ categoryId: r.categoryId, amount: r.amount })));
+    } catch (error) {
+      // saveBudgets is all-or-nothing, so the previous budgets are still in place.
+      Alert.alert('Could not save budgets', error instanceof Error ? error.message : String(error));
+      return;
+    }
+    hasUnsavedChangesRef.current = false;
     Alert.alert('Saved', 'Your budgets have been saved.', [
       { text: 'OK', onPress: () => { if (router.canGoBack()) { router.back(); } else { router.replace('/'); } } },
     ]);
@@ -142,6 +175,7 @@ export default function Budgets() {
           <TouchableOpacity
             style={[styles.addNewPill, { backgroundColor: theme.colors.primaryContainer + '22' }]}
             onPress={() => setCategoryPickerVisible(true)}
+            testID="add-budget"
             activeOpacity={0.8}
           >
             <Text style={[styles.addNewText, { color: theme.colors.primary }]}>Add New</Text>
@@ -173,6 +207,8 @@ export default function Budgets() {
                 <TouchableOpacity
                   style={[styles.amountPill, { backgroundColor: theme.colors.surfaceContainerHighest }]}
                   onPress={() => openCalculatorFor(index)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit budget for ${row.categoryName}`}
                   activeOpacity={0.8}
                 >
                   <Text style={[styles.amountCurrency, { color: colorForIndex(index) }]}>$</Text>
@@ -185,6 +221,8 @@ export default function Budgets() {
                 <TouchableOpacity
                   style={[styles.deleteButton, { backgroundColor: theme.colors.surfaceContainerHighest }]}
                   onPress={() => handleRemoveRow(index)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove budget for ${row.categoryName}`}
                   activeOpacity={0.8}
                 >
                   <FontAwesome name="times" size={13} color={theme.colors.onSurfaceVariant} />
@@ -205,6 +243,7 @@ export default function Budgets() {
         <TouchableOpacity
           style={[shared.buttons.primaryLarge, styles.saveButton, { backgroundColor: theme.colors.primaryContainer }]}
           onPress={handleSave}
+          testID="save-budgets"
           activeOpacity={0.85}
         >
           <FontAwesome name="save" size={18} color={theme.colors.onPrimary} style={styles.saveIcon} />
@@ -227,7 +266,7 @@ export default function Budgets() {
         initialValue={calcInitialValue()}
         onHeightChange={calc.onHeightChange}
         onConfirm={handleCalculatorConfirm}
-        onDismiss={calc.close}
+        onDismiss={handleCalculatorDismiss}
       />
     </View>
   );

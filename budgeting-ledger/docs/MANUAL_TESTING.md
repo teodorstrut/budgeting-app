@@ -14,7 +14,7 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 - Current billing-period balance, income total, and expense total match a known set of transactions.
 - Budget health summary widget appears when budgets are configured, and is absent/empty when none are.
 - Add/edit/delete a transaction elsewhere, return to Dashboard, confirm totals refresh (`useFocusEffect`).
-- "Mine/All" toggle (only visible when a foreign transaction exists) filters totals and the recent-transactions list correctly.
+- "Mine/All" toggle (always shown on the Ledger screen, whether or not a foreign transaction exists) filters the recent-transactions list correctly.
 
 ## Add / Edit Transaction (`app/add.tsx`)
 
@@ -28,7 +28,7 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 - Navigate to the previous/next billing period; search by note, amount, and category.
 - Open History when `monthStartDay` isn't 1 — it should anchor to the *current billing period*, not the calendar month.
 - Manually navigate to a different period, background/foreground the app (or switch tabs and back) — it should **not** snap back to the current period.
-- "Mine/All" toggle appears only when a foreign transaction exists in the visible range, and filters correctly.
+- "Mine/All" toggle is always shown on History (checked by the screen tests; it used to be documented as appearing only with a foreign transaction), and filters correctly.
 
 ## Budgets (`app/budgets.tsx`)
 
@@ -74,3 +74,4 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 - Split one bill across multiple categories by percentage, and separately by exact amount; confirm each slice saves as its own transaction.
 - Drag a split's slider while adjusting another split, and confirm the dragged slider's max doesn't clamp/jump mid-drag.
 - Explicitly test the **first** split (index 0) as the calculator target — it's a falsy index and a regression here is easy to introduce ([GOTCHAS.md](./GOTCHAS.md#ui--animation)).
+- Split $10.00 three equal ways and confirm the three saved transactions add up to exactly $10.00 (3.33, 3.33, 3.34). Lower the total after allocating and confirm the screen says "Over-allocated" and Finalize is refused.

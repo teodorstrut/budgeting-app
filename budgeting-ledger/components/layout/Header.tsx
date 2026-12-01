@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
     >
       <View style={styles.headerLeft}>
         {showBackButton && (
-          <TouchableOpacity style={styles.backButton} onPress={onBackPress}>
+          <TouchableOpacity style={styles.backButton} onPress={onBackPress} testID="header-back" accessibilityRole="button" accessibilityLabel="Go back">
             <FontAwesome name="angle-left" size={26} color={titleColor ?? theme.colors.primary} />
           </TouchableOpacity>
         )}
@@ -63,7 +63,7 @@ export const Header: React.FC<HeaderProps> = ({
       </View>
 
       {rightIconName ? (
-        <TouchableOpacity style={styles.rightButton} onPress={onRightPress}>
+        <TouchableOpacity style={styles.rightButton} onPress={onRightPress} testID="header-right" accessibilityRole="button" accessibilityLabel={rightIconName}>
           <FontAwesome
             name={rightIconName}
             size={22}

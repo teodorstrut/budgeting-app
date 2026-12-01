@@ -6,7 +6,6 @@ import { useSharedStyles } from '../theme/styles';
 import { Header } from '../components/layout/Header';
 import { Card } from '../components/ui/Card';
 import { resetAndReseed } from '../database/schema';
-import { seedMockData } from '../database/mockData';
 import { settingsService } from '../services/settingsService';
 import { syncService } from '../services/syncService';
 import { MonthStartDayPicker, CustomDayPickerModal } from '../components/ui/MonthStartDayPicker';
@@ -46,8 +45,15 @@ export default function Settings() {
       'This replaces all current categories, transactions, and budgets with generated sample data for local testing.',
       () => {
         try {
-          const summary = seedMockData();
-          setMockDataMessage(`Loaded ${summary.categories} categories, ${summary.transactions} transactions, ${summary.budgets} budgets.`);
+          // Development only. Required here, inside an `__DEV__` check, instead of imported at the
+          // top of the file, so Metro leaves the demo-data module out of release bundles
+          // (verified by `npm run check:bundle`).
+          if (__DEV__) {
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            const { seedMockData } = require('../database/mockData') as typeof import('../database/mockData');
+            const summary = seedMockData();
+            setMockDataMessage(`Loaded ${summary.categories} categories, ${summary.transactions} transactions, ${summary.budgets} budgets.`);
+          }
         } catch (error) {
           Alert.alert('Mock data failed', error instanceof Error ? error.message : 'An unexpected error occurred.');
         }
@@ -90,6 +96,7 @@ export default function Settings() {
                   { label: 'Dark', value: 'dark' as const },
                   { label: 'Light', value: 'light' as const },
                 ]}
+                testIDPrefix="theme-toggle"
                 selected={colorScheme}
                 onSelect={setColorScheme}
                 activeColor={theme.colors.primary}
@@ -110,6 +117,7 @@ export default function Settings() {
               style={[styles.linkButton, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surfaceContainerHigh }]}
               onPress={() => router.push('/manage-categories')}
               activeOpacity={0.8}
+              testID="settings-manage-categories"
             >
               <View>
                 <Text style={[styles.linkTitle, { color: theme.colors.onSurface }]}>Manage Categories</Text>

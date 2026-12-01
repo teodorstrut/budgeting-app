@@ -1,0 +1,14 @@
+{
+  "lightningcss*": {
+    "reason": "MPL-2.0 (file-level copyleft). CSS build tool pulled in by Expo's web tooling and its per-platform binary packages. Not modified, not shipped in the app bundle. Approved 2026-11-30."
+  },
+  "argparse": {
+    "reason": "Python-2.0 (PSF, permissive). Build-time command-line parser used by other tools, not shipped in the app. Approved 2026-11-30."
+  },
+  "spdx-exceptions": {
+    "reason": "CC-BY-3.0, a data set of SPDX licence-exception names used by the licence tooling. Build-time only, not shipped. Approved 2026-11-30."
+  },
+  "spdx-ranges": {
+    "reason": "MIT AND CC-BY-3.0: the CC-BY-3.0 part is a data set of SPDX licence ranges used by the licence tooling. Build-time only, not shipped. Approved 2026-11-30."
+  }
+}

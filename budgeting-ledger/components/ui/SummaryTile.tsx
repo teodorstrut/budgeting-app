@@ -6,15 +6,17 @@ interface SummaryTileProps {
   title: string;
   value: string;
   color?: string;
+  /** testID of the value text (used by the end-to-end flows). */
+  valueTestID?: string;
 }
 
-export const SummaryTile: React.FC<SummaryTileProps> = ({ title, value, color }) => {
+export const SummaryTile: React.FC<SummaryTileProps> = ({ title, value, color, valueTestID }) => {
   const { theme } = useTheme();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.surfaceContainer }]}>
       <Text style={[styles.title, { color: theme.colors.onSurfaceVariant }]}>{title}</Text>
-      <Text style={[styles.value, { color: color || theme.colors.primary }]}>{value}</Text>
+      <Text testID={valueTestID} style={[styles.value, { color: color || theme.colors.primary }]}>{value}</Text>
     </View>
   );
 };

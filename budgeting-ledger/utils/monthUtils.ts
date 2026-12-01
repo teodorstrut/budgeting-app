@@ -86,6 +86,9 @@ export const monthUtils = {
       const periodStart = monthUtils.getCurrentMonthStart(monthStartDay, current);
       const periodEnd = monthUtils.getCurrentMonthEnd(monthStartDay, current);
 
+      // 'current' always lies inside [startDate, endDate], so its period always overlaps the range;
+      // the else path cannot happen. Kept as a guard against an endless loop of empty periods.
+      /* istanbul ignore else */
       if (periodEnd >= startDate && periodStart <= endDate) {
         const actualStart = periodStart < startDate ? startDate : periodStart;
         const actualEnd = periodEnd > endDate ? endDate : periodEnd;

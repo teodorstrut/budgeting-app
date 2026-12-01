@@ -1,0 +1,68 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Types an amount on the OPEN calculator keypad (it does not press DONE).
+# Env: AMOUNT = digits with an optional decimal point, as a QUOTED string, at most 10 characters
+#      (examples: "12.50", "100", "40"). Always quote it in the caller: an unquoted 12.50 is a YAML
+#      number and could reach this flow as 12.5.
+# The keypad is not a text field, so the characters are tapped one by one: position N is tapped only
+# when AMOUNT has more than N characters.
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 0}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(0)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 1}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(1)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 2}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(2)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 3}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(3)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 4}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(4)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 5}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(5)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 6}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(6)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 7}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(7)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 8}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(8)}"
+- runFlow:
+    when:
+      true: "${AMOUNT.length > 9}"
+    file: tap-amount-key.yaml
+    env:
+      KEY: "${AMOUNT.charAt(9)}"

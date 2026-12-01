@@ -25,6 +25,10 @@ interface DonutChartProps {
   totalValue: string;
   /** Diameter of the donut ring in dp. Defaults to 200. */
   size?: number;
+  /** Title of the empty state. Defaults to the expense wording. */
+  emptyTitle?: string;
+  /** Subtitle of the empty state. Defaults to the expense wording. */
+  emptySubtitle?: string;
 }
 
 export const DonutChart: React.FC<DonutChartProps> = ({
@@ -32,16 +36,15 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   totalLabel,
   totalValue,
   size = 200,
+  emptyTitle = 'No expenses',
+  emptySubtitle = 'No expense transactions recorded this month.',
 }) => {
   const { theme } = useTheme();
   const isEmpty = data.length === 0 || data.every((d) => d.value === 0);
 
   if (isEmpty) {
     return (
-      <EmptyState
-        title="No expenses"
-        subtitle="No expense transactions recorded this month."
-      />
+      <EmptyState title={emptyTitle} subtitle={emptySubtitle} />
     );
   }
 
@@ -69,10 +72,10 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           showText={false}
           centerLabelComponent={() => (
             <View style={styles.centerLabel}>
-              <Text style={[styles.centerLabelTitle, { color: theme.colors.onSurfaceVariant }]}>
+              <Text testID="donut-total-label" style={[styles.centerLabelTitle, { color: theme.colors.onSurfaceVariant }]}>
                 {totalLabel}
               </Text>
-              <Text style={[styles.centerLabelValue, { color: theme.colors.onSurface }]}>
+              <Text testID="donut-total-value" style={[styles.centerLabelValue, { color: theme.colors.onSurface }]}>
                 {totalValue}
               </Text>
             </View>

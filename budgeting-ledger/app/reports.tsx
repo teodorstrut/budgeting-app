@@ -30,10 +30,13 @@ import { useMonthAnchor } from '../hooks/useMonthAnchor';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
-const toDateInMonth = (anchorMonth: Date): string => {
+// A date inside the period that BEGINS in the given month: the start day itself. (The 15th would fall
+// in the previous period whenever the start day is after the 15th.)
+const toDateInMonth = (anchorMonth: Date, monthStartDay: number): string => {
   const y = anchorMonth.getFullYear();
   const m = String(anchorMonth.getMonth() + 1).padStart(2, '0');
-  return `${y}-${m}-15`;
+  const d = String(monthStartDay).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 };
 
 // ─── types ────────────────────────────────────────────────────────────────────
@@ -119,6 +122,17 @@ export default function Reports() {
   );
   const pickerCategories = donutType === 'income' ? incomeCategories : expenseCategories;
 
+  // The category the bar chart is filtered by. A category that no longer exists (deleted while the
+  // screen was away) counts as "All Categories" in the same render that reloads the category list.
+  const selectedCategory =
+    selectedCategoryId === null ? undefined : pickerCategories.find((c) => c.id === selectedCategoryId);
+  const categoryFilterId = selectedCategory ? selectedCategoryId : null;
+  if (selectedCategoryId !== null && categoryFilterId === null) {
+    // keep the state in line (adjusted during render, before anything is drawn), so a later
+    // category that reuses the id is not picked up by accident
+    setSelectedCategoryId(null);
+  }
+
   // ── spending evolution (sync SQLite → useMemo so data is ready on same render
   //    as the key change, preventing gifted-charts from mounting with stale data) ──
   const evolutionData = useMemo<BarDataPoint[]>(() => {
@@ -126,17 +140,15 @@ export default function Reports() {
     const windowPeriods: { start: string; end: string; calLabel: string }[] = [];
     let cur = new Date(anchorMonth.getFullYear(), anchorMonth.getMonth() - 3, 1);
     for (let i = 0; i < 7; i++) {
-      const [s, e] = monthUtils.getMonthPeriodForDate(day, toDateInMonth(cur));
-      // Use calendar month of the loop anchor for the label, NOT p.start.
-      // When monthStartDay > 15, p.start falls in the previous calendar month
-      // which would show the wrong month name.
+      const [s, e] = monthUtils.getMonthPeriodForDate(day, toDateInMonth(cur, day));
+      // Each bar is the period that begins in the loop month, so its label is that month (as the header's is).
       const calLabel = cur.toLocaleDateString(undefined, { month: 'short' }).toUpperCase();
       windowPeriods.push({ start: s, end: e, calLabel });
       cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
     }
     const totals = transactionService.getSpendingEvolutionForPeriods(
       windowPeriods,
-      selectedCategoryId,
+      categoryFilterId,
       donutType
     );
     return totals.map((p, i) => ({
@@ -145,14 +157,12 @@ export default function Reports() {
       isCurrent: i === 3,
     }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anchorMonth, selectedCategoryId, donutType, focusTick]);
+  }, [anchorMonth, categoryFilterId, donutType, focusTick]);
 
   // ── category picker label ─────────────────────────────────────────────────
-  const selectedCategoryName = useMemo(() => {
-    if (selectedCategoryId === null) return 'All Categories';
-    const cat = pickerCategories.find((c) => c.id === selectedCategoryId);
-    return cat ? `${cat.emoji ?? ''} ${cat.name}`.trim() : 'All Categories';
-  }, [selectedCategoryId, pickerCategories]);
+  const selectedCategoryName = selectedCategory
+    ? `${selectedCategory.emoji ?? ''} ${selectedCategory.name}`.trim()
+    : 'All Categories';
 
   // ── render ────────────────────────────────────────────────────────────────
   return (
@@ -195,6 +205,12 @@ export default function Reports() {
             totalLabel={donutType === 'expense' ? 'Total Spent' : 'Total Income'}
             totalValue={formatCurrency(totalSpent)}
             size={200}
+            emptyTitle={donutType === 'income' ? 'No income' : 'No expenses'}
+            emptySubtitle={
+              donutType === 'income'
+                ? 'No income transactions recorded this month.'
+                : 'No expense transactions recorded this month.'
+            }
           />
         </Card>
 
@@ -232,6 +248,7 @@ export default function Reports() {
                     key={entry.categoryId}
                     style={styles.categoryRow}
                     onPress={() => setDrillDownCategory(entry)}
+                    testID={`category-row-${entry.categoryId}`}
                     activeOpacity={0.75}
                   >
                     <View style={styles.categoryRowHeader}>
@@ -287,6 +304,8 @@ export default function Reports() {
                 },
               ]}
               onPress={() => setPickerVisible(true)}
+              testID="category-filter"
+              accessibilityLabel="Filter by category"
               activeOpacity={0.8}
             >
               <Text
@@ -305,7 +324,7 @@ export default function Reports() {
           </View>
 
           <SpendingBarChart
-            key={`${anchorMonth.getFullYear()}-${anchorMonth.getMonth()}-${donutType}-${selectedCategoryId ?? 'all'}`}
+            key={`${anchorMonth.getFullYear()}-${anchorMonth.getMonth()}-${donutType}-${categoryFilterId ?? 'all'}`}
             data={evolutionData}
           />
         </Card>
@@ -320,7 +339,7 @@ export default function Reports() {
           setSelectedCategoryId(cat.id ?? null);
           setPickerVisible(false);
         }}
-        selectedCategoryId={selectedCategoryId}
+        selectedCategoryId={categoryFilterId}
         title="Filter by Category"
         showAllOption
         onSelectAll={() => setSelectedCategoryId(null)}

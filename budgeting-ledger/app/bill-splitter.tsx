@@ -31,8 +31,13 @@ import { formatAmountForCalculator } from '../utils/formatting';
 type Split = {
   category: Category;
   amount: number;
-  percentage: number;
 };
+
+// Money is compared and added up in whole cents, so sums are exact (no 0.1 + 0.2 artefacts).
+const toCents = (amount: number): number => Math.round(amount * 100);
+const formatCents = (cents: number): string => (cents / 100).toFixed(2);
+/** What the finalize step tolerates between the rows and the total, in cents. */
+const TOLERANCE_CENTS = 1;
 
 export default function BillSplitter() {
   const { theme } = useTheme();
@@ -55,9 +60,13 @@ export default function BillSplitter() {
   );
 
   const total = parseFloat(totalAmount) || 0;
-  const allocatedAmount = splits.reduce((sum, s) => sum + s.amount, 0);
-  const remainingAmount = Math.max(0, total - allocatedAmount);
-  const allocatedPct = total > 0 ? Math.round((allocatedAmount / total) * 100) : 0;
+  const totalCents = toCents(total);
+  const allocatedCents = splits.reduce((sum, s) => sum + toCents(s.amount), 0);
+  const remainingCents = Math.max(0, totalCents - allocatedCents);
+  const overAllocatedCents = Math.max(0, allocatedCents - totalCents);
+  const allocatedPct = totalCents > 0 ? Math.round((allocatedCents / totalCents) * 100) : 0;
+  // Always worked out from the amount and the current total, never stored, so it cannot go stale.
+  const percentageOf = (amount: number): number => (totalCents > 0 ? (toCents(amount) / totalCents) * 100 : 0);
 
   const colorForIndex = (index: number): string => {
     const colors = [
@@ -75,40 +84,35 @@ export default function BillSplitter() {
   }, [expenseCategories, splits]);
 
   const updateSplitByAmount = (index: number, rawAmount: number) => {
-    const otherAllocated = splits.reduce((sum, s, i) => (i === index ? sum : sum + s.amount), 0);
-    const maxForThis = Math.max(0, total - otherAllocated);
-    const clamped = parseFloat(Math.max(0, Math.min(rawAmount, maxForThis)).toFixed(2));
-    const pct = total > 0 ? parseFloat(((clamped / total) * 100).toFixed(2)) : 0;
-    setSplits((prev) =>
-      prev.map((s, i) => (i === index ? { ...s, amount: clamped, percentage: pct } : s))
-    );
+    const otherCents = splits.reduce((sum, s, i) => (i === index ? sum : sum + toCents(s.amount)), 0);
+    const maxCents = Math.max(0, totalCents - otherCents);
+    const clampedCents = Math.max(0, Math.min(toCents(rawAmount), maxCents));
+    setSplits((prev) => prev.map((s, i) => (i === index ? { ...s, amount: clampedCents / 100 } : s)));
   };
 
   const getMaxPercentageForIndex = (index: number): number => {
-    if (total <= 0) {
+    if (totalCents <= 0) {
       return 0;
     }
 
-    const currentAmount = splits[index]?.amount ?? 0;
-    const otherAmounts = splits.reduce((sum, split, i) => {
+    const currentCents = toCents(splits[index]?.amount ?? 0);
+    const otherCents = splits.reduce((sum, split, i) => {
       if (i === index) {
         return sum;
       }
-      return sum + split.amount;
+      return sum + toCents(split.amount);
     }, 0);
 
     // Keep this stable while dragging and always allow at least the current value.
-    const maxAmountForCurrent = Math.max(currentAmount, total - otherAmounts);
-    return (maxAmountForCurrent / total) * 100;
+    const maxCentsForCurrent = Math.max(currentCents, totalCents - otherCents);
+    return (maxCentsForCurrent / totalCents) * 100;
   };
 
   const updateSplitByPercentage = (index: number, pct: number) => {
     const maxPct = getMaxPercentageForIndex(index);
     const safePct = Math.max(0, Math.min(pct, maxPct));
-    const amount = (safePct / 100) * total;
-    setSplits((prev) =>
-      prev.map((s, i) => (i === index ? { ...s, amount, percentage: parseFloat(safePct.toFixed(2)) } : s))
-    );
+    const cents = Math.round((safePct / 100) * totalCents);
+    setSplits((prev) => prev.map((s, i) => (i === index ? { ...s, amount: cents / 100 } : s)));
   };
 
   const handleCalculatorConfirm = (value: string) => {
@@ -132,7 +136,7 @@ export default function BillSplitter() {
 
   const addCategorySplit = (category: Category) => {
     const newIndex = splits.length;
-    setSplits((prev) => [...prev, { category, amount: 0, percentage: 0 }]);
+    setSplits((prev) => [...prev, { category, amount: 0 }]);
     setCategoryPickerVisible(false);
     setTimeout(() => {
       calc.open(newIndex);
@@ -140,31 +144,53 @@ export default function BillSplitter() {
   };
 
   const removeCategorySplit = (index: number) => {
+    // The later rows move up one place: a calculator still aimed at an index would edit the wrong row.
+    calc.close();
     setSplits((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleFinalize = () => {
-    const tolerance = 0.01;
-    if (Math.abs(allocatedAmount - total) > tolerance) {
+    const differenceCents = allocatedCents - totalCents;
+    if (differenceCents < -TOLERANCE_CENTS) {
       Alert.alert(
         'Allocation incomplete',
-        `You have $${remainingAmount.toFixed(2)} left unallocated. Please allocate the full amount before finalizing.`,
+        `You have $${formatCents(remainingCents)} left unallocated. Please allocate the full amount before finalizing.`,
+      );
+      return;
+    }
+    if (differenceCents > TOLERANCE_CENTS) {
+      Alert.alert(
+        'Allocation too high',
+        `You have allocated $${formatCents(overAllocatedCents)} more than the bill total of $${formatCents(totalCents)}. Reduce a split before finalizing.`,
       );
       return;
     }
 
+    // Rows at 0 are not saved. A difference within the tolerance is settled by the last saved row, so
+    // that what is saved adds up to the total to the cent.
+    const rows = splits
+      .map((s) => ({ categoryId: s.category.id!, cents: toCents(s.amount) }))
+      .filter((row) => row.cents > 0);
+    rows[rows.length - 1].cents -= differenceCents;
+
     const today = new Date().toISOString();
-    splits
-      .filter((s) => s.amount > 0)
-      .forEach((s) => {
-        transactionService.addTransaction({
-          amount: parseFloat(s.amount.toFixed(2)),
-          type: 'expense',
-          categoryId: s.category.id!,
-          note: note.trim() || undefined,
-          date: today,
-        });
-      });
+    try {
+      // All rows or none: a failure part way must not leave some of them saved.
+      transactionService.addTransactions(
+        rows
+          .filter((row) => row.cents > 0)
+          .map((row) => ({
+            amount: row.cents / 100,
+            type: 'expense' as const,
+            categoryId: row.categoryId,
+            note: note.trim() || undefined,
+            date: today,
+          })),
+      );
+    } catch (error) {
+      Alert.alert('Could not save split', error instanceof Error ? error.message : 'An unexpected error occurred.');
+      return;
+    }
     router.back();
   };
 
@@ -193,10 +219,11 @@ export default function BillSplitter() {
           <TouchableOpacity
             style={[styles.amountDisplayPill, { backgroundColor: theme.colors.surfaceContainerHigh }]}
             onPress={() => calc.open('total')}
+            testID="total-amount-button"
             activeOpacity={0.8}
           >
             <Text style={[styles.currencySign, { color: theme.colors.primaryContainer }]}>$</Text>
-            <Text style={[styles.amountText, { color: onSurface }]}>{totalAmount || '0'}</Text>
+            <Text testID="total-amount" style={[styles.amountText, { color: onSurface }]}>{totalAmount || '0'}</Text>
           </TouchableOpacity>
 
           <View style={[styles.card, { backgroundColor: theme.colors.surfaceContainerHigh }]}> 
@@ -206,6 +233,7 @@ export default function BillSplitter() {
               value={note}
               onChangeText={setNote}
               placeholder="What's this bill for?"
+              testID="split-note"
             />
           </View>
 
@@ -215,8 +243,14 @@ export default function BillSplitter() {
               styles.continueButton,
               { backgroundColor: total > 0 ? theme.colors.primary : theme.colors.surfaceContainerHigh },
             ]}
-            onPress={() => setStep(2)}
+            onPress={() => {
+              // An entry that was typed but not confirmed is discarded: step 2 must not open with the
+              // keypad still aimed at the total.
+              calc.close();
+              setStep(2);
+            }}
             disabled={total <= 0}
+            testID="split-continue"
             activeOpacity={0.8}
           >
             <Text
@@ -237,7 +271,10 @@ export default function BillSplitter() {
           <Header
             title="Allocate Split"
             showBackButton
-            onBackPress={() => setStep(1)}
+            onBackPress={() => {
+              calc.close(); // it may still be aimed at a row, which step 1 does not show
+              setStep(1);
+            }}
             titleColor={theme.colors.primary}
           />
 
@@ -245,15 +282,17 @@ export default function BillSplitter() {
             <View style={styles.allocationHeader}>
               <View>
                 <Text style={[styles.allocationTitle, { color: onSurface }]}>Allocation Status</Text>
-                <Text style={[styles.allocationSubtitle, { color: theme.colors.onSurfaceVariant }]}>
+                <Text testID="allocated-pct" style={[styles.allocationSubtitle, { color: theme.colors.onSurfaceVariant }]}>
                   {allocatedPct}% Assigned
                 </Text>
               </View>
               <View style={styles.remainingGroup}>
-                <Text style={[styles.remainingAmount, { color: theme.colors.secondary }]}>
-                  ${remainingAmount.toFixed(2)}
+                <Text testID="remaining-amount" style={[styles.remainingAmount, { color: theme.colors.secondary }]}>
+                  ${formatCents(overAllocatedCents > 0 ? overAllocatedCents : remainingCents)}
                 </Text>
-                <Text style={[styles.remainingLabel, { color: theme.colors.onSurfaceVariant }]}>Remaining</Text>
+                <Text style={[styles.remainingLabel, { color: theme.colors.onSurfaceVariant }]}>
+                  {overAllocatedCents > 0 ? 'Over-allocated' : 'Remaining'}
+                </Text>
               </View>
             </View>
 
@@ -264,14 +303,16 @@ export default function BillSplitter() {
                 .map(({ s, idx }) => (
                   <View
                     key={s.category.id}
+                    testID={`progress-segment-${idx}`}
                     style={[styles.progressSegment, { flex: s.amount, backgroundColor: colorForIndex(idx) }]}
                   />
                 ))}
-              {remainingAmount > 0.005 && (
+              {remainingCents > 0 && (
                 <View
+                  testID="progress-remaining"
                   style={[
                     styles.progressSegment,
-                    { flex: remainingAmount, backgroundColor: theme.colors.surfaceContainerHighest },
+                    { flex: remainingCents / 100, backgroundColor: theme.colors.surfaceContainerHighest },
                   ]}
                 />
               )}
@@ -296,8 +337,8 @@ export default function BillSplitter() {
                     </View>
                     <View>
                       <Text style={[styles.categoryName, { color: onSurface }]}>{split.category.name}</Text>
-                      <Text style={[styles.categoryPct, { color: theme.colors.onSurfaceVariant }]}>
-                        {split.percentage.toFixed(0)}% of total
+                      <Text testID={`split-pct-${index}`} style={[styles.categoryPct, { color: theme.colors.onSurfaceVariant }]}>
+                        {percentageOf(split.amount).toFixed(0)}% of total
                       </Text>
                     </View>
                   </View>
@@ -306,6 +347,7 @@ export default function BillSplitter() {
                     <TouchableOpacity
                       style={[styles.amountPill, { backgroundColor: theme.colors.surfaceContainerHigh }]}
                       onPress={() => calc.open(index)}
+                      testID={`split-amount-${index}`}
                       activeOpacity={0.8}
                     >
                       <Text style={[styles.amountPillText, { color: theme.colors.primary }]}>
@@ -315,6 +357,9 @@ export default function BillSplitter() {
                     <TouchableOpacity
                       style={[styles.removePill, { backgroundColor: theme.colors.surfaceContainerHigh }]}
                       onPress={() => removeCategorySplit(index)}
+                      testID={`remove-split-${index}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${split.category.name}`}
                       activeOpacity={0.8}
                     >
                       <FontAwesome name="times" size={12} color={theme.colors.onSurfaceVariant} />
@@ -323,7 +368,7 @@ export default function BillSplitter() {
                 </View>
 
                 <SplitSlider
-                  percentage={split.percentage}
+                  percentage={parseFloat(percentageOf(split.amount).toFixed(2))}
                   maximumValue={getMaxPercentageForIndex(index)}
                   trackColor={colorForIndex(index)}
                   surfaceColor={theme.colors.surfaceContainerHighest}
@@ -342,6 +387,7 @@ export default function BillSplitter() {
               },
             ]}
             onPress={openCategoryPicker}
+            testID="split-add-category"
             disabled={availableCategories.length === 0}
             activeOpacity={0.75}
           >
@@ -362,16 +408,17 @@ export default function BillSplitter() {
             style={[
               shared.buttons.primaryLarge,
               styles.finalizeButton,
-              { backgroundColor: allocatedAmount > 0 ? theme.colors.primary : theme.colors.surfaceContainerHigh },
+              { backgroundColor: allocatedCents > 0 ? theme.colors.primary : theme.colors.surfaceContainerHigh },
             ]}
             onPress={handleFinalize}
-            disabled={allocatedAmount <= 0}
+            testID="split-finalize"
+            disabled={allocatedCents <= 0}
             activeOpacity={0.85}
           >
             <Text
               style={[
                 shared.buttons.primaryLargeText,
-                { color: allocatedAmount > 0 ? theme.colors.onPrimary : theme.colors.onSurfaceVariant },
+                { color: allocatedCents > 0 ? theme.colors.onPrimary : theme.colors.onSurfaceVariant },
               ]}
             >
               Finalize Split
@@ -379,7 +426,7 @@ export default function BillSplitter() {
             <FontAwesome
               name="check-circle"
               size={20}
-              color={allocatedAmount > 0 ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
+              color={allocatedCents > 0 ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
               style={{ marginLeft: 8 }}
             />
           </TouchableOpacity>

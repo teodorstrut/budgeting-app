@@ -14,6 +14,8 @@ interface ToggleButtonGroupProps<T extends string> {
   activeTextColor: string;
   inactiveTextColor: string;
   borderColor: string;
+  /** Each button gets the test id `${testIDPrefix}-${value}`. */
+  testIDPrefix?: string;
 }
 
 export function ToggleButtonGroup<T extends string>({
@@ -24,6 +26,7 @@ export function ToggleButtonGroup<T extends string>({
   activeTextColor,
   inactiveTextColor,
   borderColor,
+  testIDPrefix = 'toggle',
 }: ToggleButtonGroupProps<T>) {
   return (
     <View style={styles.row}>
@@ -39,6 +42,8 @@ export function ToggleButtonGroup<T extends string>({
           ]}
           onPress={() => onSelect(option.value)}
           activeOpacity={0.85}
+          testID={`${testIDPrefix}-${option.value}`}
+          accessibilityState={{ selected: selected === option.value }}
         >
           <Text
             style={[

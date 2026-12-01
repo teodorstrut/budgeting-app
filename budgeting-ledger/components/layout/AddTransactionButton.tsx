@@ -52,6 +52,7 @@ export const AddTransactionButton: React.FC = () => {
         <TouchableOpacity
           style={styles.labelArea}
           onPress={() => router.push('/add')}
+          testID="add-transaction"
           activeOpacity={0.8}
         >
           <Text style={[styles.mainTitle, { color: theme.colors.onSurfaceVariant }]}>
@@ -65,6 +66,9 @@ export const AddTransactionButton: React.FC = () => {
         <TouchableOpacity
           style={[styles.iconButton, { backgroundColor: theme.colors.primary }]}
           onPress={() => setExpanded((prev) => !prev)}
+          testID="add-expand"
+          accessibilityRole="button"
+          accessibilityLabel="More add options"
           activeOpacity={0.8}
         >
           <Animated.Text
@@ -83,6 +87,7 @@ export const AddTransactionButton: React.FC = () => {
         <TouchableOpacity
           style={[shared.containers.rowBetween, styles.secondaryRow]}
           onPress={() => router.push('/bill-splitter')}
+          testID="split-bill"
           activeOpacity={0.75}
         >
           <View style={styles.secondaryLabel}>

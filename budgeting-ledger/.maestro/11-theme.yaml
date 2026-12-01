@@ -1,0 +1,70 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Switch between Light and Dark and check that the choice survives a restart of the app. The theme
+# a clean install starts with follows the device setting, so the flow picks both themes explicitly
+# and restarts after each, which proves the stored choice whichever one is the default.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+- tapOn:
+    id: header-right
+
+# ---- Light ----
+- tapOn:
+    id: theme-toggle-light
+- assertVisible:
+    id: theme-toggle-light
+    selected: true
+- assertVisible:
+    id: theme-toggle-dark
+    selected: false
+
+# ---- Dark ----
+- tapOn:
+    id: theme-toggle-dark
+- assertVisible:
+    id: theme-toggle-dark
+    selected: true
+- assertVisible:
+    id: theme-toggle-light
+    selected: false
+
+# ---- restart: Dark persisted ----
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+- tapOn:
+    id: header-right
+- assertVisible:
+    id: theme-toggle-dark
+    selected: true
+- assertVisible:
+    id: theme-toggle-light
+    selected: false
+
+# ---- Light again, restart: Light persisted ----
+- tapOn:
+    id: theme-toggle-light
+- assertVisible:
+    id: theme-toggle-light
+    selected: true
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+- tapOn:
+    id: header-right
+- assertVisible:
+    id: theme-toggle-light
+    selected: true
+- assertVisible:
+    id: theme-toggle-dark
+    selected: false

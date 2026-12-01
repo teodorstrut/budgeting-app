@@ -58,7 +58,7 @@ export const CategoryTransactionsModal: React.FC<CategoryTransactionsModalProps>
             {transactions.length} transaction{transactions.length !== 1 ? 's' : ''} · {formatAmount(totalAmount, type)}
           </Text>
         </View>
-        <TouchableOpacity onPress={onClose}>
+        <TouchableOpacity onPress={onClose} testID="modal-close" accessibilityRole="button" accessibilityLabel="Close">
           <FontAwesome name="times" size={18} color={theme.colors.onSurfaceVariant} />
         </TouchableOpacity>
       </View>

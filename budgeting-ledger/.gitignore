@@ -45,3 +45,9 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Jest coverage report
+coverage/
+
+# end-to-end run output (screenshots, Maestro reports)
+e2e-report/

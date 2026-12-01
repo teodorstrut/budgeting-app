@@ -1,6 +1,23 @@
 import { parseLocalDate } from './monthUtils';
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Parses a date or date-time string, or returns null when it is not a date.
+ * A date-only string ('YYYY-MM-DD') is the LOCAL midnight of that day: `new Date('2026-03-15')`
+ * would be UTC midnight, which is the evening of the 14th west of UTC (docs/GOTCHAS.md "Date math").
+ * Everything else is read by the Date constructor as before.
+ */
 export const parseMaybeDate = (value: string): Date | null => {
+  const dateOnly = DATE_ONLY.exec(value);
+  if (dateOnly) {
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return parseLocalDate(value);
+    }
+  }
+
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
@@ -9,7 +26,7 @@ export const parseMaybeDate = (value: string): Date | null => {
  * Formats a date string as a human-readable relative time (e.g. "3 hours ago").
  */
 export const formatRelativeDate = (dateString: string): string => {
-  const date = new Date(dateString);
+  const date = parseMaybeDate(dateString) ?? new Date(NaN);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
 
@@ -36,9 +53,14 @@ export const formatRelativeDate = (dateString: string): string => {
     return `${days} ${days === 1 ? 'day' : 'days'} ago`;
   }
 
-  const months =
-    (now.getFullYear() - date.getFullYear()) * 12 +
-    (now.getMonth() - date.getMonth());
+  // Whole months: the calendar-month difference, minus one while the day of the month (and
+  // time) has not come round again. 20 Feb to 15 Mar is 23 days, not a month.
+  const dayAndTime = (d: Date) =>
+    ((d.getDate() * 24 + d.getHours()) * 60 + d.getMinutes()) * 60000 +
+    d.getSeconds() * 1000 +
+    d.getMilliseconds();
+  let months = (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth());
+  if (dayAndTime(now) < dayAndTime(date)) months -= 1;
 
   if (months < 1) {
     const weeks = Math.floor(diffMs / weekMs);
@@ -58,10 +80,15 @@ export const formatAmount = (amount: number, type: 'income' | 'expense' | string
 };
 
 /**
- * Formats a plain dollar amount with no +/- sign, e.g. formatCurrency(124.5) => '$124.50'
+ * Formats a plain dollar amount, e.g. formatCurrency(124.5) => '$124.50'.
+ * A negative amount gets its minus sign in front of the dollar sign: '-$12.00'.
+ * An amount that rounds to zero has no sign.
  */
-export const formatCurrency = (amount: number, decimals: number = 2): string =>
-  `$${amount.toFixed(decimals)}`;
+export const formatCurrency = (amount: number, decimals: number = 2): string => {
+  const digits = Math.abs(amount).toFixed(decimals);
+  const sign = amount < 0 && Number(digits) !== 0 ? '-' : '';
+  return `${sign}$${digits}`;
+};
 
 /**
  * Formats a 'YYYY-MM-DD' period-start string as a long month + year label,

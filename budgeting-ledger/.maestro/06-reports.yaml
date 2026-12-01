@@ -1,0 +1,118 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Reports: one expense (80, Groceries) and one income (1000, a new "Salary" income category).
+# Toggle Expenses / Income, check the donut total label and value and the category rows, open a
+# category drilldown and close it. No assertion depends on today's date.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# ---- an income category (none is seeded): Settings > Manage Categories > Income > Add ----
+- tapOn:
+    id: header-right
+- scrollUntilVisible:
+    element:
+      id: settings-manage-categories
+- tapOn:
+    id: settings-manage-categories
+- tapOn:
+    id: category-type-income
+- tapOn:
+    id: add-category
+- assertVisible: New Income Category
+- tapOn:
+    id: category-name-input
+- inputText: Salary
+- tapOn:
+    id: category-save
+- assertVisible: Salary
+# Manage Categories > Settings > Ledger
+- tapOn:
+    id: header-back
+# wait for Settings to be on screen before going back again
+- extendedWaitUntil:
+    visible:
+      id: settings-manage-categories
+- tapOn:
+    id: header-back
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+
+# ---- the data ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "80"
+      CATEGORY: Groceries
+      NOTE: Weekly shop
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: income
+      AMOUNT: "1000"
+      CATEGORY: Salary
+      NOTE: Paycheck
+
+# ---- Reports, Expenses view (the default) ----
+- tapOn:
+    id: nav-reports
+- assertVisible:
+    id: donut-total-label
+    text: Total Spent
+- assertVisible:
+    id: donut-total-value
+    text: '\$80\.00'
+- scrollUntilVisible:
+    element:
+      id: 'category-row-.+'
+- assertVisible: '.*Groceries.*'
+
+# ---- drilldown of the expense category ----
+- tapOn:
+    id: 'category-row-.+'
+- assertVisible: Weekly shop
+- assertVisible: '1 transaction.*80\.00'
+- tapOn:
+    id: modal-close
+- assertNotVisible: Weekly shop
+
+# ---- Income view ----
+- scrollUntilVisible:
+    element:
+      id: toggle-income
+    direction: UP
+- tapOn:
+    id: toggle-income
+- assertVisible:
+    id: donut-total-label
+    text: Total Income
+- assertVisible:
+    id: donut-total-value
+    text: '\$1000\.00'
+- scrollUntilVisible:
+    element:
+      id: 'category-row-.+'
+- assertVisible: '.*Salary.*'
+- tapOn:
+    id: 'category-row-.+'
+- assertVisible: Paycheck
+- assertVisible: '1 transaction.*1000\.00'
+- tapOn:
+    id: modal-close
+- assertNotVisible: Paycheck
+
+# ---- back to Expenses ----
+- scrollUntilVisible:
+    element:
+      id: toggle-expense
+    direction: UP
+- tapOn:
+    id: toggle-expense
+- assertVisible:
+    id: donut-total-label
+    text: Total Spent

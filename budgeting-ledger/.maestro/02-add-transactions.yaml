@@ -1,0 +1,81 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Add an expense (seeded category Groceries) and an income (category "Salary", created here because a
+# clean install has no income category); check the Dashboard totals and the lists.
+# "$" is a regex anchor in Maestro selectors, hence the backslashes in the amounts.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# ---- an income category: Ledger > Settings > Manage Categories > Income > Add ----
+- tapOn:
+    id: header-right
+- scrollUntilVisible:
+    element:
+      id: settings-manage-categories
+- tapOn:
+    id: settings-manage-categories
+- tapOn:
+    id: category-type-income
+- tapOn:
+    id: add-category
+- assertVisible: New Income Category
+- tapOn:
+    id: category-name-input
+- inputText: Salary
+- tapOn:
+    id: category-save
+- assertVisible: Salary
+# Manage Categories > Settings > Ledger
+- tapOn:
+    id: header-back
+# wait for Settings to be on screen before going back again
+- extendedWaitUntil:
+    visible:
+      id: settings-manage-categories
+- tapOn:
+    id: header-back
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+
+# ---- the expense: $12.50 in Groceries ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "12.50"
+      CATEGORY: Groceries
+      NOTE: Weekly shop
+
+# ---- the income: $100 in Salary ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: income
+      AMOUNT: "100"
+      CATEGORY: Salary
+      NOTE: Paycheck
+
+# ---- Dashboard: 100 - 12.50 = 87.50 ----
+- assertVisible:
+    id: income-value
+    text: '\$100\.00'
+- assertVisible:
+    id: expenses-value
+    text: '\$12\.50'
+- assertVisible:
+    id: balance-value
+    text: '\$87\.50'
+# Both notes are in Recent Transactions.
+- assertVisible: Weekly shop
+- assertVisible: Paycheck
+
+# ---- History ----
+- tapOn:
+    id: nav-history
+- assertVisible: Weekly shop
+- assertVisible: Paycheck
