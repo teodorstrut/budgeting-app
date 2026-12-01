@@ -477,7 +477,7 @@ Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and
 
 ## 21. Step 0.7: end-to-end flows, first runs on an emulator (2026-11-29 and 2026-11-30, branch `phase-0-testing`)
 
-**Status: all 11 flows have run on an emulator. 8 passed on the first run; the other 3 failed for one app defect, which is fixed, and they have passed since (run one at a time). The whole suite has not yet been run in one go on the final APK; the first such run is the `e2e` job of step 0.8.**
+**Status: all 11 flows have run on an emulator. 8 passed on the first run; the other 3 failed for one app defect, which is fixed, and they have passed since (run one at a time). The first run of the whole suite on the final APK was the `e2e` job of step 0.8, which the owner reported green on 2026-12-01.**
 
 **First run** (2026-11-29, release APK on a local API 34 x86_64 emulator, Maestro 2.13.0, about 9 minutes for all 11): passed 01, 03, 04, 05, 07, 09, 10, 11; failed 02, 06, 08.
 
@@ -512,7 +512,7 @@ Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and
 
 ## 22. Step 0.8: licence check and the two CI workflows (2026-11-30, branch `phase-0-testing`)
 
-**Status: written and rehearsed locally. Not yet run on GitHub: nothing is committed or pushed, so neither workflow has run. Step 0.8 is finished only when both are green on a real pull request into `main` and branch protection is set (the two manual steps at the end).**
+**Status: both jobs (`ci`, `e2e`) ran on GitHub and the pipeline passed (reported by the owner, 2026-12-01), after the fix in the subsection at the end of this section. Still open: the two manual settings at the end (default branch, branch protection). Timings and the repository visibility were not reported yet.**
 
 **Licence check: `npm run licenses`** (`scripts/check-licenses.js`, `licenses-exceptions.json`, tests in `tests/scripts/checkLicenses.test.ts`, dev dependency `license-checker-rseidelsohn` 5.0.1, BSD-3-Clause).
 - Scans everything installed (1,122 packages today, development tools included: the stricter reading of "all libraries"), evaluates each package's SPDX expression against the allow-list (MIT, MIT-0, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, Apache-2.0, BlueOak-1.0.0, Unlicense, CC0-1.0, CC-BY-4.0), with `OR` (either side is enough) and `AND` (both needed) evaluated properly. I wrote the evaluator instead of using the tool's `--onlyAllow`, whose handling of compound expressions is loose, and because exceptions by name prefix are needed for per-platform binary packages (`lightningcss-win32-x64-msvc` here, a different name on the Linux runner).
@@ -542,3 +542,12 @@ Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and
 - **Fix** (`tests/support/db.ts`): every call through the adapter re-throws any error as an `Error` of the current realm, same message and `code`. Test code only; no app change.
 - **Pinned:** `tests/support/db.test.ts` checks that all four methods throw a real `Error` with the SQLite message and code. Full suite after the fix: 38 suites, 997 tests, green in parallel, in one process (`jest -i`), and in the three time zones.
 - **Lesson:** "green on my machine in parallel" is not the same as order-independent. If a similar failure appears only in CI, try `npx jest -i` first.
+
+## 23. Step 0.9: gate, baseline, tag (2026-12-01, branch `phase-0-testing`)
+
+**Coverage gate: on.** `jest.config.js` now has `coverageThreshold: { global: { lines: 90, branches: 90 } }`, so `npm run test:coverage` (and therefore the `ci` job) fails below it. Current: 99.6% lines (1498/1504), 96.7% branches (933/965), 997 tests. Statements and functions are reported, not gated. Proof it bites: the same run with a 100% threshold exits 1 and names both numbers.
+
+**Still to do in 0.9:**
+1. Branch protection on `main` (owner, section 22), and confirmation of the five proposed styling-wrapper exclusions in `coverage-exclusions.md` (they were "proposed, the owner confirms").
+2. Baseline documentation (section 10): the walk through `docs/MANUAL_TESTING.md` on a device is a manual check by the owner on their own device (no testing is done by me on a user device); record the differences in `docs/FUNCTIONAL.md`; record the fixture totals; the one-time manual check that database encryption works; mark in `MANUAL_TESTING.md` which items are now automated.
+3. Merge the pull request, then tag `v1-baseline` on the commit where the pipeline is green on `main`.

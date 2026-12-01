@@ -1,7 +1,7 @@
 /**
  * Jest configuration (Phase 0 of docs/v2/PLAN.md).
  * All tests and test helpers live under tests/ (tests/support holds the helpers).
- * Coverage thresholds and the exclusion list are added in steps 0.4 and 0.9.
+ * Coverage: exclusion list from step 0.4, enforced thresholds from step 0.9.
  */
 
 // jest-expo's own Babel transform, plus a test-only plugin that makes dynamic import() work
@@ -37,8 +37,14 @@ module.exports = {
   coverageProvider: 'babel',
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'text-summary', 'html', 'json-summary'],
+  // The gate (step 0.9): `npm run test:coverage` fails below 90% lines or 90% branches of the in-scope
+  // code. Statements and functions are reported, not gated. Do not lower these to make a build pass;
+  // add a test, or an exclusion reviewed in the pull request (docs/v2/tech/coverage-exclusions.md).
+  coverageThreshold: {
+    global: { lines: 90, branches: 90 },
+  },
   // In-scope code (docs/v2/tech/phase-0-testing.md section 5). Exclusions are added below with a
-  // reason each in docs/v2/tech/coverage-exclusions.md. No threshold yet: report only until step 0.9.
+  // reason each in docs/v2/tech/coverage-exclusions.md.
   collectCoverageFrom: [
     'services/**/*.{ts,tsx}',
     'database/**/*.{ts,tsx}',
