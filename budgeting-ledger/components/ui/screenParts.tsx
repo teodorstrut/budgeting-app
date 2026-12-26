@@ -56,12 +56,14 @@ interface BannerProps {
   testID?: string;
 }
 
+const BANNER_ICONS: Partial<Record<Tone, IconName>> = { neutral: 'info-circle', good: 'check-circle' };
+
 export function Banner({ tone, title, text, detail, testID }: BannerProps) {
   const { colors: c } = useTheme().theme;
   const color = useToneColor(tone);
   return (
     <View style={[styles.banner, { borderColor: `${color}5C`, backgroundColor: `${color}1A` }]} testID={testID}>
-      <FontAwesome name={tone === 'neutral' ? 'info-circle' : 'exclamation-triangle'} size={18} color={color} style={styles.bannerIcon} />
+      <FontAwesome name={BANNER_ICONS[tone] ?? 'exclamation-triangle'} size={18} color={color} style={styles.bannerIcon} />
       <View style={styles.grow}>
         <Text style={[styles.bannerTitle, { color: c.onSurface }]}>{title}</Text>
         {text && <Text style={[styles.bannerText, { color: c.onSurface }]}>{text}</Text>}

@@ -55,6 +55,7 @@ budgeting-ledger/
 │   ├── ui/                  Atomic/shared widgets (inputs, modals, calculator, cards, toggles)
 │   ├── layout/               Header, NavBar, MonthNavigator, AddTransactionButton
 │   ├── data/                 TransactionList, TransactionItem
+│   ├── household/            Steps and views of the household screens, and the banner
 │   └── charts/                DonutChart, SpendingBarChart
 ├── database/
 │   ├── connection.ts         Async DB init → exports a synchronous db handle
@@ -63,7 +64,7 @@ budgeting-ledger/
 │   ├── sheetsCleanup.ts       One-time clean-up on phones that had Google Sheets sync
 │   └── repositories/          One raw-SQL file per table
 ├── services/                  Business logic layer — screens call these, never repositories
-│   └── household/             Sharing with a household: encryption, keys, secrets, Firestore. No screen uses it before Phase 4
+│   └── household/             The household: encryption, keys, sign-in, joining, roles. Transactions are not shared before Phase 5
 ├── firebase/                  Security rules of a household's Firebase project, and the emulator settings
 ├── providers/ThemeProvider.tsx   React Context for light/dark theme, persisted to the settings table
 ├── theme/                      themes.ts (design tokens) + styles.ts (useSharedStyles hook)

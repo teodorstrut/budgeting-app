@@ -44,7 +44,7 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 | `settingsService.ts` | Generic get/set/number/boolean helpers over the `settings` table, plus the month start day |
 | `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` (both refuse while the phone is in a household) |
 | `resetService.ts` | `resetAllData`: the database (`resetAndReseed`), then the household secrets |
-| `household/` | `encryption.ts` (AES-GCM), `keys.ts` (six words, key pairs, check code), `records.ts` (encrypted transactions and categories, checked when opened), `secrets.ts` (secure storage), `syncTransport.ts` (what the connection can do) with `firestoreTransport.ts`, `matchAfterRestore.ts`. Reach them from a screen only with `import()`. Unused before Phase 4; design in [phase-3-data-layer.md](./v2/tech/phase-3-data-layer.md). `householdActions.ts` lists what people do with a household (create, join, approve, remove, leave, reset, end), and `firestoreActions.ts` does it in Firestore. No screen uses them yet |
+| `household/` | `encryption.ts` (AES-GCM), `keys.ts` (six words, key pairs, check code), `records.ts` (encrypted transactions and categories, checked when opened), `secrets.ts` (secure storage), `syncTransport.ts` (what the connection can do) with `firestoreTransport.ts`, `matchAfterRestore.ts`. On top of these since Phase 4: `connection.ts` (Firebase sign-in), `session.ts` (which household this phone has), and the actions of the screens, collected in `flows.ts`: `setupFlow`, `joinFlow`, `lookFlow` (what the cloud says when the app opens), `manageFlow`, `signInAgainFlow`, `longFlow` (reset, end, delete; they finish after a broken connection). `setupProgress.ts` and `unfinished.ts` keep in `settings` how far somebody got. Reach the parts that load Firebase or the encryption from a screen only with `import()`. Design in [phase-3-data-layer.md](./v2/tech/phase-3-data-layer.md). `householdActions.ts` lists what people do with a household (create, join, approve, remove, leave, reset, end), and `firestoreActions.ts` does it in Firestore. No screen uses them yet |
 | `backupFiles.ts` | `saveBackupFile` (folder dialog, write, read back), `pickBackupFile` (file dialog, size limit, strict UTF-8) |
 
 **Models** (TypeScript interfaces):
@@ -56,7 +56,7 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 | `Budget` | `database/repositories/budgetRepository.ts` | `{ id?, categoryId, amount }` |
 | `Theme` | `types/theme.ts` | UI theming, unrelated to persisted data |
 
-There is no `Account`/`User` model.
+There is no `Account`/`User` model. The sign-in to a household belongs to that household's own Firebase project; see [phase-4-membership.md](./v2/tech/phase-4-membership.md).
 
 ## Component library
 
