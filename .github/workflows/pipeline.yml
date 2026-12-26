@@ -162,7 +162,7 @@ jobs:
       matrix:
         include:
           - group: 1
-            flows: 05-history 09-month-start-day 10-persistence
+            flows: 05-history 09-month-start-day 10-persistence 12-backup-restore
           - group: 2
             flows: 04-budgets-health 07-bill-splitter
           - group: 3
