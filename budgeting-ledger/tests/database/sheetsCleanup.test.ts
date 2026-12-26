@@ -5,6 +5,7 @@
 import * as SecureStore from 'expo-secure-store';
 import db from '@/database/connection';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
+import { transactionRepository } from '@/database/repositories/transactionRepository';
 import { initDatabase, resetAndReseed } from '@/database/schema';
 import { removeSheetsLeftovers } from '@/database/sheetsCleanup';
 import { backupService } from '@/services/backupService';
@@ -25,6 +26,9 @@ const userData = () => ({
 
 const names = (type: 'table' | 'index') =>
   db.getAllSync(`SELECT name FROM sqlite_master WHERE type = '${type}' AND name NOT LIKE 'sqlite_%' ORDER BY name`).map((r: any) => r.name);
+
+/** Every table with its columns, in order. */
+const columns = () => Object.fromEntries(names('table').map((table: string) => [table, db.getAllSync(`PRAGMA table_info(${table})`)]));
 
 /** What happens when the updated app starts for the first time. */
 const start = async () => {
@@ -50,8 +54,18 @@ describe('the first start after the update', () => {
   it('turns rows from the Sheet into ordinary rows', async () => {
     fillSheetsEraDb();
     await start();
-    expect(db.getAllSync('SELECT DISTINCT ownerKey, isReadOnly FROM transactions')).toEqual([{ ownerKey: null, isReadOnly: 0 }]);
-    expect(db.getAllSync('SELECT DISTINCT ownerKey, isAdopted FROM categories')).toEqual([{ ownerKey: null, isAdopted: 0 }]);
+    transactionService.updateTransaction(11, { note: 'edited' });
+    expect(transactionRepository.getById(11)).toMatchObject({ amount: 4.5, categoryId: 9, note: 'edited' });
+  });
+
+  it('leaves the same tables and columns as a new install, and a sound database', async () => {
+    fillSheetsEraDb();
+    await start();
+    const updated = columns();
+    expect(db.getAllSync('PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(db.getAllSync('PRAGMA foreign_key_check')).toEqual([]);
+    freshDb();
+    expect(updated).toEqual(columns());
   });
 
   it('removes the sync tables, its index and its settings, and keeps the person’s preferences', async () => {

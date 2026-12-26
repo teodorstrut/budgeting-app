@@ -4,7 +4,7 @@ Status: draft 0.6, 2026-12-26 (Google Sheets sync is removed: `sync_configs` and
 
 ## 1. Today (v1) for comparison
 
-A phone that once had Google Sheets sync also has the unused columns `ownerKey` (categories, transactions), `isAdopted` (categories) and `isReadOnly` (transactions). They stay and no code uses them.
+Phones that once had Google Sheets sync have the same tables: the clean-up of December 2026 removed the sync's tables and columns (`ownerKey`, `isAdopted`, `isReadOnly`).
 
 ```mermaid
 erDiagram
