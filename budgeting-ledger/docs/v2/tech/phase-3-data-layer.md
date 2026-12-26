@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.7 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.8 are built and pass on the PC; the GitHub part of 3.7 and 3.8 has not run yet. See section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -180,7 +180,7 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 - The four places that wrote their own `BEGIN` / `COMMIT` now use `inTransaction`. Saving budgets and split bills therefore takes the write lock at the start instead of at the first change; with one connection nobody notices.
 - `household` allows an empty owner, account and role: after restoring a backup they are not known before the person signs in (section 6).
 - The test that lists the exported columns names `remoteId` as not exported yet. Step 3.5 adds it with format version 2. Until then nothing sets it.
-- Not yet tried on the emulator's encrypted database; that is step 3.8.
+- Tried on the emulator's encrypted database in step 3.8.
 
 **3.3, code for the new tables (2026-12-26).** One file per table in `database/repositories/`.
 - An outbox entry is removed only if it is still the same one that was sent (`remoteId` and `queuedAt`). A change made while the first was being sent stays in the list. The time always moves forward, also when the clock of the phone is set back.
@@ -216,3 +216,25 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 - Firebase writes every refused request to the phone's log, with the project's key and ids. The app switches that off.
 - `firebase-tools` is not a dependency. The script fetches a pinned version, because only these tests need it. The licence check therefore does not cover its own parts; nothing of it reaches the app.
 - A test makes sure that no screen reaches Firebase or the encryption libraries with a normal import. Only `import()` is allowed, so the start stays fast.
+
+**3.8, the update test (2026-12-26).** `scripts/run-update-test.sh` with two flows in `.maestro/update/`.
+- On GitHub the old app is `main` just before Google Sheets sync was removed (`0641198`). So one test covers both changes to the tables. On the PC it was an earlier local build with Google Sheets and backup, whose exact commit was not noted.
+- **Passed on the emulator (Android 14) at the first attempt.** Transactions, totals, a created category, the theme and the start day are there after the update. The app goes on working, also after a second start, and imports the backup that the old app made (format 1).
+- With the app's data erased between the two parts, the test fails, as it should.
+- On GitHub the old app is built once and then kept in the cache (job `old-apk`). The update runs as a fifth group next to the other flows, so the required check `e2e` covers it. **Both new jobs have not run on GitHub yet (validate).**
+- The script refuses to run on anything but an emulator, because it erases the app's data.
+- **All twelve regular flows** ran on the new app as well, with a real encrypted database and secure storage. All passed, `12-backup-restore` only after the correction below.
+- `12-backup-restore` first failed: since Google Sheets is gone, Settings is shorter and "Database reset successfully." can appear under the edge of the screen. The pull request that removed Google Sheets had already made the flow scroll to it; with `main` merged in, it passes. A person still has to scroll to see the message.
+
+### Closing note (2026-12-26)
+
+Built and tested on the PC: everything in section 8 up to 3.8, and the documents of 3.9. **Phase 3 is not closed yet.** Left:
+1. The first run on GitHub: the jobs `firestore` and `old-apk` and the group `flows (update)`.
+2. The owner makes a backup, updates their own phone and compares the totals (balance, income, expenses, budgets, number of transactions).
+
+What Phase 4 has to know:
+- The whole sign-in is one value in secure storage, `household_session`, so that the reset finds it.
+- New values for `status` or `role` are easy to add only before the first household exists (GOTCHAS, "Database").
+- Encryption and `scrypt` have not been timed on a real phone.
+- The transport gets a finished Firestore connection. Creating it from the household's project settings and the sign-in is still to be written.
+- Texts are open for: the reset in a household, "do not use the old phone any more", and the six words the owner needs.

@@ -26,6 +26,15 @@ Non-obvious constraints, workarounds, and ordering dependencies that aren't visi
 - **After a restore the theme is reloaded with `reloadColorScheme`, not `setColorScheme`**, which would store a choice the person never made when the backup says "follow the system". The screen then calls `dismissAll()` before `replace('/')`: the Settings screen underneath still holds the old month start day.
 - **Android's pickers** (`services/backupFiles.ts`): the storage root and Downloads cannot be chosen as a folder, hence the start in Documents; `File.pickFileAsync({...})` reports real errors as a cancel, hence the deprecated form; the error `code` is minified in release builds, so a cancel is recognised by its message; `file.text()` silently replaces invalid UTF-8, hence `bytes()` with a strict decoder.
 
+## Household (prepared, unused before Phase 4)
+
+- **Never import `services/household/` in a screen with a normal `import`.** Firebase and the encryption would then load at every start. Use `await import(...)`; `tests/structure.test.ts` fails otherwise.
+- **Send one person's transactions one step after the other, never side by side.** Other phones remember the server time they have read up to, so a step that arrives late with an earlier time would never be seen.
+- **Server times are kept as text with nine digits, never as a `Date`.** A `Date` cuts them to milliseconds, and transactions of the same millisecond would be skipped or read twice.
+- **`disconnected` and `restored` are not the same.** The first person left the household, the second restored a backup and has to sign in again.
+- **Two ways to talk to Firestore, one set of tests** (`tests/services/household/transportContract.ts`). A change in `firestoreTransport.ts` or in `tests/support/memoryTransport.ts` needs both runs: `npm test` and `npm run test:firestore`.
+- **`fetch` in Jest is Expo's stand-in and connects to nothing.** The tests against the Firestore emulator put Node's own back (`tests/firestore/setup.ts`).
+
 ## UI / Animation
 
 - **`SpendingBarChart`'s remount `key` in `app/reports.tsx`** encodes year/month/`donutType`/`selectedCategoryId` specifically so `react-native-gifted-charts` fully remounts instead of rendering with stale data on a filter change.
