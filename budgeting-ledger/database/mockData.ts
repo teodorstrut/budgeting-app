@@ -146,7 +146,6 @@ export const seedMockData = (): { categories: number; transactions: number; budg
   }
 
   db.execSync('DELETE FROM budgets;');
-  db.execSync('DELETE FROM sync_deletions;');
   db.execSync('DELETE FROM transactions;');
   db.execSync('DELETE FROM categories;');
   db.execSync(`DELETE FROM sqlite_sequence WHERE name IN ('transactions', 'categories', 'budgets');`);

@@ -56,8 +56,6 @@ ORDER BY date DESC, id DESC
 
 `IS ?` handles the uncategorised case (`NULL`), and `id IS NOT NULL` keeps every row when nothing is excluded. The existing `idx_transactions_categoryId` index covers the lookup.
 
-Read-only rows (from another owner through Sheets sync) are **included** on purpose: after a reinstall or new phone, a person's own history comes back as read-only (see [phase-1-backup.md](../v2/tech/phase-1-backup.md), section 2), and leaving those rows out would leave the list nearly empty.
-
 `services/transactionService.ts` exposes it as `getNoteHistory`, so the screen keeps the `app` → `services` → `repositories` layering.
 
 ### Ranking
@@ -101,7 +99,7 @@ The coverage gate (90% lines and branches) applies to all new files.
 | File | Cases |
 |---|---|
 | `tests/utils/noteSuggestions.test.ts` | empty and space-only query; case-insensitive prefix; no mid-word match; grouping and latest spelling; all three sort keys; limit; exact match hidden, other capitalisation offered; non-ASCII letters |
-| `tests/database/repositories/transactionRepository.test.ts` | category and type filter; uncategorised; blank and `NULL` notes skipped; `excludeId`; read-only rows included |
+| `tests/database/repositories/transactionRepository.test.ts` | category and type filter; uncategorised; blank and `NULL` notes skipped; `excludeId` |
 | `tests/components/simpleComponents.test.tsx` | renders the rows, reports the tapped note, floats (absolute position) where told, renders nothing when empty |
 | `tests/app/add.test.tsx` | hidden until focused and typed; placed under the field and outside the card; tap fills the note and Save stores it; closes on choice (with the keyboard) and on keyboard hide, reopens on typing; category and type change refresh; edit excludes itself |
 

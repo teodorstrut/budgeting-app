@@ -4,7 +4,7 @@ A simple, personal budget tracking app — free forever, open source, and built 
 
 ## About
 
-Budgeting Ledger helps you track your income and expenses, set monthly budgets, and understand your spending habits — all from your phone. Your data stays on your device by default, with an optional sync to Google Sheets. There are no subscriptions, no ads, and no hidden costs. This app is free forever.
+Budgeting Ledger helps you track your income and expenses, set monthly budgets, and understand your spending habits — all from your phone. Your data stays on your device. There are no subscriptions, no ads, and no hidden costs. This app is free forever.
 
 ## Features
 
@@ -16,12 +16,12 @@ Budgeting Ledger helps you track your income and expenses, set monthly budgets, 
 - **History** — Browse past months, search transactions by note, amount, or category, with entries grouped by date.
 - **Reports** — Visualize your spending with a category breakdown (donut chart) and a monthly trend chart (bar chart). Toggle budget overlays to compare actuals vs. limits.
 - **Bill Splitter** — Split a single bill across multiple categories using percentage or amount sliders, then save each split as a separate transaction.
-- **Google Sheets Sync** — Optionally connect your Google account and sync your transactions to a spreadsheet. Supports manual and automatic daily background sync.
+- **Backup and Restore** — Save everything to one file, and bring it back on the same or another phone (Android).
 - **Settings** — Switch between light and dark themes, configure a custom month-start day (e.g. if your pay cycle starts on the 15th), and manage categories.
 
 ## How It Works
 
-Budgeting Ledger is built with React Native and Expo, using file-based routing via Expo Router. All data is stored locally in a SQLite database on your device — no account required, works fully offline. A service and repository layer keeps business logic separate from the UI. Optionally, you can connect Google Sheets via OAuth to back up and view your transactions in a spreadsheet.
+Budgeting Ledger is built with React Native and Expo, using file-based routing via Expo Router. All data is stored locally in a SQLite database on your device — no account required, works fully offline. A service and repository layer keeps business logic separate from the UI.
 
 ## Contributing
 

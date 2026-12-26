@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useRouter } from 'expo-router';
@@ -11,14 +11,12 @@ import { Header } from '../components/layout/Header';
 import { NavBar } from '../components/layout/NavBar';
 import { AddTransactionButton } from '../components/layout/AddTransactionButton';
 import { budgetService } from '../services/budgetService';
-import { OwnershipToggle } from '../components/ui/OwnershipToggle';
 import { useCurrentMonthPeriod } from '../hooks/useCurrentMonthPeriod';
 import { formatCurrency, formatMonthLabel } from '../utils/formatting';
 
 export default function Index() {
   const { theme } = useTheme();
   const router = useRouter();
-  const [ownershipFilter, setOwnershipFilter] = useState<'mine' | 'all'>('mine');
   const { periodStart, periodEnd, focusTick } = useCurrentMonthPeriod();
 
   const summary = useMemo(
@@ -50,10 +48,6 @@ export default function Index() {
 
     router.push({ pathname: '/add', params: { editId: transaction.id.toString() } });
   };
-
-  const displayedTransactions = ownershipFilter === 'mine'
-    ? recentTransactions.filter((t) => t.isReadOnly !== 1)
-    : recentTransactions;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
@@ -91,13 +85,10 @@ export default function Index() {
 
         {hasBudgets && <BudgetHealthWidget entries={budgetHealthData} />}
 
-        <View style={styles.recentHeader}>
-          <Text style={[styles.recentTitle, { color: theme.colors.onSurfaceVariant }]}>Recent Transactions</Text>
-          <OwnershipToggle value={ownershipFilter} onChange={setOwnershipFilter} />
-        </View>
+        <Text style={[styles.recentTitle, { color: theme.colors.onSurfaceVariant }]}>Recent Transactions</Text>
 
         <TransactionList
-          transactions={displayedTransactions}
+          transactions={recentTransactions}
           onTransactionPress={navigateToEdit}
         />
       </ScrollView>
@@ -138,14 +129,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  recentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  recentTitle: {
     marginTop: 16,
     marginBottom: 8,
-  },
-  recentTitle: {
     fontSize: 14,
     fontWeight: '600',
   },

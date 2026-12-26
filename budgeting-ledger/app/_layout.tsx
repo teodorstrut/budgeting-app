@@ -1,9 +1,8 @@
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ThemeProvider, useTheme } from "../providers/ThemeProvider";
-import { AppState, Platform, ScrollView, Text, View } from "react-native";
+import { Platform, ScrollView, Text, View } from "react-native";
 import { useEffect, useState } from 'react';
-import { autoSyncService } from '../services/autoSyncService';
 import * as SplashScreen from 'expo-splash-screen';
 
 // Keep the splash screen visible until the DB is ready.
@@ -44,6 +43,9 @@ export default function RootLayout() {
       await initDbConnection();
       const { initDatabase } = await import('../database/schema');
       initDatabase();
+      const { removeSheetsLeftovers } = await import('../database/sheetsCleanup');
+      // Not worth keeping the app closed for: if it fails, the next start tries again.
+      await removeSheetsLeftovers().catch((e) => console.warn('[DB] Google Sheets clean-up failed:', e));
     };
 
     initDb()
@@ -60,26 +62,6 @@ export default function RootLayout() {
         SplashScreen.hideAsync();
       });
   }, []);
-
-  useEffect(() => {
-    if (Platform.OS === 'web' || !dbReady) {
-      return;
-    }
-
-    autoSyncService.registerBackgroundAutoSync().catch(() => {});
-
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        autoSyncService.handleAppBecameActive().catch(() => {});
-      }
-    });
-
-    autoSyncService.handleAppBecameActive().catch(() => {});
-
-    return () => {
-      sub.remove();
-    };
-  }, [dbReady]);
 
   if (dbError) {
     return (

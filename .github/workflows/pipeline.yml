@@ -22,9 +22,6 @@ permissions:
 
 env:
   MAESTRO_VERSION: 2.13.0
-  # app.config.js tolerates these being empty; Google sign-in is not exercised in CI.
-  GOOGLE_ANDROID_CLIENT_ID: ''
-  GOOGLE_IOS_CLIENT_ID: ''
 
 defaults:
   run:

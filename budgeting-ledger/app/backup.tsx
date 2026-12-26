@@ -21,7 +21,7 @@ type IconName = React.ComponentProps<typeof FontAwesome>['name'];
 
 type Stage =
   | { name: 'ready' }
-  | { name: 'saved'; fileName: string; summary: BackupSummary; excluded: number }
+  | { name: 'saved'; fileName: string; summary: BackupSummary }
   | { name: 'confirm'; fileName: string; file: BackupFile; summary: BackupSummary; current: CurrentSummary }
   | { name: 'restoring' }
   | { name: 'rejected'; title: string; rejection: BackupRejection };
@@ -155,7 +155,7 @@ function FileName({ name, note }: { name: string; note?: string }) {
 function SavedView({ stage, onDone }: { stage: StageOf<'saved'>; onDone: () => void }) {
   const { colors: c } = useTheme().theme;
   const shared = useSharedStyles();
-  const { fileName, summary, excluded } = stage;
+  const { fileName, summary } = stage;
   const facts = [
     ['Categories', summary.categories.toLocaleString()],
     ['Budgets', summary.budgets.toLocaleString()],
@@ -176,14 +176,6 @@ function SavedView({ stage, onDone }: { stage: StageOf<'saved'>; onDone: () => v
           </View>
         ))}
       </Card>
-      {excluded > 0 && (
-        <Banner
-          tone="neutral"
-          title="Not everything is in the file"
-          text={`${plural(excluded, 'transaction')} from other people (Google Sheets) ${excluded === 1 ? 'is' : 'are'} not included.`}
-          testID="backup-excluded"
-        />
-      )}
       <Banner tone="warning" title="Unprotected file" text={KEEP_PRIVATE} />
       <Button label="Done" onPress={onDone} testID="backup-done" />
     </>
@@ -229,7 +221,7 @@ function ConfirmView({ stage, onCancel, onConfirm }: { stage: StageOf<'confirm'>
       <Banner
         tone="error"
         title="This replaces everything on this phone"
-        text={`Now on this phone: ${listCounts(current)}. What is not in the file is deleted. This can't be undone. Your Google Sheets connection is not changed.`}
+        text={`Now on this phone: ${listCounts(current)}. What is not in the file is deleted. This can't be undone.`}
       />
       <Button label="Cancel" onPress={onCancel} testID="backup-cancel" />
       <Button label="Replace everything" onPress={onConfirm} testID="backup-confirm" kind="danger" />
@@ -270,7 +262,7 @@ function BackupScreen() {
       const backup = backupService.createBackup();
       const result = await saveBackupFile(backup.name, backup.text);
       if (result.status === 'saved') {
-        setStage({ name: 'saved', fileName: result.name, summary: backup.summary, excluded: backup.excludedTransactions });
+        setStage({ name: 'saved', fileName: result.name, summary: backup.summary });
       }
     });
 
@@ -338,7 +330,7 @@ function BackupScreen() {
                 />
               </ActionCard>
               <Banner tone="warning" title="The file is not protected" text={`It contains your whole financial history. ${KEEP_PRIVATE}`} />
-              <Banner tone="neutral" title="Not included" text="Google Sheets settings, and anything that unlocks your data on this phone." />
+              <Banner tone="neutral" title="Not included" text="Anything that unlocks your data on this phone." />
             </>
           )}
 

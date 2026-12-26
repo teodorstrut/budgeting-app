@@ -4,7 +4,7 @@ What the app does, from a product/user perspective. For how it's built see [ARCH
 
 ## What it is
 
-A free, personal budget tracker for iOS and Android. Data lives on-device by default (no account required, works fully offline); Google Sheets sync is optional, for backup and for lightweight sharing with a co-owner. No subscriptions, ads, or telemetry.
+A free, personal budget tracker for iOS and Android. Data lives on the device (no account required, works fully offline). No subscriptions, ads, or telemetry.
 
 ## Screens
 
@@ -16,12 +16,10 @@ A free, personal budget tracker for iOS and Android. Data lives on-device by def
 | Budgets | `app/budgets.tsx` | Set/edit a monthly spending limit per category |
 | Budget Health | `app/budget-health.tsx` | Detailed budget-vs-actual per category, with progress bars |
 | Reports | `app/reports.tsx` | Donut chart, "All Categories" list, and bar chart trend — all driven by one Expense/Income toggle; tap a category to drill into its transactions for the period |
-| Manage Categories | `app/manage-categories.tsx` | Create/edit/delete categories (emoji + name + income/expense); adopt categories shared by other users |
-| Settings | `app/settings.tsx` | Theme (light/dark), month-start-day configuration, links to category management, backup and sync settings |
-| Backup and Restore | `app/backup.tsx` | Save all own data to one file, or replace everything on the phone with such a file (Android) |
-| Sync Settings | `app/sync-settings.tsx` | Connect/disconnect Google account, choose spreadsheet + tab for transaction sync and for category/budget sync, manual "Sync Now", sync status |
+| Manage Categories | `app/manage-categories.tsx` | Create/edit/delete categories (emoji + name + income/expense) |
+| Settings | `app/settings.tsx` | Theme (light/dark), month-start-day configuration, links to category management and backup |
+| Backup and Restore | `app/backup.tsx` | Save all data to one file, or replace everything on the phone with such a file (Android) |
 | Bill Splitter | `app/bill-splitter.tsx` | Split one bill across multiple categories by percentage or amount, saving each split as its own transaction on a chosen date |
-| OAuth redirect | `app/oauthredirect.tsx` | Landing route for the Google sign-in redirect; not user-facing |
 
 ## Core business rules
 
@@ -55,23 +53,13 @@ While typing a note on Add / Edit Transaction, up to three earlier notes from th
 Settings > Backup and Restore writes everything the person has on the phone (categories, budgets, transactions, month start day, theme) to one file in a folder they choose, and can read such a file back.
 
 - The file is plain JSON and **not protected**: the screen says so, and advises to keep it private and delete it when it is no longer needed.
-- **Only the person's own data** is exported. Read-only transactions of other people (from Google Sheets) are left out, and the screen says how many. Google Sheets settings are never in the file.
+- The file never contains anything that unlocks the data on the phone.
 - Import checks the whole file first and shows it next to what is on the phone. After "Replace everything" the phone holds exactly what is in the file; there is no merging. If anything is wrong, nothing is changed and the screen says why.
-- The Google Sheets connection survives a restore; the next sync is a full one.
 - There are no options, no partial or automatic backups and no password, on purpose.
 
-### Google Sheets sync (optional)
+### Google Sheets sync (removed)
 
-A user can connect a Google account (OAuth) and pick a spreadsheet + tab to back up their transactions to, and separately, a spreadsheet + tab to sync categories/budgets. Sync can be run manually or happens automatically once per day in the background. This is a backup/sharing mechanism, not a login system — the app itself has no accounts.
-
-### Sharing a spreadsheet between two users ("multi-user")
-
-There's no real multi-user auth. Instead, each install has a random per-device identifier. If two people point their apps at the *same* spreadsheet:
-- Each person's own transactions/categories are written under their own identifier and are always editable by them.
-- The other person's transactions/categories are pulled in locally as **read-only** — shown with muted/greyed styling and a small icon, and excluded from edits/deletes. A "Mine / All" toggle (present on Dashboard and History whenever any foreign transaction exists) switches between seeing only your own data or everyone's.
-- Foreign categories show up in a "From Other Users" section in Manage Categories; a user can **Adopt** one to make it their own going forward (matched to an existing category of theirs by emoji + case-insensitive name, if one exists, otherwise created as a new owned copy).
-- Category/budget sync deduplicates rows across users by emoji + case-insensitive name — if both users have "Groceries" with the same emoji, it's treated as one row in the sheet. Where both users have set a budget for the same (deduplicated) category, the higher amount wins on import.
-- Deletions are respected: a transaction deleted on one device is marked deleted in the sheet and removed from the other device on its next sync, rather than reappearing.
+The app could sync with a Google spreadsheet until December 2026. The first start after the update forgets the Google sign-in and the sync settings. No transaction, category or budget is deleted: rows that came from the Sheet become ordinary, editable rows. The spreadsheet itself stays in Google Drive and no longer changes. Sharing with other people comes back with the household feature ([v2/PLAN.md](./v2/PLAN.md)).
 
 ## Baseline totals
 
@@ -93,4 +81,4 @@ Both views add up to 12,515.50 in and 5,341.90 out. The totals per category are 
 
 ## Screens NOT present
 
-There is no login/account screen (Google OAuth in Sync Settings authorizes Sheets access only, not app access), no multi-account switcher, and no onboarding flow beyond the default seeded categories on first launch.
+There is no login/account screen, no multi-account switcher, and no onboarding flow beyond the default seeded categories on first launch.

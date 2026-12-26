@@ -11,7 +11,7 @@ import * as SecureStore from 'expo-secure-store';
 import db from '@/database/connection';
 import { initDatabase } from '@/database/schema';
 import { seedMockData } from '@/database/mockData';
-import { SECURE_KEYS, SETTING_KEYS } from '@/constants/settings';
+import { SETTING_KEYS } from '@/constants/settings';
 import { backupService } from '@/services/backupService';
 import { transactionService } from '@/services/transactionService';
 import type { BackupFile } from '@/utils/backupFormat';
@@ -66,10 +66,8 @@ beforeEach(() => {
 describe('createBackup', () => {
   it('describes the file it made', () => {
     loadBaseline({ monthStartDay: 15, theme: 'light' });
-    makeTransaction({ ownerKey: 'other', isReadOnly: 1 });
     const backup = backupService.createBackup(NOW);
     expect(backup).toMatchObject({
-      excludedTransactions: 1,
       summary: { categories: 7, budgets: 3, transactions: 40, firstDate: '2023-12-01', lastDate: '2024-03-31', monthStartDay: 15, theme: 'light' },
     });
     expect(JSON.parse(backup.text)).toMatchObject({
@@ -191,7 +189,7 @@ describe('round trip', () => {
   });
 
   // 300 data sets, each a different mix of every shape above. The seeds are fixed so a run can be repeated.
-  it('of 300 random data sets, other people’s rows left out', () => {
+  it('of 300 random data sets', () => {
     const TEXTS = ['a', 'Ünï "q", \\ \n\t', '👩🏽‍🚀', 'שלום', 'é', '  spaces  ', 'long '.repeat(400)];
     const TIMES = ['', 'T00:00:00.000Z', 'T12:00:00.000Z', 'T23:59:59.999Z', 'T01:30:00+13:00'];
     const DAYS = ['2024-02-29', '2025-12-31', '2026-01-01', '2026-03-14', '2026-03-15', '2026-03-27', '2026-03-28', '2026-03-31'];
@@ -208,42 +206,26 @@ describe('round trip', () => {
       if (theme) setSetting('theme', theme);
 
       const categories = Array.from({ length: Math.floor(random() * 8) }, () => {
-        const theirs = random() < 0.3;
-        const isAdopted = theirs && random() < 0.4 ? 1 : 0;
-        const id = makeCategory({ name: pick(TEXTS), emoji: pick([null, '', '🍎', ...TEXTS]), type: type(), ownerKey: theirs ? 'other' : null, isAdopted });
-        return { id, needed: !theirs || isAdopted === 1 };
+        return makeCategory({ name: pick(TEXTS), emoji: pick([null, '', '🍎', ...TEXTS]), type: type() });
       });
-      categories.forEach((category) => {
-        if (random() < 0.4) {
-          makeBudget(category.id, pick(AMOUNTS));
-          category.needed = true;
-        }
+      categories.forEach((id) => {
+        if (random() < 0.4) makeBudget(id, pick(AMOUNTS));
       });
-      const transactions = Array.from({ length: Math.floor(random() * 30) }, () => {
-        const mine = random() < 0.75;
-        const category = categories.length > 0 && random() < 0.8 ? pick(categories) : null;
-        if (mine && category) category.needed = true;
-        const id = makeTransaction({
-          amount: pick(AMOUNTS), type: type(), categoryId: category?.id ?? null, note: pick([null, '', ...TEXTS]),
+      const transactions = Math.floor(random() * 30);
+      for (let i = 0; i < transactions; i += 1) {
+        makeTransaction({
+          amount: pick(AMOUNTS), type: type(), note: pick([null, '', ...TEXTS]),
+          categoryId: categories.length > 0 && random() < 0.8 ? pick(categories) : null,
           date: pick(DAYS) + pick(TIMES), createdAt: pick(STAMPS), updatedAt: pick(STAMPS),
-          ownerKey: mine ? null : 'other', isReadOnly: mine ? 0 : 1,
         });
-        return { id, mine };
-      });
+      }
 
       try {
         const before = snapshotDb();
-        const { text, excludedTransactions } = backupService.createBackup(NOW);
-        expect(excludedTransactions).toBe(transactions.filter((t) => !t.mine).length);
+        const { text } = backupService.createBackup(NOW);
         freshDb();
         expect(backupService.applyImport(read(text))).toEqual({ ok: true });
-        const keptCategories = new Set(categories.filter((c) => c.needed).map((c) => c.id));
-        const keptTransactions = new Set(transactions.filter((t) => t.mine).map((t) => t.id));
-        expectSameData(snapshotDb(), {
-          ...before,
-          categories: before.categories.filter((c) => keptCategories.has(c.id)).map((c) => ({ ...c, ownerKey: null, isAdopted: 0 })),
-          transactions: before.transactions.filter((t) => keptTransactions.has(t.id)),
-        });
+        expectSameData(snapshotDb(), before);
         expect(backupService.createBackup(NOW).text).toBe(text);
       } catch (error) {
         (error as Error).message = `random data set with seed ${seed}: ${(error as Error).message}`;
@@ -264,24 +246,15 @@ describe('round trip', () => {
 describe('what must not be in the file', () => {
   const seedSecrets = () => {
     loadBaseline();
-    Object.values(SETTING_KEYS)
-      .filter((key) => key !== 'monthStartDay' && key !== 'theme')
-      .forEach((key) => setSetting(key, `SECRET-${key}`));
     setSetting('aSettingAddedNextYear', 'SECRET-future');
-    db.runSync(`INSERT INTO sync_configs (provider, spreadsheetId, sheetName, lastSync) VALUES ('google', 'SECRET-sheet', 'SECRET-tab', 'SECRET-time')`);
-    db.runSync(`INSERT INTO sync_deletions VALUES (1, 'SECRET-tombstone')`);
-    const theirs = makeCategory({ name: 'SECRET-their category', ownerKey: 'SECRET-owner' });
-    makeCategory({ name: 'Adopted', ownerKey: 'SECRET-owner', isAdopted: 1 });
-    makeTransaction({ note: 'SECRET-their note', categoryId: theirs, ownerKey: 'SECRET-owner', isReadOnly: 1 });
     jest.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => `SECRET-${key}`);
   };
 
-  it('has no Sheets setting, token, account, owner key, database key or unknown setting', () => {
+  it('has no database key and no unknown setting', () => {
     seedSecrets();
     const { text } = backupService.createBackup(NOW);
     expect(text).not.toMatch(/SECRET/);
-    expect(text).not.toMatch(/ownerKey|isAdopted|isReadOnly|google|token|secret|email|sheet|db_encryption|aSettingAdded/i);
-    Object.values(SECURE_KEYS).forEach((key) => expect(text).not.toContain(key));
+    expect(text).not.toMatch(/token|secret|email|db_encryption|aSettingAdded/i);
     expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
   });
 
@@ -300,9 +273,9 @@ describe('what must not be in the file', () => {
 
   it('covers every column of the exported tables, or leaves it out on purpose', () => {
     const columns = (table: string) => db.getAllSync(`PRAGMA table_info(${table})`).map((c: { name: string }) => c.name);
-    expect(columns('categories')).toEqual(['id', 'emoji', 'name', 'type', 'ownerKey', 'isAdopted']);
+    expect(columns('categories')).toEqual(['id', 'emoji', 'name', 'type']);
     expect(columns('budgets')).toEqual(['id', 'categoryId', 'amount']);
-    expect(columns('transactions')).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt', 'ownerKey', 'isReadOnly']);
+    expect(columns('transactions')).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt']);
   });
 });
 
@@ -311,7 +284,7 @@ describe('previewImport', () => {
     loadBaseline({ monthStartDay: 15, theme: 'light' });
     const { text } = backupService.createBackup(NOW);
     freshDb();
-    makeTransaction({ ownerKey: 'other', isReadOnly: 1 });
+    makeTransaction();
     expect(backupService.previewImport(text)).toMatchObject({
       ok: true,
       summary: { categories: 7, budgets: 3, transactions: 40, monthStartDay: 15, theme: 'light' },
@@ -374,14 +347,6 @@ describe('applyImport', () => {
     expect(snapshotWholeDb()).toEqual(before);
     expect(backupService.applyImport(file)).toEqual({ ok: true });
     expect(snapshotDb().transactions).toHaveLength(40);
-  });
-
-  it('sends every restored row in the next Sheets sync', () => {
-    const file = read(makeText());
-    db.runSync(`INSERT INTO sync_configs (provider, lastSync) VALUES ('google', '2030-01-01T00:00:00.000Z')`);
-    backupService.applyImport(file);
-    expect(db.getFirstSync('SELECT lastSync FROM sync_configs')).toEqual({ lastSync: null });
-    expect(transactionService.getRowsForGoogleSync()).toHaveLength(40);
   });
 });
 

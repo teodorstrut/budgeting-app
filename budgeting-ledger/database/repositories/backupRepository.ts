@@ -9,8 +9,6 @@ export interface BackupSnapshot {
   /** The two preferences as stored, null when never set. Read by name: no other setting may leave the phone. */
   monthStartDay: string | null;
   theme: string | null;
-  /** Read-only rows of other people (Google Sheets) that are left out. */
-  excludedTransactions: number;
 }
 
 export interface CurrentData {
@@ -62,34 +60,24 @@ const setSetting = (key: string, value: string): void => {
   );
 };
 
-const count = (table: 'categories' | 'budgets' | 'transactions', where: string = ''): number =>
-  (db.getFirstSync(`SELECT COUNT(*) AS n FROM ${table} ${where}`) as { n: number }).n;
+const count = (table: 'categories' | 'budgets' | 'transactions'): number =>
+  (db.getFirstSync(`SELECT COUNT(*) AS n FROM ${table}`) as { n: number }).n;
 
 export const backupRepository = {
-  /**
-   * The person's own data, read at one moment. Rows of other people are left out; a category of theirs
-   * stays in when an own transaction or a budget needs it, so that nothing points nowhere.
-   */
+  /** Everything the person has, read at one moment. */
   readSnapshot: (): BackupSnapshot =>
     inTransaction('BEGIN', () => ({
-      categories: db.getAllSync(
-        `SELECT id, emoji, name, type FROM categories
-         WHERE ownerKey IS NULL OR isAdopted = 1
-            OR id IN (SELECT categoryId FROM transactions WHERE isReadOnly = 0)
-            OR id IN (SELECT categoryId FROM budgets)
-         ORDER BY id`
-      ) as BackupCategory[],
+      categories: db.getAllSync('SELECT id, emoji, name, type FROM categories ORDER BY id') as BackupCategory[],
       budgets: db.getAllSync('SELECT categoryId, amount FROM budgets ORDER BY categoryId') as BackupBudget[],
       transactions: db.getAllSync(
         `SELECT id, amount, type, categoryId, note, date, createdAt, updatedAt
-         FROM transactions WHERE isReadOnly = 0 ORDER BY id`
+         FROM transactions ORDER BY id`
       ) as BackupTransaction[],
       monthStartDay: getSetting(SETTING_KEYS.MONTH_START_DAY),
       theme: getSetting(SETTING_KEYS.THEME),
-      excludedTransactions: count('transactions', 'WHERE isReadOnly <> 0'),
     })),
 
-  /** What is on this phone now and would be replaced, rows of other people included. */
+  /** What is on this phone now and would be replaced. */
   getCurrent: (): CurrentData => ({
     categories: count('categories'),
     budgets: count('budgets'),
@@ -100,9 +88,7 @@ export const backupRepository = {
 
   /**
    * Replaces categories, budgets, transactions and the two preferences with a VALIDATED file, or
-   * changes nothing and throws. Ids are kept: the Google Sheets rows are keyed by them. The sync
-   * tombstones and the last sync time belong to the old data and are cleared, so an old tombstone
-   * cannot delete a restored transaction and the next sync is a full one.
+   * changes nothing and throws. Ids are kept, so exporting again gives the same file.
    */
   replaceAll: (file: BackupFile): void =>
     inTransaction('BEGIN IMMEDIATE', () => {
@@ -110,7 +96,6 @@ export const backupRepository = {
       db.execSync('DELETE FROM budgets');
       db.execSync('DELETE FROM transactions');
       db.execSync('DELETE FROM categories');
-      db.execSync('DELETE FROM sync_deletions');
       // New rows then continue after the highest restored id.
       db.execSync(`DELETE FROM sqlite_sequence WHERE name IN ('transactions', 'categories', 'budgets')`);
 
@@ -131,8 +116,6 @@ export const backupRepository = {
       setSetting(SETTING_KEYS.MONTH_START_DAY, String(file.settings.monthStartDay));
       if (file.settings.theme) setSetting(SETTING_KEYS.THEME, file.settings.theme);
       else db.runSync('DELETE FROM settings WHERE key = ?', [SETTING_KEYS.THEME]);
-
-      db.execSync('UPDATE sync_configs SET lastSync = NULL');
 
       // Last look before it becomes final.
       for (const table of ['categories', 'budgets', 'transactions'] as const) {

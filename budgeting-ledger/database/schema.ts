@@ -41,26 +41,6 @@ export const createTables = () => {
     );
   `);
 
-  // Sync config table
-  db.execSync(`
-    CREATE TABLE IF NOT EXISTS sync_configs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      provider TEXT NOT NULL, -- 'google'
-      spreadsheetId TEXT,
-      sheetName TEXT,
-      lastSync TEXT, -- ISO date string
-      status TEXT DEFAULT 'inactive'
-    );
-  `);
-
-  // Sync deletions table keeps tombstones for incremental remote delete propagation
-  db.execSync(`
-    CREATE TABLE IF NOT EXISTS sync_deletions (
-      transactionId INTEGER PRIMARY KEY,
-      deletedAt TEXT NOT NULL
-    );
-  `);
-
   // Budgets table — one budget per expense category.
   // Drop and recreate if the schema has changed (e.g. old table had a 'period' column).
   const budgetsColumns = db.getAllSync(`PRAGMA table_info(budgets)`) as Array<{ name: string }>;
@@ -76,27 +56,6 @@ export const createTables = () => {
       FOREIGN KEY (categoryId) REFERENCES categories(id)
     );
   `);
-
-  // ── Idempotent migrations for foreign-user support ────────────────────────
-  // These columns are added if they don't yet exist, so existing installs are
-  // migrated safely on first open after the app update.
-  const txCols = db.getAllSync(`PRAGMA table_info(transactions)`) as Array<{ name: string }>;
-  const txColNames = new Set(txCols.map((c) => c.name));
-  if (!txColNames.has('ownerKey')) {
-    db.execSync(`ALTER TABLE transactions ADD COLUMN ownerKey TEXT;`);
-  }
-  if (!txColNames.has('isReadOnly')) {
-    db.execSync(`ALTER TABLE transactions ADD COLUMN isReadOnly INTEGER NOT NULL DEFAULT 0;`);
-  }
-
-  const catCols = db.getAllSync(`PRAGMA table_info(categories)`) as Array<{ name: string }>;
-  const catColNames = new Set(catCols.map((c) => c.name));
-  if (!catColNames.has('ownerKey')) {
-    db.execSync(`ALTER TABLE categories ADD COLUMN ownerKey TEXT;`);
-  }
-  if (!catColNames.has('isAdopted')) {
-    db.execSync(`ALTER TABLE categories ADD COLUMN isAdopted INTEGER NOT NULL DEFAULT 0;`);
-  }
 };
 
 const seedData = () => {
@@ -120,9 +79,8 @@ export const initDatabase = () => {
 
 // Clear all data and re-seed (for dev/reset purposes)
 export const resetAndReseed = () => {
-  // Delete in FK-safe order: budgets and sync_deletions before their referenced tables
+  // Delete in FK-safe order: budgets before the categories they point to
   db.execSync('DELETE FROM budgets;');
-  db.execSync('DELETE FROM sync_deletions;');
   db.execSync('DELETE FROM transactions;');
   db.execSync('DELETE FROM categories;');
   db.execSync(`DELETE FROM sqlite_sequence WHERE name IN ('transactions', 'categories', 'budgets');`);

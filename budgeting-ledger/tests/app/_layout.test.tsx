@@ -1,19 +1,19 @@
 /**
  * Root layout (app/_layout.tsx): opens the database before anything is shown, hides the splash screen,
- * shows a failure screen if the database cannot be opened, and keeps Google Sheets auto sync running.
- * The Google Sheets service is excluded from coverage and replaced here by a stand-in.
+ * shows a failure screen if the database cannot be opened, and runs the one-time Google Sheets clean-up.
  */
 import React from 'react';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import RootLayout from '@/app/_layout';
 import db, { initDbConnection } from '@/database/connection';
-import { autoSyncService } from '@/services/autoSyncService';
+import * as sheetsCleanup from '@/database/sheetsCleanup';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
 import { themes } from '@/theme/themes';
 import { freshDb } from '../support/db';
 import { setSetting } from '../support/factories';
+import { createSheetsEraDb } from '../support/sheetsEraDb';
 
 // Same as every screen test, with a Stack that shows something, so "the app is on screen" can be seen.
 let mockStackProps: any = null;
@@ -35,12 +35,7 @@ jest.mock('expo-splash-screen', () => ({
   hideAsync: jest.fn(),
 }));
 
-jest.mock('@/services/autoSyncService', () => ({
-  autoSyncService: {
-    registerBackgroundAutoSync: jest.fn(),
-    handleAppBecameActive: jest.fn(),
-  },
-}));
+jest.mock('expo-secure-store', () => ({ deleteItemAsync: jest.fn(async () => {}) }));
 
 // The layout opens the database with a dynamic import. Jest cannot run a native dynamic import, so
 // jest.config.js adds a test-only plugin that turns it into a require() (tests/support/dynamicImportToRequire.js).
@@ -49,32 +44,7 @@ jest.mock('@/services/autoSyncService', () => ({
 const splashHeldAtStartUp = jest.mocked(SplashScreen.preventAutoHideAsync).mock.calls.length;
 
 const initConnection = jest.mocked(initDbConnection);
-const registerBackground = jest.mocked(autoSyncService.registerBackgroundAutoSync);
-const becameActive = jest.mocked(autoSyncService.handleAppBecameActive);
 const hideSplash = jest.mocked(SplashScreen.hideAsync);
-
-// Every AppState subscription made while a test runs (React Native and other libraries subscribe too).
-let subscriptions: { listener: (state: string) => void; remove: jest.Mock }[];
-
-/** Tells every subscriber the app changed state, and reports whether the layout reacted (it asks for a sync check). */
-const changeAppState = async (state: string) => {
-  becameActive.mockClear();
-  await act(async () => subscriptions.forEach(({ listener }) => listener(state)));
-  return becameActive.mock.calls.length;
-};
-
-/** The subscription the layout made: the one that asks for a sync check when the app is foregrounded. */
-const layoutSubscription = async () => {
-  for (const subscription of subscriptions) {
-    becameActive.mockClear();
-    await act(async () => subscription.listener('active'));
-    if (becameActive.mock.calls.length > 0) {
-      becameActive.mockClear();
-      return subscription;
-    }
-  }
-  throw new Error('The layout did not subscribe to the app state');
-};
 
 /** Text exactly as written: the default matcher collapses line breaks and runs of spaces. */
 const rawText = (text: string | RegExp) => screen.getByText(text, { normalizer: (value) => value });
@@ -83,16 +53,8 @@ beforeEach(() => {
   // No tables yet: opening the database in the layout is what creates them.
   freshDb({ schema: false });
   mockStackProps = null;
-  subscriptions = [];
   initConnection.mockReset().mockResolvedValue(undefined);
-  registerBackground.mockReset().mockResolvedValue(true);
-  becameActive.mockReset().mockResolvedValue(undefined);
   hideSplash.mockClear();
-  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, listener: (state: string) => void) => {
-    const subscription = { listener, remove: jest.fn() };
-    subscriptions.push(subscription);
-    return { remove: subscription.remove };
-  }) as any);
 });
 
 const renderLayout = async () => {
@@ -222,67 +184,25 @@ describe('Root layout: database failure', () => {
     await renderLayout();
     expect(hideSplash).toHaveBeenCalledTimes(1);
   });
-
-  it('does not start auto sync when the database failed to open', async () => {
-    initConnection.mockRejectedValue(new Error('boom'));
-    await renderLayout();
-    expect(registerBackground).not.toHaveBeenCalled();
-    expect(becameActive).not.toHaveBeenCalled();
-    expect(await changeAppState('active')).toBe(0);
-  });
 });
 
-describe('Root layout: auto sync', () => {
-  it('does not start auto sync before the database is ready', async () => {
-    const opening = holdDatabaseOpening();
+describe('Root layout: clean-up after Google Sheets sync', () => {
+  it('is finished before the app is shown', async () => {
+    freshDb({ schema: false });
+    createSheetsEraDb();
     await renderLayout();
-    expect(registerBackground).not.toHaveBeenCalled();
-    expect(becameActive).not.toHaveBeenCalled();
-    expect(await changeAppState('active')).toBe(0);
-    await opening.finish();
+    expect(screen.getByText('App content')).toBeTruthy();
+    expect(db.getFirstSync(`SELECT name FROM sqlite_master WHERE name = 'sync_configs'`)).toBeNull();
   });
 
-  it('once ready registers background auto sync once and runs a sync check', async () => {
-    await renderLayout();
-    expect(registerBackground).toHaveBeenCalledTimes(1);
-    expect(becameActive).toHaveBeenCalledTimes(1);
-    await layoutSubscription(); // the layout listens to app state changes
-  });
-
-  it('runs a sync check every time the app comes back to the foreground', async () => {
-    await renderLayout();
-    becameActive.mockClear();
-    expect(await changeAppState('active')).toBe(1);
-    expect(await changeAppState('active')).toBe(1);
-  });
-
-  it('ignores the app going to the background or becoming inactive', async () => {
-    await renderLayout();
-    expect(await changeAppState('background')).toBe(0);
-    expect(await changeAppState('inactive')).toBe(0);
-  });
-
-  it('stops listening to the app state when the layout is removed', async () => {
-    const { unmount } = await renderLayout();
-    const { remove } = await layoutSubscription();
-    expect(remove).not.toHaveBeenCalled();
-    await unmount();
-    expect(remove).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps running when registering background sync fails', async () => {
-    registerBackground.mockRejectedValue(new Error('no permission'));
+  it('never keeps the app closed when it fails', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = new Error('disk is full');
+    jest.spyOn(sheetsCleanup, 'removeSheetsLeftovers').mockRejectedValue(error);
     await renderLayout();
     expect(screen.getByText('App content')).toBeTruthy();
     expect(screen.queryByText('Database failed to open')).toBeNull();
-  });
-
-  it('keeps running when a sync check fails, on start and when the app is foregrounded', async () => {
-    becameActive.mockRejectedValue(new Error('offline'));
-    await renderLayout();
-    expect(await changeAppState('active')).toBe(1);
-    expect(becameActive).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('App content')).toBeTruthy();
+    expect(warn).toHaveBeenCalledWith('[DB] Google Sheets clean-up failed:', error);
   });
 });
 
@@ -298,11 +218,8 @@ describe('Root layout: web', () => {
     expect(initConnection).not.toHaveBeenCalled();
   });
 
-  it('does not touch the splash screen or auto sync', async () => {
+  it('does not touch the splash screen', async () => {
     await renderLayout();
     expect(hideSplash).not.toHaveBeenCalled();
-    expect(registerBackground).not.toHaveBeenCalled();
-    expect(becameActive).not.toHaveBeenCalled();
-    expect(await changeAppState('active')).toBe(0);
   });
 });
