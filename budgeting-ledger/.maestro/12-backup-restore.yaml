@@ -56,8 +56,10 @@ appId: com.teodorstrut.budgetingledger
 - tapOn:
     id: settings-reset
 - tapOn: '(?i)reset'
-- extendedWaitUntil:
-    visible: Database reset successfully.
+# The message appears under the button, which can be at the very bottom of the screen.
+- scrollUntilVisible:
+    element:
+      text: Database reset successfully\.
     timeout: 20000
 - scrollUntilVisible:
     element:
