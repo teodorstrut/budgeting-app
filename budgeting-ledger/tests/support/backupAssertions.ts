@@ -7,7 +7,7 @@ import { transactionService } from '@/services/transactionService';
 import { baselineTotals } from './fixtures/baseline';
 
 /** What a backup carries: every row and column of the three tables (not budgets.id) and the two preferences. */
-export const snapshotDb = () => ({
+export const snapshotDb = (): Record<'categories' | 'budgets' | 'transactions' | 'settings', any[]> => ({
   categories: db.getAllSync('SELECT * FROM categories ORDER BY id'),
   budgets: db.getAllSync('SELECT categoryId, amount FROM budgets ORDER BY categoryId'),
   transactions: db.getAllSync('SELECT * FROM transactions ORDER BY id'),
