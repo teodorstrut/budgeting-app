@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 and 3.2 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.3 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -181,3 +181,7 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 - `household` allows an empty owner, account and role: after restoring a backup they are not known before the person signs in (section 6).
 - The test that lists the exported columns names `remoteId` as not exported yet. Step 3.5 adds it with format version 2. Until then nothing sets it.
 - Not yet tried on the emulator's encrypted database; that is step 3.8.
+
+**3.3, code for the new tables (2026-12-26).** One file per table in `database/repositories/`.
+- An outbox entry is removed only if it is still the same one that was sent (`remoteId` and `queuedAt`). A change made while the first was being sent stays in the list. The time always moves forward, also when the clock of the phone is set back.
+- `householdRepository.forget()` is what "Reset all data" and leaving need: it empties the six tables and every `remoteId`, and leaves the person's own rows as they were.
