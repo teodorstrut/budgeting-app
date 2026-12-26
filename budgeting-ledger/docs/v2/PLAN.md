@@ -63,8 +63,8 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - **Ending the household** is one action on the owner's household screen, behind an explanation and a second step where the owner types END. (screen asked for by the owner, 2026-12-26; the details are *assumed*) It does in one go what removing every member and resetting the key would do: all shared transactions, categories and budgets are deleted from the cloud, nobody has access any more, and no new key is made. Everyone keeps their own transactions, and their linked categories become private. The app cannot delete other people's sign-in accounts or the Firebase project itself, so the last screen does it with the owner: once END is confirmed, it shows three short steps and a button that opens the project's settings in the Firebase console. (asked for by the owner, 2026-12-26)
   - The steps, from Google's help page (read 2026-12-26): open Project settings, General; choose Delete project at the bottom; tick every box and confirm. Google keeps the project for 30 days, and a project owner can restore it in that time.
   - The help page gives the address with a placeholder instead of a project id. Whether a link with the household's own project id opens the right page is checked in Phase 4.
-  - **Order matters:** a phone learns that the household ended by reading it from the project. If the project is deleted first, that phone can only say that the household cannot be found. The screen therefore suggests waiting until everyone has opened the app, and that case has its own message with "Stop sharing". (*assumed*)
-  - The steps stay reachable in Settings after the screen is closed. (*assumed*)
+  - **Order matters:** a phone learns that the household ended by reading it from the project. If the project is deleted first, that phone can only say that the household cannot be found. The screen therefore suggests waiting until everyone has opened the app, and that case has its own message with "Stop sharing". (board `R11` accepted by the owner, 2026-12-26)
+  - The steps stay reachable in Settings after the screen is closed. (as on board `R11`)
 
 ### 2.3 Household categories and budgets
 - One household-wide list of categories, each with emoji, name, type (income or expense) and, for expenses, a monthly budget.
@@ -164,7 +164,7 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - Documentation of the finished feature is written after the app is built (Phase 8).
 
 ### 2.12 Stopping and continuing the setup
-The setup sends the owner to the Firebase website and takes about 15 minutes, so many people will leave the app halfway. The owner asked for a way to continue where they left off, to be investigated first (2026-12-26). The outcome of the investigation is below; it is a proposal, *assumed* until the owner has seen board `O12`.
+The setup sends the owner to the Firebase website and takes about 15 minutes, so many people will leave the app halfway. The owner asked for a way to continue where they left off, to be investigated first (2026-12-26). The outcome of the investigation is below. The owner looked at board `O12` and accepted it (2026-12-26); how the app recognises each step is confirmed in Phase 4.
 
 - **What the person sees:** while a setup is unfinished, "Household cloud" in Settings opens "Continue where you left off": the six steps, ticks for what is done, and one button to go on. There is no banner on Ledger, because the budget works as usual in the meantime.
 - **The app looks at what is really there instead of trusting a saved step number**, because the person may have changed something in Firebase, or the app may have closed in the middle of a step:
@@ -402,8 +402,7 @@ Technical analysis: `docs/v2/tech/phase-9-notifications.md`.
 
 **Answered on 2026-12-26 and moved into section 2:** the way to a new phone, how the key reaches a new member, who can show the key, "Import" or "Add", one list of messages, the check of an incomplete project, and what "All" includes.
 
-**For the owner to look at:**
-- **Continue where you left off** (section 2.12 and board `O12`): the proposal after the investigation.
+The owner looked at the redrawn and new screens on 2026-12-26 and found them in order. Nothing is waiting for the owner before Phase 2. Points marked *assumed* are still confirmed in their own phase.
 
 Needing a decision or a drawing, to be settled in the matching technical analysis:
 - **Phase 2:** how the app reaches the Firebase emulators in CI without a test-only switch (section 4, Phase 2). This may need an owner decision.
@@ -412,7 +411,6 @@ Needing a decision or a drawing, to be settled in the matching technical analysi
 - **Phase 4:** deleting an account (section 2.7): the details marked assumed, and the security rules it needs. (The screens were drawn on 2026-12-26.) Other phones must be able to tell "account deleted" (keep the copies, clear the name and email) from "the owner deleted a leaver's data" (drop the copies), so [SCHEMA.md](./SCHEMA.md) proposes a member status "deleted" (*assumed*). Members' phones must also learn that the household has ended, and say so in their own words, because "The owner removed you" would be wrong. The developer has no access to a household's Firebase project, so the web page can only explain the way in the app and point to the household's owner; check that this satisfies Google Play before a public release.
 - **Phase 4:** how other phones learn that the owner deleted a leaver's shared data (assumed: a marker on the member document, and the phones drop that member's cached transactions).
 - **Phase 1 and 3:** the backup file details: which legacy Sheets rows are left out (decided 2026-12-26: only the person's own rows, as in 2.9; the technical analysis checks how rows moved to a new phone through Sheets are marked), where the file goes on Android, and whether a Maestro flow can drive the system file dialogs.
-- **Before Phase 2, owner:** look at the screens drawn after the answers of 2026-12-26 (section 3), and at the point at the top of this section.
 - **After Phase 0, owner:** the v1 patch release (section 2.10). Phase 0 itself is closed and the `v1-baseline` tag exists on `main`; the baseline documents were not verified by Claude.
 - **Until the follow-up:** Google Sheets code is excluded from the coverage gate and gets no new tests. The risk is that nothing would catch a change that breaks it, so until it is removed no Sheets code and none of its legacy columns (`ownerKey`, `isAdopted`, `isReadOnly`) is changed, and the Phase 3 migration test checks that they are still there.
 - **Revisit before anyone else installs a build:** the "no gate" rollout (section 2.10).
