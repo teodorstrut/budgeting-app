@@ -1,6 +1,6 @@
 # Phase 1 technical analysis: backup and restore
 
-Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. Steps 1.0 to 1.7 are done, see section 12; what the work corrected in this document is listed in 12.3. Left: step 1.8 (owner). Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
+Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. All steps are done (1.8 by the owner), see section 12; what the work corrected in this document is listed in 12.3. Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
 
 ## 1. What Phase 1 delivers
 
@@ -258,7 +258,7 @@ Each step is its own commit on a branch from `main`, tests first for 1.3 to 1.5.
 
 ## 11. Questions for the owner
 
-- **Q1 (important): history that came to the new phone through Google Sheets.** By the rule "only the user's own data", rows pulled from the Sheet are read-only rows of another owner, including your own old-phone transactions. An export from the new phone leaves them out, and says how many. **Recommendation: keep the rule as agreed and make sure the old phone's export exists before anything else is done to it.** If the old phone is gone, tell me how many such rows there are and whether they are all yours; the cleanest fix would then be a one-time, deliberate action ("these read-only rows are mine, make them mine") as part of the Sheets removal, not a special case in the backup.
+- **Q1 (important): history that came to the new phone through Google Sheets.** By the rule "only the user's own data", rows pulled from the Sheet are read-only rows of another owner, including your own old-phone transactions. An export from the new phone leaves them out, and says how many. **Recommendation: keep the rule as agreed and make sure the old phone's export exists before anything else is done to it.** If the old phone is gone, tell me how many such rows there are and whether they are all yours; the cleanest fix would then be a one-time, deliberate action ("these read-only rows are mine, make them mine") as part of the Sheets removal, not a special case in the backup. **Answered 2026-12-26: the export left out 0 rows, and nobody else used the shared Sheet. The rule stays as it is, and no such action is needed.**
 - **Q2: export destination.** Recommended: folder picker (D1). If you prefer the system share sheet (send to Drive, email, other apps) say so; it needs `expo-sharing`.
 - **Q3: "Export a backup first" hint** next to Reset all data. One line of text. Recommended yes.
 - **Q4: manual walk.** Phase 0 left the `MANUAL_TESTING.md` walk and the baseline notes to you; this phase relies on the fixture totals in `FUNCTIONAL.md`. OK to fill those from the fixture I create in 1.2?
@@ -376,5 +376,10 @@ Run on the Android 14 emulator (API 34, the same version as CI) in a release bui
 | Maestro | All 12 flows passed on an Android 14 emulator with a fresh release build. In the full run 11 of 12 passed; in `05-history` the app was gone right after its launch (the screenshot shows Android's home screen), and the flow passed when run again. This fits the launch race that pull request #23 describes and fixes; no system log was kept to prove it. The new flow `12-backup-restore` passed both times. In CI it runs in group 1 of the `flows` matrix in `pipeline.yml`, which was the shortest group |
 | Two phones (emulators) | Source data written without app code (2,054 transactions, awkward text, amounts and dates) loaded on A, 3 more typed by hand, exported, restored on B over different data, exported again from B: no difference in any value, and the two files differ only in the export time. Totals on Reports match the hand-calculated ones; "Total Spent" there leaves out transactions without a category, on both phones. Rows of other people were not part of this test |
 
-**Not covered by a machine:** a real phone and its own file app, Google Drive, other Android versions, and the owner's real data (step 1.8). The list is in `MANUAL_TESTING.md`.
+**Not covered by a machine:** a real phone and its own file app, Google Drive, other Android versions, and the owner's real data (step 1.8, see 12.4). The list is in `MANUAL_TESTING.md`.
 
+### 12.4 Step 1.8: the owner's real data (2026-12-26)
+
+The owner exported their real data from a preview build and restored it on another phone. As reported by the owner: the balance, income, expenses and budgets match on both phones, and the oldest transactions are there. The amounts are not recorded here, because this repository is public.
+
+The export left out 0 rows of other people, so it holds everything that was on the phone (Q1).

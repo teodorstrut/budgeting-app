@@ -1,6 +1,22 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.2, 2026-12-01. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is built and tested (steps 1.0 to 1.7, 2026-12-26, see `tech/phase-1-backup.md` 12); left: the owner's own export and restore (step 1.8).
+Status: draft 0.4, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Next is Phase 2.
+
+Changes since draft 0.3, from the owner's answers later on 2026-12-26:
+- The key reaches a new member through a **key pair**; the invite holds no secret (section 2.8). Phase 2 must prove it.
+- A **backup is the main way to a new phone** (section 2.9). Without one: open the invite first, then sign in.
+- Only the **owner** can show the household key, behind the phone's screen lock (section 2.8).
+- "Import" becomes **"Add"** for a household category that is not on the phone yet.
+- **One list of messages** (section 2.6).
+- An unfinished setup can be **continued** later, and the connection check shows what is missing (new section 2.12).
+- After ending the household, the app shows **how to delete the Firebase project** (section 2.2).
+- The pill says **"Mine / All"** on every screen, and All includes the person's own private transactions everywhere (section 2.5).
+
+Changes since draft 0.2, from the owner's review of the household screens on 2026-12-26:
+- The boards that contradicted this plan are corrected: approving happens in the app, a leaver keeps only their own transactions, sync runs on each change and when the app opens, not everything is encrypted, and names are shown instead of emails.
+- After a key reset, everyone joins again (section 2.6 and 2.8). "Remind the owner" is removed, because there are no notifications in release one; they are the new Phase 9.
+- The second pill on History stays "All" (section 2.5).
+- New screens for leaving, removing someone, deleting an account and ending the household (section 3).
 
 Changes since draft 0.1 (2026-11-29), all decided by the owner on 2026-12-01:
 - New **Phase 1: backup and restore** (full export and import of the app's data). The Firebase spike is now Phase 2, and every later phase moves up by one (Phases 0 to 8).
@@ -8,7 +24,7 @@ Changes since draft 0.1 (2026-11-29), all decided by the owner on 2026-12-01:
 - The owner can delete a leaver's shared transactions from the cloud, with a confirmation modal. They stay by default.
 - On a new phone, a member's own shared transactions come back from the cloud as read-only.
 - Tombstones are purged by each member, with a per-member watermark.
-- Key word list: EFF large list. Join requests require a verified email. One invite code carries the project settings and the key. The Household view includes income. One household per phone. Android only for release one.
+- Key word list: EFF large list. Join requests require a verified email. One invite code carries the project settings and the key (replaced on 2026-12-26). The Household view includes income. One household per phone. Android only for release one.
 - Google Sheets stays through the household release and is removed in the follow-up, together with "From Other Users".
 - A fallback ladder if the Firebase spike fails. A v1 patch release after the baseline tag. All not-yet-drawn screens are drawn before Phase 2.
 - Phase 0 status brought up to date.
@@ -29,11 +45,11 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 ### 2.1 Backend and accounts
 - Each household runs on its own free Firebase project (Firestore, Spark plan). Firebase holds the data and the security rules only.
 - Sign-in is email and password. Google sign-in was investigated and rejected, because it would tie every household to the developer's own Google OAuth client.
-- Sign-up has one extra field, "Your name", shown to the household next to the person's transactions. The email is the fallback when no name is set.
+- Sign-up has one extra field, "Your name", shown to the household next to the person's transactions. The email is the fallback when no name is set. **Screens show names, and an email appears in as few places as possible.** (decided 2026-12-26) It stays only where it helps the owner recognise someone who asks to join, and on the person's own sign-in, sign-up and waiting screens (*assumed*).
 - **Join requests require a verified email.** The rules check `email_verified` before a person can write a join request, so a mistyped or fake address cannot become a member. (decided 2026-12-01)
 - Identity is the member's Firebase account, so it survives a reinstall or a new phone.
 - Local SQLite stays the source of truth for the person's own data. The cloud is a shared mirror.
-- Everything a person types is end-to-end encrypted on the phone with a shared six-word household key. Cloud fields that rules or queries need (timestamps, delete flag, roles) are plain text.
+- Transactions, categories and budgets are end-to-end encrypted on the phone with a shared six-word household key. **Not encrypted:** names, emails, roles and member status, the month start day, the delete flag and the time of each change. The app says so where it promises encryption. (owner, 2026-12-26: state the exception; that the name is plain follows from SCHEMA.md, because a person who asks to join has no key yet, and is *assumed*)
 - Currency: none. One universal currency, no currency handling.
 - **One household per phone** in release one. To join another, leave the first. Several households would need a household id on every table and is a later, larger change. (decided 2026-12-01)
 
@@ -43,7 +59,12 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - **Member:** everyone else.
 - Only the owner changes roles. The owner has a "Manager rights" screen, reachable from the household screen and from Manage categories.
 - Firebase project ownership cannot be delegated in the app. It stays with whoever created the project.
-- **The owner cannot leave or hand over ownership in release one.** To end a household the owner removes the members and resets the key, which deletes the shared cloud data. Ownership transfer is a possible follow-up. A lost owner account means the household cannot be managed any more; this is documented as a known limit in the owner guide. (decided 2026-12-01; the wording of how to end a household is *assumed*)
+- **The owner cannot leave or hand over ownership in release one.** To end a household the owner uses **"End the household"** (next bullet). Ownership transfer is a possible follow-up. A lost owner account means the household cannot be managed any more; this is documented as a known limit in the owner guide. (decided 2026-12-01)
+- **Ending the household** is one action on the owner's household screen, behind an explanation and a second step where the owner types END. (screen asked for by the owner, 2026-12-26; the details are *assumed*) It does in one go what removing every member and resetting the key would do: all shared transactions, categories and budgets are deleted from the cloud, nobody has access any more, and no new key is made. Everyone keeps their own transactions, and their linked categories become private. The app cannot delete other people's sign-in accounts or the Firebase project itself, so the last screen does it with the owner: once END is confirmed, it shows three short steps and a button that opens the project's settings in the Firebase console. (asked for by the owner, 2026-12-26)
+  - The steps, from Google's help page (read 2026-12-26): open Project settings, General; choose Delete project at the bottom; tick every box and confirm. Google keeps the project for 30 days, and a project owner can restore it in that time.
+  - The help page gives the address with a placeholder instead of a project id. Whether a link with the household's own project id opens the right page is checked in Phase 4.
+  - **Order matters:** a phone learns that the household ended by reading it from the project. If the project is deleted first, that phone can only say that the household cannot be found. The screen therefore suggests waiting until everyone has opened the app, and that case has its own message with "Stop sharing". (board `R11` accepted by the owner, 2026-12-26)
+  - The steps stay reachable in Settings after the screen is closed. (as on board `R11`)
 
 ### 2.3 Household categories and budgets
 - One household-wide list of categories, each with emoji, name, type (income or expense) and, for expenses, a monthly budget.
@@ -54,7 +75,7 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 
 ### 2.4 Linking local categories to household categories
 - A local category is either **linked** to one household category, or **private**. At most one local category per household category.
-- A private category is not shared, not backed up to the cloud, and not shown in the budget. This is final for the first release. (The full file export of Phase 1 is the person's own backup of private data.)
+- A private category is not shared, not backed up to the cloud, and does not count toward any household category or cap. Only its owner sees it, in their own Mine and All views (section 2.5). Private categories staying on the phone is final for the first release. (The full file export of Phase 1 is the person's own backup of private data.)
 - For a linked category, the household's name, emoji, type and budget overwrite the local ones, on linking and on every later pull. Members cannot edit them. Local transactions stay attached.
 - Linking happens in two places: a guided matching screen right after joining, and later in Manage categories.
 - Matching suggestion: the same emoji and the same name, ignoring case. Household categories with no match are added to the phone as new categories by default, or linked to one of the person's own categories if they choose.
@@ -68,8 +89,12 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - Adding a transaction is unchanged. There is no Private or Shared label on the add screen. Sharing follows from whether the category is linked.
 - A transaction in a linked category is uploaded when it is added or changed, and withdrawn when it is deleted, moved to an unlinked category, or its category is unlinked.
 - Other members' transactions are stored in their own table, never in the person's own table, and shown with the author's name (email as fallback).
-- **New phone or reinstall:** after signing in and entering the key, the person's own shared transactions come back from the cloud as **read-only** "my shared transactions" (stored with the other members' transactions, under the person's own uid). They count in the Household totals and show in Mine, labelled, but cannot be edited or deleted. Private transactions were never in the cloud and are lost. The full file export of Phase 1 is how a person protects those. (decided 2026-12-01; showing them in Mine is *assumed*)
-- Views are **Mine** (everything of mine, shared or private) and **Household** (linked categories, everyone's transactions). The switch is the app's existing small pill group (as the Mine / All one on History today), not a wide tab bar. **Ledger and Reports open on Household** when the person is in a household, with the pill in the header to switch to Mine (only their own contribution); the pill replaces the Mine / All toggle that sits above Recent Transactions on Ledger today. History keeps its existing Mine / All pill where it is. (decided 2026-12-01; the second label on History, "All" or "Household", is an open detail)
+- **New phone or reinstall without a backup** (with one, see section 2.9): after signing in and getting the key, the person's own shared transactions come back from the cloud as **read-only** "my shared transactions" (stored with the other members' transactions, under the person's own uid). They count under All and show in Mine, labelled, but cannot be edited or deleted. Private transactions were never in the cloud and are lost. The full file export of Phase 1 is how a person protects those. (decided 2026-12-01; showing them in Mine is *assumed*)
+- Views are **Mine** (everything of mine, shared or private) and **All**, also called the Household view in this plan: everyone's transactions in linked categories, plus the person's own private ones. The switch is the app's existing small pill group (as the Mine / All one on History today), not a wide tab bar. **Ledger and Reports open on All** when the person is in a household, with the pill in the header to switch to Mine (only their own contribution); the pill replaces the Mine / All toggle that sits above Recent Transactions on Ledger today. History keeps its existing Mine / All pill where it is. (decided 2026-12-01) The label is **"Mine / All" on every screen**, not "Household". (decided 2026-12-26) **All means the same on Ledger, Reports and History: it includes the person's own private transactions.** (decided 2026-12-26; replaces "private transactions are left out on Ledger and Reports")
+  - Private transactions still never leave the phone. Nobody else sees them or their effect.
+  - Consequence: the balance, income, expense and report totals under All can differ between two members, because each one adds their own private transactions. The numbers of a household category (spending, cap, who spent what) are the same for everyone.
+  - A private category that has its own budget also shows in Budget Health under All, marked as private. (*assumed*)
+  - With nothing linked yet, All shows the person's own money and offers to link categories, instead of an empty screen.
 - **Other people's transactions are visibly read-only.** Each one shows a lock next to the author's name, and the lists carry a one-line legend. Tapping one opens the normal transaction details screen in a read-only form: same fields, nothing editable, no Save or Delete, a "Read-only" mark and "Added by <name>". The same applies to the person's own restored transactions after a new phone. (decided 2026-12-01)
 - The Household view shows **both expense and income categories**, with the existing Expense/Income toggle. The household budget for an expense category is compared with everyone's spending in it for the period. (decided 2026-12-01)
 
@@ -77,19 +102,38 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - Push when something changes (debounced), pull when the app opens, plus manual refresh. This replaces the once-a-day sync. Free quotas are not a concern at this volume; Phase 6 measures it, in particular the backfill when a category with years of history is linked.
 - Per-member pull by server timestamp. Categories and members are read in full on every sync.
 - Deleted transactions are tombstones kept for 90 days. **Each member purges their own old tombstones and records their own watermark** (`purgedBefore`) in their own member document, which only they can write. A phone whose cursor for that member is older than that member's watermark re-reads that member's collection in full. This replaces the single household-wide watermark of draft 0.1, which nobody could have written under the "write only under your own uid" rule. (decided 2026-12-01)
-- One banner covers sync problems (offline, household unreachable, wrong key).
+- One banner covers sync problems (offline, household unreachable, key reset, removed). After a key reset the banner leads to **joining again**, not to typing a new key: each person brings their own local transactions, and the shared ones are only a copy of them. (decided 2026-12-26)
+- **One list of messages for the whole app** (board `N2`), with one text per problem and where it appears. The second list (`L4`) is gone. (decided 2026-12-26) It has ten messages: wrong email or password; not approved yet; offline; household unreachable; storage busy; this phone needs the key; key reset; removed; household ended; household not found.
 
 ### 2.7 Members leaving or removed
-- Their linked categories on their own phone become private. Other members' transactions are deleted from their phone and nothing of the household's stays there.
+- Their linked categories on their own phone become private. Other members' transactions are deleted from their phone and nothing of the household's stays there. **They keep their own transactions and that is all.** (reconfirmed by the owner, 2026-12-26) A removed person's phone does this the next time the app opens and learns of the removal.
+- Leaving and removing someone each sit behind a confirmation that says what changes. (screens asked for by the owner, 2026-12-26)
 - The people who remain keep their past transactions, so past months stay accurate, and the leaver's transactions **stay in the cloud by default**, so someone who joins later sees them too.
 - **The owner can delete a leaver's shared transactions** from a member who has left or been removed, behind a confirmation modal that says the data cannot be brought back. Remaining phones then drop that member's transactions on their next sync. (decided 2026-12-01; limiting it to members who are no longer active, and the way other phones learn about it, are *assumed* and settled in Phase 2 and Phase 4)
 - A removed member cannot read or write anything new. A removed or demoted manager only loses edit rights, and a demoted manager keeps their links.
+- **Deleting an account.** Leaving and deleting are two different things: leaving keeps the person's sign-in account and, by default, their shared transactions. A person must also be able to delete their account from the app, and Google Play requires it before a public release, together with a web page that explains how to ask for it. (owner, 2026-12-26: account deletion is part of the design.) The details are *assumed* and settled in Phase 4:
+  - "Delete my account" is offered in the household settings and as an extra choice when leaving, behind a confirmation that says it cannot be undone.
+  - It leaves the household, deletes the person's own shared transactions and personal details (name, email) from the cloud, and then the Firebase sign-in account. The private data on their own phone is not touched.
+  - This is the exception to "stay in the cloud by default" above. **The people who remain keep the copies already on their phones, without the person's name or email** (shown under a neutral label), so their past household totals stay right. (decided 2026-12-26)
+  - Consequence: the copies exist only on those phones. Someone who joins later, or a member who moves to a new phone, does not get them, so their past household totals are lower.
+  - **Notes stay in those copies** and may mention a name or something personal. The app cannot change them on other people's phones, so the screen says so before the person confirms. (accepted by the owner, 2026-12-26)
+  - The person enters their password again to confirm. (shown to the owner and accepted, 2026-12-26; Firebase requires a recent sign-in for this)
+  - A member who was removed must still be able to delete their own data and account, although they can no longer read or write anything else. The "You were removed" screen offers it.
+  - The owner cannot delete their account while the household exists; ending the household comes first.
 - Anyone who left must send a new request to join again.
 
 ### 2.8 Household key and invite
 - The key is created on the owner's phone during setup. It is six words from the **EFF large word list** (7,776 words, about 77 bits). The list is CC-BY 3.0 data: it needs an attribution line in the third-party notices and an entry in the licence exceptions, of the same kind as the existing `spdx-exceptions` one. (decided 2026-12-01)
-- **One invite code carries both the Firebase project settings and the key**, shown as text and as a QR code, and handed over in person. Anyone holding the code can read the household's data, so the owner still approves every request, and the guide says never to post the code in a chat. The key never reaches Firebase. (decided 2026-12-01)
-- There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again. Every household category becomes private on each phone.
+- **The invite carries only the Firebase project settings, and no secret.** It is a link and a QR code with the same content, so it can be sent through any app, does not expire and needs no cleaning up. Anyone who has it can ask to join; only people the owner approves get in. (decided 2026-12-26; replaces "one invite code carries the settings and the key, handed over in person" of 2026-12-01)
+- **The key reaches a new member through a key pair.** The joining phone makes a key pair and puts the public half in its join request. When the owner approves, the owner's phone encrypts the household key to that public half, and only the joining phone can open it. (decided 2026-12-26, over a link that carries the encrypted key with the other half in Firebase: a link sent through a Google service would leave both halves with one company, and the halves need expiry and cleaning up)
+  - Members never see or type the six words. The words are the owner's own recovery.
+  - Limits: the owner must be sure who they approve, and Firebase must not swap the public half on the way.
+  - **A check code on both phones** makes a swap visible. The owner's screen and the waiting screen show the same code, and the owner is asked to compare it, not forced to. (*assumed*) It must be long or slow to compute: with a short code of about six digits, whoever swaps the key could simply try key pairs until the code matches. The twelve digits on the boards are an example; Phase 2 sets the length.
+  - The opposite direction needs protection too: the joining phone must be able to tell that the key came from the owner, or a swapped key would make it encrypt data for someone else. Idea to prove in Phase 2: the invite also carries the owner's public key, which is not secret.
+  - **Phase 2 must prove this way** before any screen is built on it. If it fails, the design comes back to the owner.
+- **Only the owner can show the key**, on the household screen, behind the phone's screen lock. Members have no such button. (decided 2026-12-26) If the owner loses both the phone and the six words, the household must be reset. What happens on a phone without a screen lock is settled in Phase 4.
+- **Getting the key on a new phone:** the owner types the six words. A member makes a new key pair, and the owner approves the new phone once, with the same check code. (follows from the decisions above; the details are *assumed*)
+- There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again (accepted by the owner, 2026-12-26). Every household category becomes private on each phone.
 - The reset sits behind a two-step warning: first a full explanation of what is lost, then the owner must type RESET. Each phone keeps its own transactions; only data that exists only in the cloud, such as a lost phone's transactions, is gone for good.
 
 ### 2.9 Backup and restore (Phase 1)
@@ -99,7 +143,13 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - Simplicity rule: the export is **everything the person has locally and nothing else**: all their categories, budgets and transactions, plus their preferences (month start day, theme colour). No options, no partial export, no merge.
 - Import **replaces everything**, all or nothing, behind a confirmation. The file is validated first (version, structure, every transaction points to a category, amounts and dates valid); the load then runs in one database transaction, so a bad file changes nothing.
 - **Decided 2026-12-26 (owner): only the person's own rows are exported.** Rows that exist only because of Google Sheets (other people's transactions, `ownerKey`, `isAdopted`, `isReadOnly`) are left out; an adopted category that holds the person's own transactions is exported as an ordinary category.
-- When household data arrives (Phase 3), the format version is raised, files made by older versions must still import (a test checks it), and the technical analysis decides whether household links (`remoteId`) are part of the file.
+- When household data arrives (Phase 3), the format version is raised, files made by older versions must still import (a test checks it), and the household links (`remoteId`) and project settings become part of the file (next bullet).
+- **A backup is the main way to a new phone.** (decided 2026-12-26) The person imports their backup, signs in again, gets the key (section 2.8), and the rest comes from the cloud. It is better than signing in alone (section 2.5), because their own transactions come back editable and private ones come back too. The details below were part of the suggestion the owner agreed to; Phase 3 settles how they are built.
+  - The file then also holds the Firebase project settings, the category links and the cloud ids of shared transactions. Without the ids the same transaction would appear twice. It never holds the household key, a password or a session, because it is not encrypted.
+  - Shared transactions added after the backup was made are in the cloud but not in the file. They are added back as ordinary, editable transactions, matched by cloud id. If both sides have a transaction, the newer change wins.
+  - A restore never deletes a transaction that is in the file. The cloud marks a deleted transaction and one that was only made private in the same way, so acting on that mark could delete a private transaction. The price: a transaction deleted after the backup comes back.
+  - Private transactions added after the backup was made are lost, as today.
+  - **Without a backup:** open the invite or paste the project settings first, then sign in, because a new phone does not know which project to use. (decided 2026-12-26)
 
 ### 2.10 Rollout
 - **There is no gate on unfinished features.** Household screens are ordinary features, merged to `main` phase by phase, because the owner is currently the only person who installs the app. This is revisited before anyone else installs a build. The Phase 1 export is the protection for the owner's own data in the meantime. (decided 2026-12-01)
@@ -109,8 +159,37 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 
 ### 2.11 Not in scope
 - Google Sheets migration. The Sheets sync stays working **through the household release** and is removed in a separate follow-up, together with its legacy columns and "From Other Users". A CSV export (a readable one, next to the Phase 1 file) replaces it then.
+- Notifications of any kind. The owner sees a join request the next time they open the app, and there is no "Remind the owner" button. (decided 2026-12-26; Phase 9)
 - Google sign-in, currency handling, archiving or merging household categories, private-transaction cloud backup, per-person budgets, ownership transfer, more than one household per phone, iOS households.
 - Documentation of the finished feature is written after the app is built (Phase 8).
+
+### 2.12 Stopping and continuing the setup
+The setup sends the owner to the Firebase website and takes about 15 minutes, so many people will leave the app halfway. The owner asked for a way to continue where they left off, to be investigated first (2026-12-26). The outcome of the investigation is below. The owner looked at board `O12` and accepted it (2026-12-26); how the app recognises each step is confirmed in Phase 4.
+
+- **What the person sees:** while a setup is unfinished, "Household cloud" in Settings opens "Continue where you left off": the six steps, ticks for what is done, and one button to go on. There is no banner on Ledger, because the budget works as usual in the meantime.
+- **The app looks at what is really there instead of trusting a saved step number**, because the person may have changed something in Firebase, or the app may have closed in the middle of a step:
+
+| Step done? | How the app knows |
+|---|---|
+| 1. Project created, 2. Connected | the project settings are saved on this phone and the check passes |
+| 3. Owner account | a signed-in session, or the saved email, which then asks for the password |
+| 4. Household key | the key is on this phone and the household document exists in the cloud. The words are shown again if the owner did not reach the end of the step |
+| 5. Invite, 6. Categories | small notes saved on this phone. The household already works, so both can also be done later from their own screens |
+
+- **Saved on the phone:** the project settings, what was typed for name and email, and the two notes for steps 5 and 6. The password is never saved.
+- **Start over** forgets the project on this phone and deletes nothing in Firebase. From step 4 on there is a household, so the way back is "End the household", not "Start over".
+- **A member** who stops halfway comes back to the exact screen: create account, check your email, waiting for approval, or match your categories. No extra screen is needed.
+- **A gap this exposed:** between publishing the rules and creating the household there is no owner yet, so the rules must decide who may create the household document. Anyone who knows the project settings could be first. The settings leave the phone only with the invite, after the household exists, so the risk is small, but the Phase 2 rules must cover it.
+
+**What is missing in the project** (boards `O3` and `O11`, decided 2026-12-26: a checklist that says what is missing and how to fix it). What the documentation says about each check, read on 2026-12-26; Phase 2 has to try all of them on a real project:
+
+| Check | What is known |
+|---|---|
+| Wrong settings | The Auth documentation mentions "API key not valid". How the SDK reports it is not checked. |
+| Email sign-in off | Documented: `OPERATION_NOT_ALLOWED`. Authentication never opened at all has no documented code. |
+| No database | Not documented for a client. To be tried. |
+| Rules not published | A new database in production mode refuses everything, which looks the same as our own rules refusing. Idea: our rules let anyone read one harmless marker, so a refusal there means the rules are missing. |
+| Database left open | Test mode lets anyone read and write. Idea: try a path our rules always refuse; if it works, the project is unsafe and the check must fail. |
 
 ## 3. Screens (mockups)
 
@@ -133,7 +212,26 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 | Sync problems and empty states | Sync problem banner, Banner messages, Empty: nothing shared yet, Empty: nothing linked yet, Empty: no one else yet | Phases 6 and 7 (empty states: Phase 5 and 7) |
 | Members leaving or removed | Owner: a member left, Delete their shared transactions, Member: removed notice | Phase 4 |
 
-Still stale in the earlier mockups, to fix when the owning phase starts: "Sync runs automatically once a day" on the "You're in" screen (sync is now push on change and pull on open), and the household screens show an email where "Your name" is the display name.
+**Changed and drawn on 2026-12-26 after the owner's review, as sections 11 and 12 of the same canvas:**
+
+| Mockup | Screens | Built in |
+|---|---|---|
+| A member leaves or deletes their account | Household as a member sees it, Leave the household, Delete my account, Delete my account: confirm | Phase 4 |
+| The owner removes someone or ends the household | Remove someone, End the household, End the household: confirm | Phase 4 |
+
+Corrected on the same day: Share your budget, Create owner account, Household (approve a member), both Reset key dialogs, Waiting for approval, You're in, Manager rights, Error messages, Banner messages, and the three screens for members leaving or removed.
+
+**Redrawn or added after the owner's answers, later on 2026-12-26:**
+
+| Mockup | Screens | Built in |
+|---|---|---|
+| Owner setup | New: Connect: something is missing (`O11`), Continue an unfinished setup (`O12`), Show the household key (`O13`). Redrawn: Connect project, Invite, Household with the check code | Phase 4 |
+| Member joins | Redrawn: Join with the invite, Waiting for approval with the check code | Phase 4 |
+| Signing in again | Redrawn: New phone, start here (`L3`). New: the owner's six words (`L5`), a member waits for the key (`L6`) | Phase 4 (restoring next to cloud data: Phase 6) |
+| End the household | New: delete the Firebase project (`R11`) | Phase 4 |
+| Messages | One list with where each message appears (`N2`); `L4` removed | Phases 4 and 6 |
+
+The setup is still six steps. "Import" is now "Add" in Manage categories. The backup screens (section 7 of the canvas) still show the Phase 1 file; they change when the file format does, in Phase 3.
 
 ## 4. Phases
 
@@ -207,7 +305,11 @@ Scope (throwaway branch):
 - **Fallback ladder if it does not work:** first the full Firebase JS SDK with persistence; then the Firebase Auth and Firestore REST APIs called directly with `fetch`; if both fail, stop and bring the design back to the owner for a decision.
 - Email and password sign-up, sign-in, sign-out, email verification and token refresh, with the project settings entered at runtime (no rebuild).
 - A round trip of encrypted data: six words from the EFF list to a key, AES-GCM with a maintained pure-JS library, random values from `expo-crypto`; wrong-key detection.
-- A first version of the security rules, tested without a device using the Firebase emulator and `@firebase/rules-unit-testing`: owner and manager rights, own-uid writes only, verified email required for join requests, no self-promotion, per-member tombstone watermark, the owner deleting a non-active member's entries, removed member locked out.
+- **How the household key reaches a new member** (section 2.8): prove the key pair end to end with two clients: a maintained, permissively licensed pure-JS library for the key exchange, its speed on a real phone, the check code and its length, proof that the key came from the owner, a member's new phone, and rules that let only the person write their public key and only the owner write the encrypted key.
+- **What the app can detect about an incomplete project** (section 2.12): wrong settings, email sign-in off, no database, rules not published, database left open to everyone. Each needs its own recognisable result, before and after the owner has an account.
+- Who may create the household document while there is no owner yet (section 2.12).
+- Deleting the person's own sign-in account from the app. The documentation says it needs a recent sign-in (read 2026-12-26), which fits asking for the password again.
+- A first version of the security rules, tested without a device using the Firebase emulator and `@firebase/rules-unit-testing`: owner and manager rights, own-uid writes only, verified email required for join requests, no self-promotion, per-member tombstone watermark, the owner deleting a non-active member's entries, a member leaving by themselves, a removed member locked out except for deleting their own data.
 - **Open and to be solved here:** how the app reaches the Firebase emulators in CI (and the local emulator on the developer machine) **without a test-only switch in app code**. The runtime project settings are the natural place, so the spike must show whether the SDK or the REST calls can be pointed at an emulator through settings the product already has. If not, this is brought to the owner, because it touches the test isolation rule.
 - Measure startup and bundle impact on a development build.
 
@@ -223,7 +325,7 @@ Scope:
 - Repositories and services for household, members, household categories, remote transactions, cursors.
 - The crypto module and a `SyncTransport` abstraction with a Firestore implementation and an in-memory fake used by tests.
 - Settings keys and secure storage wrappers for the key and the session.
-- The backup format raised to the next version, with the household decision from section 2.9.
+- The backup format raised to the next version, with the household decision from section 2.9, including the rules for restoring next to cloud data.
 
 End-to-end slice: a Maestro flow that opens the app on a v1 database file (from the Phase 1 export) and finds all data intact.
 
@@ -234,7 +336,7 @@ Technical analysis: `docs/v2/tech/phase-3-data-layer.md`.
 ### Phase 4: connecting, joining, roles
 Goal: a household exists and people are in it.
 
-Scope: owner setup (project settings, account, key generation and storage, the invite code as text and QR, rules guide), join request with email verification and approval, roles, sign-in and new-phone key entry, removing a member, leaving, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
+Scope: owner setup (project settings with the check for what is missing, account, key generation and storage, the invite as link and QR, rules guide), stopping and continuing the setup (section 2.12), join request with email verification, check code and approval, sending the key to the approved phone, showing the key to the owner behind the screen lock, roles, sign-in and the new-phone screens, removing a member, leaving, deleting an account (section 2.7), ending the household with the steps to delete the Firebase project (section 2.2), the household screen for members, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
 
 End-to-end slice: against the Firebase emulators in CI, the app on the emulator creates a household as owner; a scripted second member (a test script using the Firebase client, never shipped) joins, is approved, removed and locked out; reset works. Rules tests cover every role path.
 
@@ -267,11 +369,11 @@ Technical analysis: `docs/v2/tech/phase-6-transaction-sync.md`.
 ### Phase 7: budgets and screens
 Goal: the people-facing result you described: Bob and Alice see how close they are to the cap.
 
-Scope: Mine and Household views on Dashboard, History and Reports (expense and income), with the small header pill, Household as the default on Ledger and Reports, lock marks on other people's transactions and the read-only transaction details screen; budget health and reports counting everyone's spending in linked categories; author names; empty states; sync banner; per-member breakdown on household budgets. "From Other Users" is not touched here; it goes with Sheets in the follow-up.
+Scope: Mine and Household views on Dashboard, History and Reports (expense and income), with the small header pill, All as the default on Ledger and Reports, lock marks on other people's transactions and the read-only transaction details screen; budget health and reports counting everyone's spending in linked categories; author names; empty states; sync banner; per-member breakdown on household budgets. "From Other Users" is not touched here; it goes with Sheets in the follow-up.
 
-End-to-end slice: Maestro flows on both views against a seeded household whose totals match a hand-calculated fixture.
+End-to-end slice: Maestro flows on both views against a seeded household, with private transactions in it, whose totals match a hand-calculated fixture.
 
-Exit criteria: household totals match the hand-calculated fixture; private categories never appear in the household budget; Phase 0 results unchanged for a user with no household.
+Exit criteria: household totals match the hand-calculated fixture; a private transaction appears only on its owner's phone, counts under All there, and never counts toward a household category; Phase 0 results unchanged for a user with no household.
 
 Technical analysis: `docs/v2/tech/phase-7-budget-screens.md`.
 
@@ -282,19 +384,37 @@ Follow-up, separate: remove Google Sheets sync, the legacy columns and "From Oth
 
 Technical analysis: `docs/v2/tech/phase-8-release.md`.
 
+### Phase 9: notifications (after the release)
+Goal: people learn about something that needs them without opening the app first, for example the owner about a join request. (decided 2026-12-26: a phase of its own, after the household release)
+
+Starts with an investigation, because it may not fit "every household has its own Firebase project". Points to **verify, not assume**:
+- Sending a push message normally needs a trusted server, for example Cloud Functions. Does that need a paid Firebase plan? The household promise is a free project with no card.
+- The native Firebase setup is normally built into the app for one project. Can one installed app receive messages from a project that is only known at runtime?
+- Would a push service pass through the developer's own account? That touches the promise that the developer stores and sees nothing.
+- What a message may contain, given that names and emails are the only readable text in the cloud.
+- The fallback without push: the app checks in the background now and then and shows a local notification. How reliable is that on Android with battery saving?
+
+Exit criteria of the investigation: a go or no-go note with the cost for a household, brought to the owner before anything is built.
+
+Technical analysis: `docs/v2/tech/phase-9-notifications.md`.
+
 ## 5. Open items
+
+**Answered on 2026-12-26 and moved into section 2:** the way to a new phone, how the key reaches a new member, who can show the key, "Import" or "Add", one list of messages, the check of an incomplete project, and what "All" includes.
+
+The owner looked at the redrawn and new screens on 2026-12-26 and found them in order. Nothing is waiting for the owner before Phase 2. Points marked *assumed* are still confirmed in their own phase.
 
 Needing a decision or a drawing, to be settled in the matching technical analysis:
 - **Phase 2:** how the app reaches the Firebase emulators in CI without a test-only switch (section 4, Phase 2). This may need an owner decision.
 - **Phase 2:** exact security rules, including how rules identify the owner and role, the owner's deletion of a non-active member's entries, and the per-member watermark.
 - **Phase 2:** key derivation parameters and the encrypted constant that detects a wrong key. (The word list is decided.)
+- **Phase 4:** deleting an account (section 2.7): the details marked assumed, and the security rules it needs. (The screens were drawn on 2026-12-26.) Other phones must be able to tell "account deleted" (keep the copies, clear the name and email) from "the owner deleted a leaver's data" (drop the copies), so [SCHEMA.md](./SCHEMA.md) proposes a member status "deleted" (*assumed*). Members' phones must also learn that the household has ended, and say so in their own words, because "The owner removed you" would be wrong. The developer has no access to a household's Firebase project, so the web page can only explain the way in the app and point to the household's owner; check that this satisfies Google Play before a public release.
 - **Phase 4:** how other phones learn that the owner deleted a leaver's shared data (assumed: a marker on the member document, and the phones drop that member's cached transactions).
-- **Phase 1 and 3:** the backup file details: which legacy Sheets rows are left out (decided 2026-12-26: only the person's own rows, as in 2.9; the technical analysis checks how rows moved to a new phone through Sheets are marked), where the file goes on Android, whether household links are part of the file, and whether a Maestro flow can drive the system file dialogs.
-- **Before Phase 2, owner:** review the screens drawn on 2026-12-01 (section 3) and say what to change.
+- **Phase 1 and 3:** the backup file details: which legacy Sheets rows are left out (decided 2026-12-26: only the person's own rows, as in 2.9; the technical analysis checks how rows moved to a new phone through Sheets are marked), where the file goes on Android, and whether a Maestro flow can drive the system file dialogs.
 - **After Phase 0, owner:** the v1 patch release (section 2.10). Phase 0 itself is closed and the `v1-baseline` tag exists on `main`; the baseline documents were not verified by Claude.
 - **Until the follow-up:** Google Sheets code is excluded from the coverage gate and gets no new tests. The risk is that nothing would catch a change that breaks it, so until it is removed no Sheets code and none of its legacy columns (`ownerKey`, `isAdopted`, `isReadOnly`) is changed, and the Phase 3 migration test checks that they are still there.
 - **Revisit before anyone else installs a build:** the "no gate" rollout (section 2.10).
-- Resolved since draft 0.1 and removed from this list: the choice of test tools (validated in Phase 0), the 90% branch coverage of the large screens (reached in Phase 0), where the Firebase settings travel (in the invite code), whether the leaver's data stays (yes, with the owner able to delete it), whether the Household view shows income (yes).
+- Resolved since draft 0.1 and removed from this list: the choice of test tools (validated in Phase 0), the 90% branch coverage of the large screens (reached in Phase 0), where the Firebase settings travel (in the invite), whether the leaver's data stays (yes, with the owner able to delete it), whether the Household view shows income (yes).
 
 ## Appendix A: product baseline (2026-11-29)
 

@@ -1,6 +1,6 @@
 # v2 data schema: household sharing
 
-Status: draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
+Status: draft 0.4, 2026-12-26 (the household key reaches a new member through a key pair; the backup brings a person to a new phone). Draft 0.3, same day (after the owner's screen review: member status "deleted", ending a household, what is not encrypted, and the rules for leaving; all *assumed* until Phase 2 and Phase 4). Draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
 
 ## 1. Today (v1) for comparison
 
@@ -113,7 +113,7 @@ erDiagram
         TEXT myName
         TEXT myRole "owner, manager or member"
         INTEGER keyEpoch
-        TEXT status "connected, removed or disconnected"
+        TEXT status "connected, removed, disconnected or ended"
         TEXT lastSyncAt
         TEXT lastError
     }
@@ -122,7 +122,7 @@ erDiagram
         TEXT email
         TEXT displayName
         TEXT role
-        TEXT status "active, left or removed"
+        TEXT status "active, left, removed or deleted (deleted: no name, no email)"
         TEXT updatedAt
     }
     household_categories {
@@ -152,21 +152,23 @@ erDiagram
 
 `sync_configs` stays as it is until Google Sheets sync is removed. It is left out of the diagram because the household feature does not touch it.
 
-Never stored in SQLite: the household key, the Firebase project settings and the sign-in session. These live in `expo-secure-store`.
+Never stored in SQLite: the household key, this phone's private key (used once to receive the household key), the Firebase project settings and the sign-in session. These live in `expo-secure-store`. An unfinished setup (PLAN.md 2.12) also keeps the typed name and email and two notes there or in `settings`, never the password; Phase 3 decides which.
 
 ### Invariants the code must keep
 
 1. `categories.remoteId` is unique when set. A household category is linked to at most one local category.
 2. `transactions.remoteId` is set only while the transaction's category is linked. Unlinking or recategorising a transaction to an unlinked category clears it and writes a `sync_deletions` row, so the cloud copy is withdrawn.
-3. `remote_transactions` is a cache of other members' data. It is never edited by the user and can be dropped and rebuilt from the cloud, except rows of members who have left (see below).
+3. `remote_transactions` is a cache of other members' data. It is never edited by the user and can be dropped and rebuilt from the cloud, except rows of a member whose account is deleted: those exist only on the phones that already have them (invariant 8).
 4. `household_categories` mirrors the cloud list. A row that disappears from the cloud means the category was deleted. Every local category linked to it is unlinked (it keeps its last name, emoji and budget), and its `remote_transactions` rows are removed.
 5. For a linked category, the local row's emoji, name, type and `budgets.amount` are overwritten from `household_categories` on every pull. The UI blocks local edits.
 6. `settings.monthStartDay` is overwritten from the household config on join and on every pull. After leaving a household the last value stays, and the user can change it again.
-7. When a member leaves or is removed, their `household_members.status` changes and their `remote_transactions` rows stay on the phones of the people who remain. On the leaver's own phone the whole `remote_transactions` table is emptied, linked categories are unlinked, and `household` is set to `disconnected` or `removed`.
+7. When a member leaves or is removed, their `household_members.status` changes and their `remote_transactions` rows stay on the phones of the people who remain. On the leaver's own phone the whole `remote_transactions` table is emptied, linked categories are unlinked, and `household` is set to `disconnected` or `removed`. The leaver keeps their own rows in `transactions` and nothing else.
+8. When a member deletes their account, their cloud entries are deleted, and their member document stays as an empty marker with status `deleted`, without name or email. Other phones clear the name and email in `household_members`, keep the `remote_transactions` rows and show them under a neutral label. This differs from `dataPurgedAt` (the owner deleted a leaver's data), where the rows are dropped. (the outcome was decided on 2026-12-26; the marker is *assumed*)
+9. When the owner ends the household, every phone does what a leaver's phone does (invariant 7), and `household.status` becomes `ended`. (*assumed*)
 
 ## 3. Cloud (Firestore) layout
 
-Plain-text fields are only the ones the rules or a query need. Everything the user typed is encrypted on the phone with the household key (AES-GCM) before upload.
+Transactions, categories and budgets are encrypted on the phone with the household key (AES-GCM) before upload. Plain text: names, emails, roles and status, the month start day, the delete flag and the timestamps. The name is plain because a person who asks to join has no key yet, and the owner must be able to read who is asking (*assumed*).
 
 ```mermaid
 erDiagram
@@ -181,14 +183,17 @@ erDiagram
         INTEGER monthStartDay "1 to 28"
         INTEGER keyEpoch
         TEXT keyCheck "encrypted constant, detects a wrong key"
+        TEXT ownerPublicKey "NEW, assumed: lets a joining phone check that the key came from the owner"
+        TIMESTAMP endedAt "NEW, assumed: set when the owner ends the household"
     }
     MEMBERS {
         TEXT path "members/uid"
         TEXT email
         TEXT displayName
         TEXT role "owner, manager or member"
-        TEXT status "active, left or removed"
+        TEXT status "active, left, removed or deleted"
         TEXT purgedBefore "NEW: tombstone watermark of this member's own entries, written only by that member"
+        TEXT sealedKey "NEW, assumed: the household key, encrypted for this person's phone, written by the owner"
         TEXT dataPurgedAt "NEW, assumed: set by the owner when a non-active member's shared transactions are deleted"
         TIMESTAMP updatedAt
     }
@@ -196,6 +201,7 @@ erDiagram
         TEXT path "join_requests/uid"
         TEXT email
         TEXT displayName
+        TEXT publicKey "NEW, assumed: public half of the key pair made by the asking phone"
         TIMESTAMP createdAt
     }
     CATEGORIES {
@@ -216,18 +222,23 @@ How each cloud collection is read:
 | Collection | Written by | Read by | How it is pulled |
 |---|---|---|---|
 | `config/household` | owner, managers (month start day) | all members | read on every sync |
-| `members` | owner (role, status); each member (own display name only) | all members | read the whole list on every sync |
-| `join_requests` | the person asking | owner | read when the owner opens the household screen |
+| `members` | owner (role, status); each member (own display name and `purgedBefore`; own status only from active to left or deleted, assumed) | all members | read the whole list on every sync |
+| `join_requests` | the person asking; also an active member on a new phone, who needs the key again (assumed) | owner | read when the owner opens the household screen |
 | `categories` | owner and managers | all members | read the whole list on every sync, then diff. Deleted categories are removed outright, so absence means deleted |
 | `entries/{uid}/tx` | only that member | all members | one query per member: `updatedAt > cursor`. Deletions are tombstones, purged after 90 days by that member, who records the cutoff in their own `members/{uid}.purgedBefore`. A phone whose cursor for that member is older than that member's `purgedBefore` re-reads that member's collection in full |
 
 Security rules (published once by the owner, drafted and tested in Phase 2) have to enforce:
 - writes to `categories` and `config/household` only for owner or manager;
 - writes to `entries/{uid}/...` only when `request.auth.uid == uid` and the caller is an active member; the one exception is the owner deleting the entries of a member who is no longer active (assumed);
-- a join request can be written only with a verified email (`email_verified`);
-- a member can never write their own `role` or `status` (they can write their own `displayName` and `purgedBefore`);
+- a join request can be written only with a verified email (`email_verified`), and its `publicKey` only by the person asking;
+- `sealedKey` and `ownerPublicKey` can be written only by the owner (assumed);
+- the household document can be created only while none exists, and the person who creates it becomes the owner (assumed, PLAN.md 2.12);
+- a member can never write their own `role`, and can change their own `status` only to `left` or `deleted`, never back to `active` (assumed; without this nobody could leave by themselves). They can write their own `displayName` and `purgedBefore`;
 - every active member can read `config`, `members`, `categories` and all `entries`;
-- a removed member can read and write nothing.
+- a removed member can read and write nothing, except (assumed): read their own member document, so the phone can tell "removed" from a fault, and delete their own entries, name and email when they delete their account;
+- after the household has ended, a former member can still read `endedAt`, so their phone can say what happened (assumed).
+
+**How the key travels** (PLAN.md 2.8, decided 2026-12-26; the field names are *assumed* until Phase 2): the asking phone writes `publicKey`, the owner approves and writes `sealedKey`, the phone opens it with its private key, and `keyCheck` confirms the result. The invite holds the project settings and possibly the owner's public key, never a secret.
 
 ## 4. What changes from the old schema
 
@@ -261,9 +272,9 @@ Security rules (published once by the owner, drafted and tested in Phase 2) have
 | The owner key is a random per-install id with no recovery. | The member's Firebase uid is the identity and survives a reinstall. |
 | Budgets are one per local category and merged with "highest wins". | A linked category's budget is the household's value, overwritten on every pull. |
 | Month start day is a per-phone setting. | Household value, copied into the same setting. |
-| Mine / All toggle. | Mine / Household. |
+| Mine / All toggle. | Same label. All is everyone's transactions in linked categories (`remote_transactions` and the person's own) plus the person's own private ones, on every screen. |
 | Sync once a day after 2 AM. | Push on change, pull when the app opens, plus manual refresh. |
 
 ### Migration (Phase 3)
 
-All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the Sheets sync will be removed in a follow-up after the household release and replaced by a CSV export. The Phase 1 backup file is versioned and does not include `household*`, `remote_transactions` or `sync_cursors`; whether it includes `remoteId` links is decided in the Phase 3 analysis, and files from older versions must keep importing.
+All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the Sheets sync will be removed in a follow-up after the household release and replaced by a CSV export. The Phase 1 backup file is versioned and does not include `household*`, `remote_transactions` or `sync_cursors`; from Phase 3 on it also includes the `remoteId` links of categories and transactions and the Firebase project settings, so that a backup can bring a person to a new phone (decided 2026-12-26, PLAN.md 2.9), and never the household key, a private key, a password or a session. Files from older versions must keep importing.
