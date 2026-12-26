@@ -1,0 +1,175 @@
+# Phase 3 technical analysis: the data layer on the phone
+
+Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). **No code is written yet.** Two questions for the owner are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+
+## 1. In short
+
+Phase 3 prepares the phone for the household. It adds places to store household data, the encryption, the new backup format and the part that talks to Firebase. **Nobody sees a difference:** no new screen, and without a household every number stays the same.
+
+The most important promise: a phone that already has data updates without losing anything.
+
+Reading today's code against the plan turned up eight points where the plan does not work as written or leaves a gap (section 3). The two most important:
+- making a category private again would have **marked its transactions as deleted in the Google Sheet**;
+- restoring a backup made **before** sharing would have **doubled the shared transactions**.
+
+## 2. The app today (findings)
+
+| Finding | Evidence | Consequence |
+|---|---|---|
+| Tables and columns are created on every start: check, then add what is missing. There is no version number in the database | `database/schema.ts`, GOTCHAS "Database" | The upgrade is written the same way. It runs again on every start and must do nothing the second time |
+| Tried in memory on today's schema with 20,000 transactions: the upgrade takes about 1 ms, later starts under 0.1 ms, and the existing data is unchanged | trial script, 2026-12-26 (on the PC, not on a phone) | The upgrade is not a performance risk |
+| SQLite does not nest transactions, and four places write their own `BEGIN` / `COMMIT` / `ROLLBACK`. The safest version is private to the backup code | `transactionService`, `budgetService`, `backupRepository.inTransaction` | That version becomes a shared helper, because later phases must save a change and "to be sent" together |
+| `sync_deletions` belongs to Google Sheets: its rows mark a transaction as deleted in the Sheet, and the Sheets sync clears rows older than 90 days | `services/syncService.ts` `performIncrementalSync`, `finalizeSyncTimestamp` | It cannot be shared with the household (3.1) |
+| The whole database is encrypted with a key that exists only on that phone | `database/connection.ts`, `app.config.js` | A database file cannot be copied into the app for a test (3.8) |
+| A test lists the exact columns of the exported tables | `tests/services/backupService.test.ts` | It fails as soon as the new columns exist. That is its purpose: the backup format is raised in the same phase |
+| Notes have no length limit in the app. The security rules allow 8,000 characters of encrypted text per transaction | `app/add.tsx`, `phase-2-firestore.rules` | A very long note would be refused, together with the up to 499 others sent in the same step (3.7) |
+| Manage categories writes to the database directly, without a service | `app/manage-categories.tsx` | Fine in Phase 3. Phase 5 has to route it through a service, or a change to a shared category is missed |
+
+## 3. What has to change in the plan
+
+### 3.1 The household gets its own list of changes to send
+SCHEMA.md adds `remoteId` to `sync_deletions` and writes a row there when a transaction is made private. But the Sheets sync reads every row of that table as "deleted". The transaction would still be on the phone and be marked as deleted in the Sheet. The Sheets sync would also clear rows the household has not sent yet.
+
+There was a second gap: nothing remembered which **new or changed** transactions still have to be sent, for example after a day without internet.
+
+**Change:** `sync_deletions` stays as it is. A new table `household_outbox` holds one row per shared transaction that still has to be sent or withdrawn. It survives closing the app. Sending the same row twice is harmless, because the cloud id stays the same.
+
+### 3.2 Restoring a backup from before sharing
+The plan matches restored transactions with the cloud by cloud id. A backup made before a category was shared has no cloud ids, and neither does any backup made with today's app. Every shared transaction would then exist twice.
+
+**Change:** the encrypted part of a shared transaction also holds its number on the phone and its creation time. Backups already keep both exactly. They are matched first by cloud id, then by this pair. An edit changes neither.
+
+### 3.3 "The newer change wins" needs the same clock
+The plan compares the phone's time of change with the cloud's. The cloud's time is when the change **arrived**, which can be days later, so an old change could win.
+
+**Change:** the encrypted part also holds the phone's own time of the change, and only those two are compared. The server's time is used only to find out what is new.
+
+### 3.4 The Firebase project settings go into the database
+SCHEMA.md keeps them in the phone's secure storage. A restore has to replace everything or nothing, and secure storage cannot take part in that. The settings are not secret (every invite contains them), and the database is encrypted.
+
+**Change:** they are stored in the `household` row. Secure storage keeps only secrets: the household key, the session, the private key while joining and, on the owner's phone only, the six words, because the owner can have them shown.
+
+### 3.5 The backup needs two more things for a new phone
+- **The owner's public key.** Without it, a new phone cannot tell that the household key really came from the owner. The invite carries it for the same reason.
+- **The person's own Firebase id.** Without it, the app cannot notice that somebody signs in with a different account than the backup belongs to.
+
+Neither is secret.
+
+### 3.6 No strict links between the household copies
+SCHEMA.md links `household_transactions` to `household_categories` with a foreign key. The app reads categories first and transactions afterwards. If someone adds a category and a transaction in between, the transaction arrives before its category, and the database refuses it (tried). That would stop the whole sync.
+
+**Change:** no foreign keys between the copies. A transaction without a known category stays invisible until the category arrives.
+
+### 3.7 Reading in pages must not skip anything
+Up to 500 transactions sent in one step get the same server time. If a page ends in the middle of them, "everything later than this time" would skip the rest.
+
+**Change:** the bookmark is the exact server time **and** the last cloud id, and only transactions need one, per person. Categories and members are read in full every time, so `sync_cursors` gets simpler. **(validate)** on the Firestore emulator.
+
+Texts too long for the rules are noticed **before** sending, so one note cannot block all the others. What the person is told is settled in Phase 6.
+
+### 3.8 The upgrade test works differently
+The plan says: open the app on an old database file. That is impossible, because the file is encrypted per phone. A test-only way in is not allowed either.
+
+**Change:** the test does what a real update does. It installs the app **as it was before Phase 3**, enters data, installs the new app over it and checks that everything is there. The old app is built from a fixed commit, on GitHub and for the emulator only.
+
+## 4. The new tables
+
+Existing tables: `categories` and `transactions` each get one new column, `remoteId` (empty = not shared, never used twice). Nothing else changes, and no Sheets column is touched.
+
+| Table | One row per | Columns |
+|---|---|---|
+| `household` | this phone (at most one) | `id` (always 1), `projectId`, `apiKey`, `appId`, `ownerUid`, `ownerPublicKey`, `myUid`, `myEmail`, `myName`, `myRole`, `keyVersion`, `status`, `lastSyncAt`, `lastError` |
+| `household_members` | person | `uid`, `email`, `displayName`, `role`, `status`, `updatedAt` |
+| `household_categories` | shared category | `remoteId`, `emoji`, `name`, `type`, `budget`, `updatedAt` |
+| `household_transactions` | transaction of another member | `memberUid` + `remoteId`, `remoteCategoryId`, `amount`, `type`, `note`, `date`, `updatedAt` |
+| `household_outbox` (new) | shared transaction still to be sent | `remoteId`, `action` (`save` or `withdraw`), `queuedAt` |
+| `sync_cursors` | person | `memberUid`, `serverTime`, `lastRemoteId` |
+
+- `save` holds no content: what is sent is read from `transactions` at that moment, so it is always the latest state.
+- `type`, `role`, `status`, `action`, `amount` and the single household row are checked by the database itself, as `amount` and `type` of transactions are today.
+- Indexes: `remoteId` (unique, only where set), and `household_transactions` by date and by category.
+
+## 5. Encryption
+
+Moved from the Phase 2 trial, whose settings stay as they are (`phase-2-spike.md` 3.2), into `services/household/`:
+
+| Part | Content |
+|---|---|
+| Keys | the six words to the household key and the owner's key pair; the member's key pair; the check code; making six new words from the EFF list |
+| Encrypting | AES-GCM with a new random number each time; the place in the database is part of the check |
+| Shape | the text starts with a format number, so the app can recognise a newer format later. A transaction holds `amount`, `type`, `categoryId`, `note`, `date`, `localId`, `createdAt`, `changedAt`; a category holds `emoji`, `name`, `type`, `budget` |
+| After decrypting | every value is checked as strictly as in a backup, because it comes from another phone. One damaged record is skipped and reported, and never stops the sync |
+
+New libraries: the three `@noble` packages (licences checked in Phase 2). Known results from Phase 2 are kept as fixed test values, so a library update that changes a key makes a test fail. The word list needs its licence entry (PLAN.md 2.8).
+
+## 6. Backup format 2
+
+New in the file: `remoteId` per category and transaction, and a `household` block or `null`:
+
+```json
+"household": { "projectId": "…", "apiKey": "…", "appId": "…", "ownerPublicKey": "…", "myUid": "…" }
+```
+
+- **Never in the file:** the household key, the six words, a private key, a password, a session, other people's names or transactions.
+- **Files made with today's app keep importing**, for ever. They count as "no household, nothing shared".
+- **Today's app cannot read the new files.** It says that the file comes from a newer version, as built in Phase 1.
+
+What a restore does:
+
+| The backup | The phone | Result |
+|---|---|---|
+| no household | no household | as today |
+| household A | no household | restored, and household A is remembered. The person signs in and gets the key (Phase 4) |
+| household A | household A, same account | restored. The missing newer shared transactions come from the cloud (Phase 6) |
+| no household | household A | question Q2 |
+| household B, or another account | household A | refused before anything changes: "Leave the household first" (*assumed*) |
+
+A restore empties `household_outbox`, the bookmarks and the copies of other people's transactions. They are read again from the cloud.
+
+The comparison between restored and cloud transactions is written and tested in Phase 3 as a pure function. Phase 6 connects it.
+
+## 7. Talking to Firebase
+
+- `SyncTransport` is the only part that knows Firestore. It sends and receives **encrypted** records only, so it cannot leak anything readable.
+- Phase 3 covers reading the household, members and categories, and reading and sending transactions. Joining, approving and removing come in Phase 4.
+- There are two versions: the real one (Firestore lite) and one in memory for tests, which lives under `tests/` and never gets into the app.
+- **The same set of tests runs against both.** Otherwise the in-memory version could behave differently from Firebase, and the tests of later phases would prove nothing.
+- The real one is tested on the local Firestore emulator, together with the 178 rule tests from Phase 2. They get their own command and a new job on GitHub (Java 25). `npm test` keeps working without them.
+- `firebase` becomes a dependency of the app, but no screen loads it yet. A check makes sure that it is not loaded at start.
+
+## 8. Steps
+
+| Step | Content | Done when |
+|---|---|---|
+| 3.1 | SCHEMA.md and PLAN.md corrected (section 3), with the owner's answers | the documents agree with each other |
+| 3.2 | Shared transaction helper; new columns and tables | a database from every earlier version opens with all its data; a second start changes nothing; the Sheets columns are still there |
+| 3.3 | Code that reads and writes the new tables | every rule of section 4 has a test |
+| 3.4 | Encryption, word list, secure storage | results equal the Phase 2 values; wrong key, wrong place and damaged data are refused |
+| 3.5 | Backup format 2 and the restore rules | the frozen file of version 1 still imports; a new frozen file for version 2; no secret in the file |
+| 3.6 | `SyncTransport`, the in-memory version, the comparison after a restore | the shared tests pass in memory |
+| 3.7 | The Firestore version; the rule tests on GitHub | the same tests pass on the Firestore emulator |
+| 3.8 | The update test on the emulator: old app, data, new app | green on GitHub |
+| 3.9 | TECHNICAL.md, GOTCHAS.md, closing note | the owner has updated their own phone and compared the totals |
+
+Suggested pull requests: 3.1 to 3.5 with 3.8 (the data on the phone), then 3.6 and 3.7 (the connection), each with 3.9's documents for its part. Every step keeps all checks green, and the 90% coverage gate has no exclusion for the new code.
+
+### Risks
+
+| Risk | Protection |
+|---|---|
+| The update damages existing data | Only additions, no existing row is rewritten; tests from every earlier version; the update test of step 3.8. **The owner makes a backup before installing the first build with Phase 3** |
+| A mistake shows only once a household exists | Nothing uses the new tables before Phase 4. The hand-calculated totals of Phase 0 stay the reference |
+| Google Sheets sync breaks unnoticed (it has no tests of its own) | Its code, its columns and `sync_deletions` are not touched |
+| The old app cannot be built on GitHub some day | Its result is kept in the cache and can be rebuilt from the fixed commit. If that stops working, the step becomes a manual check **(validate)** |
+
+## 9. Questions for the owner
+
+**Q1. Should your own shared transactions always come back editable on a new phone?**
+Today's decision: with a backup they come back editable, without one only to look at (2026-12-01). The read-only case needs its own labels, its own rules and its own place, and those transactions would also be missing from the next backup.
+*Recommendation: yes, always editable.* They are the person's own, and the cloud holds everything needed (3.2, 3.3). It is also less to build. The private ones are still lost without a backup.
+
+**Q2. What happens when somebody in a household restores a backup that knows nothing about it?**
+For example a file made with today's app.
+*Recommendation: the phone stays in the household, and nothing is deleted from the cloud.* All categories are private after the restore, and the app offers the matching screen again. Once a category is linked, its transactions are recognised (3.2), so nothing appears twice. The alternative is to refuse the restore until the person has left the household. That is simpler, but it blocks somebody who needs their data back.
+
+Settled in their own phase: what "Reset database" in Settings does for somebody in a household (Phase 4), and the message for a note that is too long (Phase 6).
