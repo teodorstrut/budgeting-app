@@ -186,3 +186,21 @@ export const closeDb = (): void => {
     current = null;
   }
 };
+
+/**
+ * Fault injection for all-or-nothing tests: counts every statement that goes through the connection
+ * from now on and makes the ones `shouldFail` picks throw instead of running. `index` starts at 1.
+ * Undone by restore() or by the global afterEach (jest.restoreAllMocks).
+ */
+export const injectFault = (shouldFail: (index: number, sql: string) => boolean, message = 'injected fault') => {
+  const statements: string[] = [];
+  const spies = (['execSync', 'runSync', 'getAllSync', 'getFirstSync'] as const).map((method) => {
+    const original = testConnection[method] as (sql: string, ...params: unknown[]) => any;
+    return jest.spyOn(testConnection, method).mockImplementation((sql: string, ...params: unknown[]) => {
+      statements.push(sql);
+      if (shouldFail(statements.length, sql)) throw new Error(message);
+      return original(sql, ...params);
+    });
+  });
+  return { statements, restore: () => spies.forEach((spy) => spy.mockRestore()) };
+};
