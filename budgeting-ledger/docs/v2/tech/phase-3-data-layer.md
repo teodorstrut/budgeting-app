@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.5 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.6 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -201,3 +201,10 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 - The refusal is checked inside the restore's own transaction as well, not only on the screen.
 - "Reset all data" is now all or nothing. If only a secret cannot be deleted, the data is already gone, and the message says that the reset failed; pressing it again finishes it.
 - For someone without a household, the new file differs from version 1 only by the empty new fields (compared byte by byte).
+
+**3.6, the connection and the comparison (2026-12-26).** `services/household/syncTransport.ts` (what a connection can do), `matchAfterRestore.ts`; for tests `tests/support/memoryTransport.ts` and the shared tests in `tests/services/household/transportContract.ts`.
+- **One person's transactions must be sent one step after the other, never side by side.** Otherwise a step with an earlier server time could arrive after a later one, and a phone whose bookmark is already past it would never see it.
+- Failures have three kinds: `offline`, `refused` and `failed`.
+- The comparison sorts every own transaction into: change here, send, link, add, or "withdrawn in the cloud". What to do with the last kind is decided in Phase 6; the rows stay in any case.
+- Without a creation time a transaction is not recognised by its number. It would then appear twice, which is better than overwriting a different one. The app itself always stores a creation time.
+- One that this app cannot open is left alone on both sides.
