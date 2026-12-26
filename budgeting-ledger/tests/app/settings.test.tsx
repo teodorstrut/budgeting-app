@@ -10,8 +10,9 @@ import Settings from '@/app/settings';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
 import { transactionRepository } from '@/database/repositories/transactionRepository';
 import { budgetRepository } from '@/database/repositories/budgetRepository';
-import { householdRepository } from '@/database/repositories/householdRepository';
 import { seedMockData } from '@/database/mockData';
+import { householdRepository } from '@/database/repositories/householdRepository';
+import { householdChanges } from '@/services/household/changes';
 import { resetService } from '@/services/resetService';
 import { settingsService } from '@/services/settingsService';
 import db from '@/database/connection';
@@ -103,6 +104,12 @@ describe('Settings screen: layout and navigation', () => {
     await fireEvent.press(screen.getByTestId('settings-backup'));
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith('/backup');
+  });
+
+  it('opens the household cloud', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('settings-household'));
+    expect(router.push).toHaveBeenCalledWith('/household');
   });
 
   it('does not offer a backup on the web, which stores nothing', async () => {
@@ -411,6 +418,17 @@ describe('Settings screen: reset all data', () => {
     expect(count('categories')).toBe(1);
     expect(count('transactions')).toBe(1);
     expect(screen.queryByText('Database reset successfully.')).toBeNull();
+  });
+
+  it.each<['owner' | 'member', boolean]>([['owner', true], ['member', false]])('says what a reset means in a household: %s', async (myRole, needsWords) => {
+    const alert = spyOnAlert();
+    householdRepository.save({ projectId: 'p', apiKey: 'k', appId: 'a', status: 'connected', myRole });
+    householdChanges.notify();
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Reset all data'));
+    const text = alert.mock.calls[0][1]!;
+    expect(text).toContain('This clears this phone only. You stay in the household and sign in again afterwards.');
+    expect(text.includes('You need your six words.')).toBe(needsWords);
   });
 
   it('erases the data and brings back the five starter categories', async () => {

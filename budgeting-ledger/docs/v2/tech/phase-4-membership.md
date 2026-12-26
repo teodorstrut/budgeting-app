@@ -216,3 +216,10 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 - Only the account that the links on the phone belong to can sign in. With another one, everything linked would be shared a second time.
 - A phone notes that it is waiting only after the cloud has the request. Before, a lost connection also lost the message about it.
 - Somebody who was removed in the meantime asks to join under their email, because only members may read the names.
+
+**Step 4.9, done 2026-12-26.** A new key, the end of the household with the steps for the Firebase project, deleting the account, deleting what somebody who left had shared (`longFlow.ts`), and the entry in Settings.
+- The tests break off every action before and after each step in the cloud. Each then finishes from the household screen.
+- Not in the plan: a half-finished action can also be forgotten on this phone, after a question. Otherwise a deleted project or account would leave the phone on "Finish" for good.
+- Deleting the account works without signing in first, because the password is asked for anyway.
+- If two phones of the owner reset the key at the same time, the faster one wins. The other one asks for the new words and deletes nothing.
+- "Reset all data" says in a household that it clears only this phone, and tells the owner that they need the six words.

@@ -5,6 +5,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useSharedStyles } from '../theme/styles';
 import { Header } from '../components/layout/Header';
 import { Card } from '../components/ui/Card';
+import { useHousehold } from '../hooks/useHousehold';
 import { resetService } from '../services/resetService';
 import { settingsService } from '../services/settingsService';
 import { MonthStartDayPicker, CustomDayPickerModal } from '../components/ui/MonthStartDayPicker';
@@ -20,10 +21,16 @@ export default function Settings() {
   const [monthStartDay, setMonthStartDay] = useState(() => settingsService.getMonthStartDay());
   const [showCustomDayPicker, setShowCustomDayPicker] = useState(false);
 
+  const { household } = useHousehold();
+  const inHousehold = household?.status !== 'connected' ? [] : [
+    'This clears this phone only. You stay in the household and sign in again afterwards.',
+    ...(household.myRole === 'owner' ? ['You need your six words.'] : []),
+  ];
+
   const handleReset = () => {
     confirmDialog(
       'Reset all data',
-      'This action is not reversible. By using this button you will erase all of your financial data.',
+      ['This action is not reversible. By using this button you will erase all of your financial data.', ...inHousehold].join('\n\n'),
       async () => {
         try {
           await resetService.resetAllData();
@@ -137,6 +144,19 @@ export default function Settings() {
                 <View>
                   <Text style={[styles.linkTitle, { color: theme.colors.onSurface }]}>Backup and Restore</Text>
                   <Text style={[styles.linkSubtitle, { color: theme.colors.onSurfaceVariant }]}>Save everything to a file, or bring it back</Text>
+                </View>
+                <Text style={[styles.linkChevron, { color: theme.colors.primary }]}>›</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.linkButton, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surfaceContainerHigh }]}
+                onPress={() => router.push('/household')}
+                activeOpacity={0.8}
+                testID="settings-household"
+              >
+                <View>
+                  <Text style={[styles.linkTitle, { color: theme.colors.onSurface }]}>Household cloud</Text>
+                  <Text style={[styles.linkSubtitle, { color: theme.colors.onSurfaceVariant }]}>Share a budget with your household</Text>
                 </View>
                 <Text style={[styles.linkChevron, { color: theme.colors.primary }]}>›</Text>
               </TouchableOpacity>

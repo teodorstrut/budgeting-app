@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { ContinueSetup } from '../../components/household/OwnerSetup';
+import { DeleteProject } from '../../components/household/DeleteProject';
+import { FinishAction } from '../../components/household/FinishAction';
 import { FormerHousehold, LostHousehold } from '../../components/household/FormerHousehold';
 import { HouseholdView } from '../../components/household/HouseholdView';
 import { MemberSteps } from '../../components/household/MemberSteps';
@@ -38,10 +40,18 @@ function Start({ onSetUp }: { onSetUp: () => void }) {
 
 export default function HouseholdHome() {
   const router = useRouter();
-  const { setup, household, members } = useHousehold();
+  const { setup, household, members, unfinished } = useHousehold();
   const [justJoined, setJustJoined] = useState(false);
   const goToSetup = () => router.push('/household/setup');
 
+  const isSignedOut = household?.status === 'connected' && household.lastError === 'signed-out';
+  if (unfinished && !isSignedOut) {
+    return (
+      <HouseholdScreen>
+        <FinishAction unfinished={unfinished} />
+      </HouseholdScreen>
+    );
+  }
   if (setup?.as === 'owner' && setup.step !== 'words') {
     return (
       <HouseholdScreen>
@@ -68,7 +78,7 @@ export default function HouseholdHome() {
       </HouseholdScreen>
     );
   }
-  if (household?.status === 'restored' || (household?.status === 'connected' && household.lastError === 'signed-out')) {
+  if (household && (household.status === 'restored' || isSignedOut)) {
     return (
       <HouseholdScreen>
         <SignInAgain household={household} />
@@ -89,7 +99,7 @@ export default function HouseholdHome() {
   if (household) {
     return (
       <HouseholdScreen>
-        <FormerHousehold household={household} />
+        {household.status === 'ended' && household.myRole === 'owner' ? <DeleteProject projectId={household.projectId} /> : <FormerHousehold household={household} />}
       </HouseholdScreen>
     );
   }

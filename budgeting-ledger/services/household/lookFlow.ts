@@ -74,9 +74,11 @@ const readHousehold = async (row: Household): Promise<HouseholdNews> => {
  */
 export const lookAtHousehold = async (): Promise<HouseholdNews> => {
   const row = householdRepository.get();
-  if (row?.status !== 'connected' || unfinishedAction.get()) return NOTHING;
+  if (row?.status !== 'connected') return NOTHING;
   const connection = await connect(row);
   if (!connection.person()) return trouble('signed-out');
+  // Halfway through a reset or the end, the answers would be misleading.
+  if (unfinishedAction.get()) return NOTHING;
   try {
     return await readHousehold(row);
   } catch (error) {

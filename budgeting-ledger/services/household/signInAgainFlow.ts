@@ -1,4 +1,5 @@
 import { householdRepository, type Household } from '../../database/repositories/householdRepository';
+import { householdChanges } from './changes';
 import { askToJoin } from './joinFlow';
 import { lookAtHousehold } from './lookFlow';
 import { currentProject, openConnection, signedInPerson, stopSharing } from './session';
@@ -31,6 +32,7 @@ export const signInAgain = async (email: string, password: string): Promise<void
     throw new SignInError('other-account', 'this phone belongs to another account');
   }
   householdRepository.update({ myEmail: email, lastError: null });
+  householdChanges.notify();
   if (row.status === 'connected') return void (await lookAtHousehold());
 
   const cloud = connection.cloud();
