@@ -179,6 +179,12 @@ jobs:
           key: e2e-apk-${{ github.run_id }}
           fail-on-cache-miss: true
 
+      # Runs Maestro only; the app build stays on Java 17. Pinned, so a new runner default cannot change it.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
       - name: Install Maestro
         working-directory: ${{ runner.temp }}
         run: |
@@ -195,6 +201,11 @@ jobs:
 
       - name: Run the end-to-end flows on an emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+          MAESTRO_DISABLE_UPDATE_CHECK: 'true'
+          # Hides Java's warning about sun.misc.Unsafe, which a library inside Maestro still uses.
+          MAESTRO_OPTS: --sun-misc-unsafe-memory-access=allow
         with:
           api-level: 34
           target: google_apis
@@ -202,6 +213,8 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
+          # The action's defaults plus -no-metrics: a later emulator will otherwise stop and ask about usage data.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           working-directory: budgeting-ledger
           script: |
             adb install -r android/app/build/outputs/apk/release/app-release.apk
