@@ -1,10 +1,11 @@
 name: pipeline
 
-# One workflow, two jobs, which are the two required checks on `main`
+# One workflow. `ci` and `e2e` are the two required checks on `main`
 # (docs/v2/tech/phase-0-testing.md, section 8):
-#   ci   runs on every pull request into main and on every push to main.
-#   e2e  runs only on pull requests, and only after ci has passed: if ci fails, e2e is skipped, so no
-#        runner minutes are spent on a 25-minute emulator run for code that already fails the fast checks.
+#   ci         runs on every pull request into main and on every push to main.
+#   build-apk  builds the app for the emulator, next to ci. On main it only refreshes the Gradle cache.
+#   flows      pull requests only, after ci and build-apk: the Maestro flows, in groups, one emulator each.
+#   e2e        pull requests only: one result for all the groups, so the required check keeps its name.
 on:
   pull_request:
     branches: [main]
@@ -75,16 +76,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Test isolation (section 3.2): the APK built here exists only inside this job. It is installed on the CI
-  # emulator only, is never uploaded, never published and never handed to a person. The artifact uploaded on
-  # failure holds screenshots and the Maestro report, not the APK.
-  e2e:
-    name: e2e
-    needs: ci
-    # `needs` already skips this job when ci fails or is cancelled; the condition limits it to pull requests.
-    if: github.event_name == 'pull_request'
+  # Test isolation (section 3.2): the APK built here is installed only on the CI emulators of this run. It
+  # reaches the `flows` jobs through the Actions cache, never as an artifact: the repository is public and
+  # anyone signed in to GitHub can download an artifact, while a cache has no download link and is visible
+  # only to workflow runs of the same pull request. `e2e` deletes it once every flow has passed.
+  build-apk:
+    name: build-apk
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -99,15 +98,18 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
+      # A pull request can read the caches of main but not those of other pull requests, so only main
+      # saves this one (last step). A new lockfile starts from the latest older cache.
+      - name: Restore the Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('budgeting-ledger/package-lock.json', 'budgeting-ledger/app.config.js') }}
+          key: gradle-build-${{ runner.os }}-${{ hashFiles('budgeting-ledger/package-lock.json', 'budgeting-ledger/app.config.js', '.github/workflows/pipeline.yml') }}
           restore-keys: |
-            gradle-${{ runner.os }}-
+            gradle-build-${{ runner.os }}-
 
       # Native modules of the app are compiled by Gradle; the Node-only test database (better-sqlite3)
       # is not needed for the end-to-end build, so install scripts are skipped.
@@ -123,12 +125,59 @@ jobs:
       - name: Generate the native Android project
         run: npx expo prebuild --platform android --no-install
 
+      # --build-cache stores task outputs in ~/.gradle/caches, so unchanged libraries are not compiled again.
       - name: Build the release APK (x86_64 only)
         working-directory: budgeting-ledger/android
         env:
           CI: '1'
           NODE_ENV: production
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --build-cache
+
+      - name: Hand the APK to the flows jobs
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: budgeting-ledger/android/app/build/outputs/apk/release/app-release.apk
+          key: e2e-apk-${{ github.run_id }}
+
+      - name: Save the Gradle cache
+        if: github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+  # Every flow must be in exactly one group (`npm run check:e2e` checks it). The groups are balanced by the
+  # times measured on 2026-12-26: about 3 minutes of flows each.
+  flows:
+    name: flows (${{ matrix.group }})
+    needs: [ci, build-apk]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: 1
+            flows: 05-history 09-month-start-day 10-persistence
+          - group: 2
+            flows: 04-budgets-health 07-bill-splitter
+          - group: 3
+            flows: 01-first-launch 03-edit-delete 06-reports
+          - group: 4
+            flows: 02-add-transactions 08-categories 11-theme
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the APK of this run
+        uses: actions/cache/restore@v4
+        with:
+          path: budgeting-ledger/android/app/build/outputs/apk/release/app-release.apk
+          key: e2e-apk-${{ github.run_id }}
+          fail-on-cache-miss: true
 
       - name: Install Maestro
         working-directory: ${{ runner.temp }}
@@ -156,13 +205,42 @@ jobs:
           working-directory: budgeting-ledger
           script: |
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            bash scripts/run-e2e-ci.sh
+            bash scripts/run-e2e-ci.sh ${{ matrix.flows }}
 
       - name: Upload screenshots and report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.group }}
           path: budgeting-ledger/e2e-report
           if-no-files-found: ignore
           retention-days: 14
+
+  # GitHub counts a skipped required check as passed, so this job always runs on a pull request and fails
+  # unless every group succeeded (a failed ci or build-apk skips the groups, which also ends up red here).
+  e2e:
+    name: e2e
+    needs: [ci, build-apk, flows]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # to delete the APK cache
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Every group of flows passed
+        env:
+          RESULT: ${{ needs.flows.result }}
+        run: |
+          echo "flows: $RESULT"
+          [ "$RESULT" = success ]
+
+      # Only after success: "Re-run failed jobs" needs the APK. Best effort: the token of a Dependabot or
+      # fork pull request is read-only, and GitHub removes unused caches after 7 days anyway.
+      - name: Delete the APK
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh cache delete "e2e-apk-${{ github.run_id }}" --repo "$GITHUB_REPOSITORY"

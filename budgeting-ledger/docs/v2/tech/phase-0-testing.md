@@ -81,7 +81,7 @@ All testing happens on test-only environments. No testing is done on a user's de
 | Lint | App files may not import `jest*`, `@testing-library/*`, `test-renderer`, `better-sqlite3`, or anything from `tests/`. Test files and `jest.config.js` are exempt. Proven by planting an offending import. | `eslint.config.js`, in the `ci` check |
 | Bundle check | `npm run check:bundle` exports the Android bundle with a source map and fails if any module is a testing library, anything under `tests/`, a `*.test.*` file, a `__tests__` folder, a `.maestro` file, or the development-only `database/mockData.ts`. Today: 1,991 modules checked, none test-only, about 17 seconds. Proven by planting `app/leak.test.tsx`, which gave exit code 1 and the file name. | `scripts/check-bundle.js`, in the `ci` check |
 | The build itself | Testing Library cannot be bundled for a phone (it needs Node's `console`), so a leaked import also fails `expo export`. Seen during the proof above. | Metro |
-| End-to-end build | Built inside the `e2e` job from the same source as a normal build, installed only on the CI emulator, discarded with the runner. Never uploaded as a release artefact, never submitted to a store, never given to a person. Maestro drives the real UI. There is no test mode, test flag or hidden screen in app code. | `e2e` job |
+| End-to-end build | Built in the `build-apk` job from the same source as a normal build and installed only on the CI emulators of the same run. It reaches the `flows` jobs through the GitHub Actions cache, which has no download link and is readable only by runs of the same pull request, and it is deleted once every flow has passed (otherwise GitHub removes it after 7 unused days). Never uploaded as an artifact, never submitted to a store, never given to a person. (Changed 2026-12-26 with the owner's approval; before, it stayed inside one job.) Maestro drives the real UI. There is no test mode, test flag or hidden screen in app code. | `build-apk` and `flows` jobs |
 | Release builds | The `preview` and `production` profiles in `eas.json` run the same bundler on the same source, so the bundle check result applies to them. Phase 7 repeats the bundle check on the final release build before it ships. | Phase 7 |
 
 Allowed in app code: `testID` and `accessibilityLabel` props (plain strings, no library, and they help accessibility).
@@ -175,7 +175,7 @@ Flows live in `.maestro/`, one file each, each starting with a clean install sta
 | `11-theme` | Switch light and dark; the choice persists |
 
 ### 7.2 Rules
-- No fixed sleeps; Maestro waits for elements. No dependence on today's date for assertions: where a date shows, the flow reads the relative label or enters a fixed date.
+- No fixed sleeps in the flows; Maestro waits for elements. One exception outside them: `scripts/run-e2e-ci.sh` pauses 3 seconds after clearing the app before each flow (section 22, "Faster end-to-end run"). No dependence on today's date for assertions: where a date shows, the flow reads the relative label or enters a fixed date.
 - On failure CI saves screenshots and the Maestro report as artifacts.
 - Each flow runs alone and leaves nothing for the next.
 
@@ -188,6 +188,8 @@ The app has no `testID` and no accessibility labels, and text selectors alone wi
 Steps: check out; Node 24 with npm cache; `npm ci`; `npm run lint`; `npx tsc --noEmit`; `npm run licenses`; `npm run check:bundle`; `npx jest --coverage`; upload the coverage report. New scripts: `typecheck`, `test`, `test:coverage`, `licenses`. Expected time about 3 to 5 minutes.
 
 ### 8.2 Check 2: `e2e` (every pull request into `main`)
+**Superseded on 2026-12-26: the job is now split in three, see "Faster end-to-end run" in section 22. The text below is the original design.**
+
 Steps: check out; Node; Java 17; Gradle cache; `npm ci`; `npx expo prebuild --platform android --no-install`; build a release APK with Gradle (it exists only inside this job, is installed only on the CI emulator and is never uploaded as a downloadable artefact; the release variant bundles the JavaScript, so no Metro server is needed, and uses the template's debug keystore); enable KVM; start the emulator with `reactivecircus/android-emulator-runner` (API 34, x86_64); install Maestro; install the APK; `maestro test .maestro --format junit`; upload screenshots and the report on failure. Environment: `GOOGLE_ANDROID_CLIENT_ID` and `GOOGLE_IOS_CLIENT_ID` are empty in CI, which `app.config.js` already tolerates (it defaults them to an empty string).
 - `concurrency` group per pull request with `cancel-in-progress: true`.
 - Job timeout 45 minutes. Expected time 20 to 30 minutes with the Gradle cache warm **(validate)**.
@@ -535,6 +537,16 @@ Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and
 **Manual steps for the owner (GitHub settings, cannot be done from the repository):**
 1. Make sure `main` is the default branch.
 2. Settings > Branches > protect `main`: require status checks `ci` and `e2e`, and require branches to be up to date before merging. The checks only appear in the list after they have run once, so do this after the first pull request.
+
+### Faster end-to-end run (2026-12-26)
+
+This replaces the single `e2e` job described above. Before: about 31 minutes for a green pull request (`ci` 2.5, APK build 10.5, emulator start and 11 flows in a row 16). Expected now: 13 to 18 **(validate on the first runs)**.
+
+- **`build-apk`** starts together with `ci`. The repository is public, so runner minutes are free and there is no reason to wait. It also runs on pushes to `main`, only to refresh the Gradle cache.
+- **`flows`** (needs `ci` and `build-apk`): four groups in parallel, one emulator each. `npm run check:e2e` fails if a flow is in no group or in two, so a new flow cannot be forgotten.
+- **`e2e`** is now a short job that is green only if all groups are. It keeps the name of the required check. It always runs on a pull request, because GitHub counts a skipped required check as passed.
+- **Gradle cache:** it never hit before, because only pull requests saved it and GitHub does not share the caches of one pull request with another. Now `main` saves it, every pull request reads it, and `--build-cache` reuses compiled libraries. The first pull request after this change still builds cold.
+- **Launch race fixed.** Flows sometimes hung on the splash screen for 60 seconds (pull request #21: `10-persistence` twice, `09-month-start-day` once). Clearing the data of an open app makes Android remove its task and, one second later, kill whatever process the app has by then; Maestro relaunches after about 0.9 seconds, so the new process was sometimes the one killed. `scripts/run-e2e-ci.sh` now clears the app and waits 3 seconds before each attempt.
 
 ### First run on GitHub: one test failed that had passed locally (2026-11-30)
 
