@@ -84,6 +84,12 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - The people who remain keep their past transactions, so past months stay accurate, and the leaver's transactions **stay in the cloud by default**, so someone who joins later sees them too.
 - **The owner can delete a leaver's shared transactions** from a member who has left or been removed, behind a confirmation modal that says the data cannot be brought back. Remaining phones then drop that member's transactions on their next sync. (decided 2026-12-01; limiting it to members who are no longer active, and the way other phones learn about it, are *assumed* and settled in Phase 2 and Phase 4)
 - A removed member cannot read or write anything new. A removed or demoted manager only loses edit rights, and a demoted manager keeps their links.
+- **Deleting an account.** Leaving and deleting are two different things: leaving keeps the person's sign-in account and, by default, their shared transactions. A person must also be able to delete their account from the app, and Google Play requires it before a public release, together with a web page that explains how to ask for it. (owner, 2026-12-26: account deletion is part of the design.) The details are *assumed* and settled in Phase 4:
+  - "Delete my account" is offered in the household settings and as an extra choice when leaving, behind a confirmation that says it cannot be undone.
+  - It leaves the household, deletes the person's own shared transactions and personal details (name, email) from the cloud, and then the Firebase sign-in account. The private data on their own phone is not touched.
+  - This is the exception to "stay in the cloud by default" above. Whether the people who remain keep the copies already on their phones, without the name, is open.
+  - A member who was removed must still be able to delete their own data and account, although they can no longer read or write anything else.
+  - The owner cannot delete their account while the household exists; ending the household comes first.
 - Anyone who left must send a new request to join again.
 
 ### 2.8 Household key and invite
@@ -234,7 +240,7 @@ Technical analysis: `docs/v2/tech/phase-3-data-layer.md`.
 ### Phase 4: connecting, joining, roles
 Goal: a household exists and people are in it.
 
-Scope: owner setup (project settings, account, key generation and storage, the invite code as text and QR, rules guide), join request with email verification and approval, roles, sign-in and new-phone key entry, removing a member, leaving, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
+Scope: owner setup (project settings, account, key generation and storage, the invite code as text and QR, rules guide), join request with email verification and approval, roles, sign-in and new-phone key entry, removing a member, leaving, deleting an account (section 2.7), the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
 
 End-to-end slice: against the Firebase emulators in CI, the app on the emulator creates a household as owner; a scripted second member (a test script using the Firebase client, never shipped) joins, is approved, removed and locked out; reset works. Rules tests cover every role path.
 
@@ -288,6 +294,7 @@ Needing a decision or a drawing, to be settled in the matching technical analysi
 - **Phase 2:** how the app reaches the Firebase emulators in CI without a test-only switch (section 4, Phase 2). This may need an owner decision.
 - **Phase 2:** exact security rules, including how rules identify the owner and role, the owner's deletion of a non-active member's entries, and the per-member watermark.
 - **Phase 2:** key derivation parameters and the encrypted constant that detects a wrong key. (The word list is decided.)
+- **Phase 4:** deleting an account (section 2.7): the details marked assumed, the security rules it needs, and its screens, which are not drawn yet. The developer has no access to a household's Firebase project, so the web page can only explain the way in the app and point to the household's owner; check that this satisfies Google Play before a public release.
 - **Phase 4:** how other phones learn that the owner deleted a leaver's shared data (assumed: a marker on the member document, and the phones drop that member's cached transactions).
 - **Phase 1 and 3:** the backup file details: which legacy Sheets rows are left out (decided 2026-12-26: only the person's own rows, as in 2.9; the technical analysis checks how rows moved to a new phone through Sheets are marked), where the file goes on Android, whether household links are part of the file, and whether a Maestro flow can drive the system file dialogs.
 - **Before Phase 2, owner:** review the screens drawn on 2026-12-01 (section 3) and say what to change.

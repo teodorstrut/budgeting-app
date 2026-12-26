@@ -258,7 +258,7 @@ Each step is its own commit on a branch from `main`, tests first for 1.3 to 1.5.
 
 ## 11. Questions for the owner
 
-- **Q1 (important): history that came to the new phone through Google Sheets.** By the rule "only the user's own data", rows pulled from the Sheet are read-only rows of another owner, including your own old-phone transactions. An export from the new phone leaves them out, and says how many. **Recommendation: keep the rule as agreed and make sure the old phone's export exists before anything else is done to it.** If the old phone is gone, tell me how many such rows there are and whether they are all yours; the cleanest fix would then be a one-time, deliberate action ("these read-only rows are mine, make them mine") as part of the Sheets removal, not a special case in the backup.
+- **Q1 (important): history that came to the new phone through Google Sheets.** By the rule "only the user's own data", rows pulled from the Sheet are read-only rows of another owner, including your own old-phone transactions. An export from the new phone leaves them out, and says how many. **Recommendation: keep the rule as agreed and make sure the old phone's export exists before anything else is done to it.** If the old phone is gone, tell me how many such rows there are and whether they are all yours; the cleanest fix would then be a one-time, deliberate action ("these read-only rows are mine, make them mine") as part of the Sheets removal, not a special case in the backup. **Answered 2026-12-26: the export left out 0 rows, and nobody else used the shared Sheet. The rule stays as it is, and no such action is needed.**
 - **Q2: export destination.** Recommended: folder picker (D1). If you prefer the system share sheet (send to Drive, email, other apps) say so; it needs `expo-sharing`.
 - **Q3: "Export a backup first" hint** next to Reset all data. One line of text. Recommended yes.
 - **Q4: manual walk.** Phase 0 left the `MANUAL_TESTING.md` walk and the baseline notes to you; this phase relies on the fixture totals in `FUNCTIONAL.md`. OK to fill those from the fixture I create in 1.2?
@@ -382,4 +382,4 @@ Run on the Android 14 emulator (API 34, the same version as CI) in a release bui
 
 The owner exported their real data from a preview build and restored it on another phone. As reported by the owner: the balance, income, expenses and budgets match on both phones, and the oldest transactions are there. The amounts are not recorded here, because this repository is public.
 
-Not recorded: how many rows of other people the export left out (Q1). Settle that number before Google Sheets is removed, since rows that exist only as read-only rows are not in a backup.
+The export left out 0 rows of other people, so it holds everything that was on the phone (Q1).
