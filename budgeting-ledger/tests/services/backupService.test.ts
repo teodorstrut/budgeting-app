@@ -3,7 +3,6 @@
  * This feature is the only protection for the owner's data, so this file is long on purpose.
  * Specification: docs/v2/tech/phase-1-backup.md 8.2.
  */
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import Constants from 'expo-constants';
@@ -137,9 +136,9 @@ describe('round trip', () => {
 
   it('gives the same bytes in every time zone', () => {
     loadBaseline();
-    const hash = createHash('sha256').update(backupService.createBackup(NOW).text).digest('hex');
-    // Taken once from a UTC run; npm run test:tz compares the other zones with it.
-    expect(hash).toBe('2ee7335cb76b5604fcd3bb87c141ca6da350319bba5eca6d02648aaa94e8e144');
+    // Written once by a UTC run; npm run test:tz compares the other zones with it. Git may change line ends on Windows.
+    const expected = fs.readFileSync(path.join(__dirname, '../support/fixtures/backup-baseline.json'), 'utf8').replace(/\r\n/g, '\n');
+    expect(backupService.createBackup(NOW).text).toBe(expected);
   });
 
   it.each([1, 2, 3])('of generated demo data (seed %d)', (seed) => {
