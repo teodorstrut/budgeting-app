@@ -67,6 +67,29 @@ export const transactionRepository = {
   },
 
   /**
+   * Every non-blank note used in a category (null = uncategorised) for the given type, newest first,
+   * one entry per transaction. Read-only rows are included on purpose: after a reinstall a person's
+   * own history comes back from the Sheet as read-only. Pass excludeId to leave one transaction out.
+   */
+  getNoteHistory: (
+    categoryId: number | null,
+    type: 'income' | 'expense',
+    excludeId?: number
+  ): { note: string; date: string }[] => {
+    return db.getAllSync(
+      `SELECT note, date
+       FROM transactions
+       WHERE categoryId IS ?
+         AND type = ?
+         AND note IS NOT NULL
+         AND TRIM(note) <> ''
+         AND id IS NOT ?
+       ORDER BY date DESC, id DESC`,
+      [categoryId, type, excludeId ?? null]
+    ) as { note: string; date: string }[];
+  },
+
+  /**
    * Returns total expense amount per category for the given date range.
    * Only expense transactions with a categoryId are included.
    * Results are ordered by totalSpent descending.

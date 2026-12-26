@@ -16,6 +16,7 @@ import { makeCategory, makeTransaction } from '../support/factories';
 import { stubAnimations } from '../support/animation';
 import { router, resetRouter } from '../support/router';
 import { renderWithTheme } from '../support/render';
+import { useEnglishLocale } from '../support/time';
 
 jest.mock('expo-router', () => require('@/tests/support/router').expoRouterMock);
 jest.mock('expo-router/react-navigation', () => require('@/tests/support/focus').navigationMock);
@@ -30,6 +31,17 @@ jest.mock('@react-native-community/slider', () => ({
   },
 }));
 
+// The date picker is native: a stand-in that exposes its props while it is on screen.
+let mockPickerProps: any = null;
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: (props: any) => {
+    const { View } = jest.requireActual('react-native');
+    mockPickerProps = props;
+    return <View testID="date-picker" />;
+  },
+}));
+
 const NOW = new Date(2026, 2, 20, 14, 30, 15);
 const colors = themes.dark.colors;
 
@@ -41,6 +53,8 @@ beforeEach(() => {
   freshDb({ seed: false });
   resetRouter();
   stubAnimations();
+  useEnglishLocale();
+  mockPickerProps = null;
   // Everything is faked here (not only Date) so the 300 ms delays can be stepped through.
   jest.useFakeTimers({ now: NOW });
   groceries = makeCategory({ emoji: '🛒', name: 'Groceries' });
@@ -246,6 +260,58 @@ describe('Bill Splitter: entering the total', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     await renderScreen();
     expect(JSON.stringify(screen.toJSON())).not.toContain('{"paddingBottom":0}');
+  });
+});
+
+// ---- step 1: the date and time ----------------------------------------------------------------
+
+describe('Bill Splitter: choosing the date', () => {
+  /** Opens the picker by pressing the shown date or time, and answers it (undefined = cancelled). */
+  const pick = async (shown: string, answer?: Date) => {
+    await fireEvent.press(screen.getByText(shown));
+    await act(async () => mockPickerProps.onValueChange({}, answer));
+  };
+
+  it('starts at the moment the screen was opened', async () => {
+    await renderScreen();
+    expect(screen.getByText('3/20/2026')).toBeTruthy();
+    expect(screen.getByText('02:30 PM')).toBeTruthy();
+    expect(screen.queryByTestId('date-picker')).toBeNull();
+  });
+
+  it('saves every slice with the chosen date and time', async () => {
+    await renderScreen();
+    await pick('3/20/2026', new Date(2026, 1, 14));
+    await pick('02:30 PM', new Date(2026, 1, 14, 19, 45));
+    await enterTotal('100');
+    await goToAllocation();
+    await addSplit('🍽️ Dining');
+    await calculate('60');
+    await addSplit('Fuel');
+    await calculate('40');
+    await fireEvent.press(screen.getByText('Finalize Split'));
+    const chosen = new Date(2026, 1, 14, 19, 45).toISOString();
+    expect(saved().map((t) => t.date)).toEqual([chosen, chosen]);
+  });
+
+  it('changing the date keeps the time, and cancelling keeps both', async () => {
+    await renderScreen();
+    await pick('3/20/2026', new Date(2026, 2, 5));
+    expect(screen.getByText('3/5/2026')).toBeTruthy();
+    expect(screen.getByText('02:30 PM')).toBeTruthy();
+    await pick('3/5/2026');
+    expect(screen.queryByTestId('date-picker')).toBeNull();
+    expect(screen.getByText('3/5/2026')).toBeTruthy();
+    expect(screen.getByText('02:30 PM')).toBeTruthy();
+  });
+
+  it('is kept when going to the allocation step and back', async () => {
+    await renderScreen();
+    await pick('3/20/2026', new Date(2026, 2, 5));
+    await enterTotal('100');
+    await goToAllocation();
+    await fireEvent.press(screen.getByLabelText('Go back'));
+    expect(screen.getByText('3/5/2026')).toBeTruthy();
   });
 });
 
@@ -750,7 +816,7 @@ describe('Bill Splitter: finalizing', () => {
     expect(saved()).toHaveLength(0);
   });
 
-  it('saves one expense per split with its category, amount, the note and the current date, then goes back', async () => {
+  it('saves one expense per split with its category, amount, the note and the time the screen was opened, then goes back', async () => {
     const alert = spyOnAlert();
     await renderScreen();
     await fireEvent.changeText(screen.getByPlaceholderText("What's this bill for?"), 'Team dinner');
@@ -760,14 +826,14 @@ describe('Bill Splitter: finalizing', () => {
     await calculate('60.5');
     await addSplit('🛒 Groceries');
     await calculate('39.5');
-    const pressedAt = new Date().toISOString();
+    expect(Date.now()).toBeGreaterThan(NOW.getTime()); // time has passed since the screen opened
     await fireEvent.press(screen.getByText('Finalize Split'));
 
     expect(alert).not.toHaveBeenCalled();
     expect(router.back).toHaveBeenCalledTimes(1);
     expect(saved()).toMatchObject([
-      { categoryId: groceries, amount: 39.5, type: 'expense', note: 'Team dinner', date: pressedAt },
-      { categoryId: dining, amount: 60.5, type: 'expense', note: 'Team dinner', date: pressedAt },
+      { categoryId: groceries, amount: 39.5, type: 'expense', note: 'Team dinner', date: NOW.toISOString() },
+      { categoryId: dining, amount: 60.5, type: 'expense', note: 'Team dinner', date: NOW.toISOString() },
     ]);
     expect(saved()).toHaveLength(2);
   });

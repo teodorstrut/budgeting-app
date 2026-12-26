@@ -25,7 +25,7 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 
 | Repository | Type | Notable methods |
 |---|---|---|
-| `transactionRepository.ts` | `Transaction` | `create`, `getAll`, `getByDateRange`, `getChangedSince(sinceIso)`, `getById`, `update`, `delete`, `getCategoryTotalsForDateRange(…, type?)`, `getExpenseTotalForDateRange(…, categoryId?, type?)`, `upsertForeignTransaction`, `deleteForeignBySyncKey`, `getForeign` |
+| `transactionRepository.ts` | `Transaction` | `create`, `getAll`, `getByDateRange`, `getChangedSince(sinceIso)`, `getById`, `update`, `delete`, `getCategoryTotalsForDateRange(…, type?)`, `getExpenseTotalForDateRange(…, categoryId?, type?)`, `getNoteHistory(categoryId, type, excludeId?)`, `upsertForeignTransaction`, `deleteForeignBySyncKey`, `getForeign` |
 | `categoryRepository.ts` | `Category` | CRUD, `getAllSortedByUsage`, `getOrCreateForeignCategory`, `adoptCategory`, `getForeignCategories` |
 | `budgetRepository.ts` | `Budget` | `upsert` (`INSERT OR REPLACE`), `getAll`, `getByCategory`, `delete`, `deleteAll` |
 | `syncConfigRepository.ts` | — | `getGoogleConfig`, `upsertGoogleConfig`, `setGoogleStatus` |
@@ -38,7 +38,7 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 
 | Service | Responsibility |
 |---|---|
-| `transactionService.ts` | `validateTransaction` (positive finite amount, valid type, valid ISO date, existing category); `addTransaction`/`updateTransaction`/`deleteTransaction` (the delete path is the one place raw `db.execSync` transaction control — explicit `BEGIN/COMMIT/ROLLBACK` — is used, wrapping the tombstone insert + row delete); month-aware summaries (`getCurrentMonthSummary`, `getMonthlySummaries`); reporting helpers (`getCategorySpendingForMonth(…, type?)`, `getSpendingEvolutionForPeriods(…, categoryId?, type?)`, `getTransactionsForCategory`); sync row shaping (`getRowsForGoogleSync`, `getRowsChangedSince`, `getDeletedRowsChangedSince`) |
+| `transactionService.ts` | `validateTransaction` (positive finite amount, valid type, valid ISO date, existing category); `addTransaction`/`updateTransaction`/`deleteTransaction` (the delete path is the one place raw `db.execSync` transaction control — explicit `BEGIN/COMMIT/ROLLBACK` — is used, wrapping the tombstone insert + row delete); month-aware summaries (`getCurrentMonthSummary`, `getMonthlySummaries`); reporting helpers (`getCategorySpendingForMonth(…, type?)`, `getSpendingEvolutionForPeriods(…, categoryId?, type?)`, `getTransactionsForCategory`); `getNoteHistory` (source of the note suggestions, ranked by `utils/noteSuggestions.ts`); sync row shaping (`getRowsForGoogleSync`, `getRowsChangedSince`, `getDeletedRowsChangedSince`) |
 | `budgetService.ts` | `getBudgetsWithCategories`, `saveBudgets` (delete-all + re-insert), `getBudgetHealthData` (a multi-table JOIN run directly via `db.getAllSync`, the one place a service bypasses the repository layer), `getAllCategoryBudgetData` |
 | `settingsService.ts` | Generic get/set/number/boolean helpers over the `settings` table, plus Google-sync-specific convenience getters/setters (enabled flag, spreadsheet name, last error, auto-sync bookkeeping, owner key) |
 | `syncService.ts` | Google OAuth token lifecycle, Sheets API calls, transaction sync orchestration (full + incremental), foreign-row pull/merge |
@@ -115,6 +115,7 @@ Check these before writing new UI — everything here already exists.
 | `AnimatedBackdrop` | `opacity: Animated.Value`, `visible`, `onPress` | Shared by all modals and `CalculatorKeypad` |
 | `MonthStartDayPicker` | — | `settings.tsx` |
 | `TransactionDateTimeField` | — | `add.tsx`, `bill-splitter.tsx` |
+| `NoteSuggestions` | `suggestions: string[]`, `onSelect`, `style?` (position) | `add.tsx`, floating dropdown under the note field |
 | `SplitSlider` | — | `bill-splitter.tsx` step 2 |
 | `CategoryTransactionsModal` | `visible`, `onClose`, `categoryId`, `categoryName`, `emoji`, `periodStart`, `periodEnd`, `type?: 'expense'\|'income'` (default `'expense'`, controls the +/- sign on the total) | `reports.tsx` category drilldown |
 | `OwnershipToggle` | `value: 'mine' \| 'all'`, `onChange` | `index.tsx`, `history.tsx` — filters foreign vs. own transactions |
