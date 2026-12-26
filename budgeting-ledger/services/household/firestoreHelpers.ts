@@ -16,7 +16,9 @@ export const optionalText = (time: Timestamp | undefined): string | null => (tim
 const toTransportError = (error: unknown): Error => {
   if (error instanceof TransportError || error instanceof RangeError) return error;
   const { code, message } = error as { code?: string; message: string };
-  if (code === 'permission-denied' || code === 'unauthenticated') return new TransportError('refused', message);
+  // The sign-in is renewed on the way, and that can fail as well.
+  if (code === 'auth/network-request-failed') return new TransportError('offline', message);
+  if (code === 'permission-denied' || code === 'unauthenticated' || code?.startsWith('auth/')) return new TransportError('refused', message);
   // Without a connection Firestore lite says "unknown", with the text of the failed request (Phase 2).
   const noConnection = code === 'unavailable' || /fetch failed|failed to fetch|network request failed/i.test(message);
   return new TransportError(noConnection ? 'offline' : 'failed', message);

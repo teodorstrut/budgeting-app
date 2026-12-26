@@ -23,7 +23,7 @@ Changes since draft 0.4, from Phase 2 on 2026-12-26:
 Changes since draft 0.3, from the owner's answers later on 2026-12-26:
 - The key reaches a new member through a **key pair**; the invite holds no secret (section 2.8). Phase 2 must prove it.
 - A **backup is the main way to a new phone** (section 2.9). Without one: open the invite first, then sign in.
-- Only the **owner** can show the household key, behind the phone's screen lock (section 2.8).
+- Only the **owner** can show the household key (section 2.8).
 - "Import" becomes **"Add"** for a household category that is not on the phone yet.
 - **One list of messages** (section 2.6).
 - An unfinished setup can be **continued** later, and the connection check shows what is missing (new section 2.12).
@@ -151,7 +151,7 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
   - **A check code on both phones** makes a swap visible. The owner's screen and the waiting screen show the same code, and the owner is asked to compare it, not forced to. (*assumed*) It has **twelve digits in three groups**, as on the boards, and is slow to compute, because whoever swaps the key could otherwise try key pairs until the code matches. (Phase 2, 2026-12-26: about 4.5 years of work for one graphics card)
   - The opposite direction needs protection too: the joining phone must be able to tell that the key came from the owner, or a swapped key would make it encrypt data for someone else. So the invite also carries the owner's public key, which is not secret. The owner's key pair is made from the six words, so it survives a change of phone. (proven in Phase 2)
   - **Phase 2 has proven this way** with two clients (2026-12-26).
-- **Only the owner can show the key**, on the household screen, behind the phone's screen lock. Members have no such button. (decided 2026-12-26) If the owner loses both the phone and the six words, the household must be reset. A phone without a screen lock shows it directly. (owner, 2026-12-26)
+- **Only the owner can show the key**, on the household screen. Members have no such button. (decided 2026-12-26) If the owner loses both the phone and the six words, the household must be reset. The app never asks for the phone's screen lock. (owner, 2026-12-26, in Phase 4; replaces "behind the phone's screen lock")
 - **Getting the key on a new phone:** the owner types the six words. A member makes a new key pair, and the owner approves the new phone once, with the same check code. (follows from the decisions above; the details are *assumed*)
 - There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again (accepted by the owner, 2026-12-26). They need a **new invite**, because the invite carries the owner's public key, which is made from the six words. (Phase 4 analysis, 2026-12-26) Every household category becomes private on each phone.
 - The reset sits behind a two-step warning: first a full explanation of what is lost, then the owner must type RESET. Each phone keeps its own transactions; only data that exists only in the cloud, such as a lost phone's transactions, is gone for good.
@@ -362,7 +362,7 @@ Technical analysis: `docs/v2/tech/phase-3-data-layer.md`.
 ### Phase 4: connecting, joining, roles
 Goal: a household exists and people are in it.
 
-Scope: owner setup (project settings with the check for what is missing, account, key generation and storage, the invite as link and QR, rules guide), stopping and continuing the setup (section 2.12), join request with email verification, check code and approval, sending the key to the approved phone, showing the key to the owner behind the screen lock, roles, sign-in and the new-phone screens, removing a member, leaving, deleting an account (section 2.7), ending the household with the steps to delete the Firebase project (section 2.2), the household screen for members, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
+Scope: owner setup (project settings with the check for what is missing, account, key generation and storage, the invite as link and QR, rules guide), stopping and continuing the setup (section 2.12), join request with email verification, check code and approval, sending the key to the approved phone, showing the key to the owner, roles, sign-in and the new-phone screens, removing a member, leaving, deleting an account (section 2.7), ending the household with the steps to delete the Firebase project (section 2.2), the household screen for members, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
 
 From Phase 2:
 - The household code is loaded only when a household exists or is being set up, so it does not slow down the start.

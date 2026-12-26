@@ -22,7 +22,6 @@ The design from Phases 2 and 3 holds. Checking it against the screens, the rules
 | `expo-camera` brings the QR scanner from Google's ML Kit. Its licence is the "ML Kit Terms of Service", which is not an open-source licence | the library's `build.gradle` and Google's package files | Against the licence policy. `npm run licenses` would not notice, because it sees npm packages only |
 | Gmail and other apps often do not make links with an app's own scheme (`budgetingledger://`) clickable | several developer reports, not tried by us | An invite sent as a message would be dead text (3.1) |
 | An invite has about 210 characters. Its QR code has 55 x 55 to 59 x 59 squares | measured with a made-up project | Easy to scan from a phone screen |
-| `expo-local-authentication` answers `not_enrolled` on a phone without a screen lock | its Android source | The app can recognise that case and then shows the words without asking (section 9) |
 | Changing the password signs the person out on their other phones | Firebase documentation | Such a phone shows "Welcome back" and asks for the password. Nothing on the phone is lost |
 | Free plan: 1,000 verification emails and 150 password emails a day, 100 new accounts an hour from one internet address | Firebase documentation | Far above what a household or our tests need |
 | The owner of a Firebase project can export the scrambled passwords of its accounts | Firebase's own tool has a command for it (from memory, not tried) | "The owner never sees your password" stays true, but the screen adds: use one you use nowhere else |
@@ -59,7 +58,7 @@ The invite carries the owner's public key, which proves that the household key r
 ### 3.5 An unfinished setup is kept outside the household table
 The table knows no status for "being set up" or "waiting", and adding one is awkward.
 
-**Change:** until the household is real, everything typed so far is one entry in `settings` (project settings, name, email, owner or member, steps 5 and 6 done). The row in `household` is created only when the household exists or the owner has approved. No table changes, and the budget works as if nothing had started. The password is never kept.
+**Change:** until the household is real, everything typed so far is one entry in `settings` (project settings, name, email, owner or member, steps 5 and 6 done). "Reset all data" keeps the settings, so it has to delete this entry as well. The row in `household` is created only when the household exists or the owner has approved. No table changes, and the budget works as if nothing had started. The password is never kept.
 
 ### 3.6 Long actions can stop halfway
 A reset, ending the household, deleting an account and deleting a leaver's transactions each take several steps in the cloud, and the app may be closed in between.
@@ -81,7 +80,7 @@ Somebody who created an account but was never approved has a sign-in and a reque
 | Look at the household | When the app opens, and on the household screen: am I still a member, was the key reset, did it end, is somebody asking? It runs after the first screen is there and never blocks it |
 | Rules in the app | The app holds the text of `firestore.rules` for "Copy rules". A test compares the two, so they cannot drift apart |
 
-**New libraries (all MIT):** `expo-clipboard` (copy the six words and the rules), `expo-local-authentication` (screen lock) and a small one without dependencies that calculates the QR code (`uqr`, 28 KB; drawn with the `react-native-svg` we already have). Sharing the invite needs none.
+**New libraries (all MIT):** `expo-clipboard` (copy the six words and the rules) and a small one without dependencies that calculates the QR code (`uqr`, 28 KB; drawn with the `react-native-svg` we already have). Sharing the invite needs none.
 
 **Every action here needs the internet.** Without it the app says so and changes nothing. Nothing is queued.
 
@@ -123,7 +122,7 @@ For the reset and the end, deleting has to come **after** removing: the rules do
 
 - Everything in an invite is treated as unknown text. The screen shows the project's name before anybody creates an account.
 - The check code is calculated on both phones and shown in the same three groups. Comparing it is asked for, not forced (PLAN.md 2.8).
-- The six words are shown only during the setup, and later behind the screen lock. A phone without a screen lock shows them directly (owner, 2026-12-26). Screenshots are not blocked (*assumed*).
+- The six words are shown during the setup, and later to the owner with "Show key". The app never asks for the screen lock (owner, 2026-12-26), so whoever holds the owner's unlocked phone can read them. Screenshots are not blocked (*assumed*).
 - Nothing about the household is written to a log: no key, no email, no project settings.
 - The household code is loaded only when a household exists or is being set up. The existing test checks this.
 
@@ -174,7 +173,7 @@ Google Play: an app with accounts needs a way to delete them in the app (4.9) an
 
 1. **The invite:** a QR code on one phone, read with the other phone's own camera; the link opens the app. So the web page is built, and the direct way into the app is tried (3.1).
 2. **The owner confirms their email address during the setup:** yes, with the same "Check your email" screen that members get.
-3. **A phone without a screen lock:** no check for it. A phone with a lock still asks for it before it shows the six words (decided earlier, PLAN.md 2.8); a phone without one shows them directly.
+3. **The screen lock:** the app never asks for it. "Show key" shows the six words directly, on every phone. This replaces the earlier decision (PLAN.md 2.8).
 4. **The real household starts after Phase 7.** Until then a test project is used, also on the two phones.
 
 The owner will update their own phone later, so Phase 3 stays open meanwhile. Phase 4 does not depend on it.
