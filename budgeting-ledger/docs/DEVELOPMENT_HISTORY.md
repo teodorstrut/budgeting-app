@@ -52,7 +52,7 @@ Added two new reference docs, cross-linked from the existing four:
 The owner decided on 2026-12-26 to remove it before the household data layer is built, instead of after the household release. Nobody else used the shared spreadsheet, and the backup file (Phase 1 of [v2/PLAN.md](./v2/PLAN.md)) protects the data.
 
 - **Removed:** transaction and category sync, the Google sign-in, the background task, the Sync Settings screen, "From Other Users" in Manage Categories and the "Mine / All" switch on the Ledger and History screens (it comes back with the household). Also five libraries: `expo-auth-session`, `expo-web-browser`, `expo-background-task`, `expo-task-manager` and `expo-build-properties`.
-- **On a phone that updates:** no transaction, category or budget is deleted. Rows that came from the Sheet become ordinary rows. The sync tables, its settings and the Google sign-in are removed once, at the first start (`database/sheetsCleanup.ts`).
+- **On a phone that updates:** no transaction, category or budget is deleted. Rows that came from the Sheet become ordinary rows. The sync tables, its columns (`ownerKey`, `isReadOnly`, `isAdopted`), its settings and the Google sign-in are removed once, at the first start (`database/sheetsCleanup.ts`).
 - **Not touched:** the spreadsheet in Google Drive. The app's permission can be removed in the Google account settings.
 
 ## Source material

@@ -5,7 +5,7 @@ Non-obvious constraints, workarounds, and ordering dependencies that aren't visi
 ## Phones that had Google Sheets sync
 
 - **`sync_configs` is the marker that the one-time clean-up still has to run** (`database/sheetsCleanup.ts`). It is dropped last, and only when the Google sign-in was really deleted. Never create a table with that name again, or the clean-up runs again.
-- **An updated phone and a new install do not have the same columns.** Updated phones keep `ownerKey`, `isReadOnly` and `isAdopted`, unused. Name the columns in every `INSERT`, never rely on their order or number, and do not reuse these names for something new. `tests/support/sheetsEraDb.ts` is such a database; use it when testing a migration.
+- **The clean-up also drops the columns `ownerKey`, `isReadOnly` and `isAdopted`**, so an updated phone has the same tables as a new install. The index `idx_transactions_foreign_key` must go first: SQLite refuses to drop a column that an index uses. All database changes are one transaction. `tests/support/sheetsEraDb.ts` is a database from before the clean-up; use it when testing a migration.
 
 ## Database
 

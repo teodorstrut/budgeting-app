@@ -13,7 +13,7 @@ Defined in `database/schema.ts` (`createTables()`), run on every app start — s
 | `budgets` | `id` PK autoincrement · `categoryId` INTEGER NOT NULL UNIQUE FK→`categories(id)` · `amount` REAL NOT NULL CHECK(≥0) | One budget per category, enforced by the UNIQUE constraint. Table is dropped and recreated if a legacy `period` column is detected. |
 | `settings` | `id` PK · `key` TEXT UNIQUE NOT NULL · `value` TEXT | Generic key/value store — app settings: theme, month-start-day (`settingsService.ts`) |
 
-**Phones that had Google Sheets sync** also have the columns `transactions.ownerKey`, `transactions.isReadOnly`, `categories.ownerKey` and `categories.isAdopted`. They stay, with their default values, and no code reads or writes them. New installs do not have them. `database/sheetsCleanup.ts` removed the rest once: the tables `sync_configs` and `sync_deletions`, the settings `google*` and `categorySync*`, and the Google sign-in in `expo-secure-store`.
+**Phones that had Google Sheets sync** end up with the same tables as a new install. `database/sheetsCleanup.ts` removes, once: the tables `sync_configs` and `sync_deletions`, the columns `transactions.ownerKey`, `transactions.isReadOnly`, `categories.ownerKey` and `categories.isAdopted`, the settings `google*` and `categorySync*`, and the Google sign-in in `expo-secure-store`.
 
 `seedData()` inserts 5 default expense categories (🍎 Groceries, 🏠 Rent, 💡 Utilities, 🍽️ Dining Out, 🚗 Transport) only if `categories` is empty. `resetAndReseed()` (dev/reset path) deletes rows in FK-safe order and resets `sqlite_sequence`.
 

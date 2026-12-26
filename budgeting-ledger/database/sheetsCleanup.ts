@@ -10,10 +10,18 @@ const GOOGLE_SECURE_KEYS = [
   'googleAccountName',
 ];
 
+/** Columns that said whose a row was. Nothing reads them any more. */
+const SHEETS_COLUMNS = [
+  ['transactions', 'ownerKey'],
+  ['transactions', 'isReadOnly'],
+  ['categories', 'ownerKey'],
+  ['categories', 'isAdopted'],
+] as const;
+
 const hasTable = (name: string): boolean =>
   db.getFirstSync(`SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?`, [name]) !== null;
 
-const hasColumn = (table: 'transactions' | 'categories', column: string): boolean =>
+const hasColumn = (table: string, column: string): boolean =>
   (db.getAllSync(`PRAGMA table_info(${table})`) as { name: string }[]).some(({ name }) => name === column);
 
 const forgetGoogleSignIn = async (): Promise<boolean> => {
@@ -28,11 +36,10 @@ const forgetGoogleSignIn = async (): Promise<boolean> => {
 /**
  * One-time clean-up on a phone that had a version with Google Sheets sync (removed in December 2026).
  * No transaction, category or budget is deleted: rows that came from the Sheet become ordinary rows,
- * because nothing else in the app knows the difference any more, and a backup then contains them too.
+ * because the columns that marked them go. Afterwards the tables are the same as on a new install.
  *
  * The table `sync_configs` is the marker: it goes last, and only when the Google sign-in is really gone,
- * so an interrupted clean-up runs again on the next start. New installs never have it. The columns
- * ownerKey, isReadOnly and isAdopted stay in an old database, empty and unused.
+ * so an interrupted clean-up runs again on the next start. New installs never have it.
  */
 export const removeSheetsLeftovers = async (): Promise<void> => {
   if (!hasTable('sync_configs')) return;
@@ -40,13 +47,11 @@ export const removeSheetsLeftovers = async (): Promise<void> => {
 
   db.execSync('BEGIN IMMEDIATE');
   try {
+    // Before the columns: SQLite refuses to drop a column that an index uses.
     db.execSync('DROP INDEX IF EXISTS idx_transactions_foreign_key');
-    // An install that skipped versions may have the marker table but not these columns.
-    if (hasColumn('transactions', 'isReadOnly')) {
-      db.execSync('UPDATE transactions SET ownerKey = NULL, isReadOnly = 0 WHERE ownerKey IS NOT NULL OR isReadOnly <> 0');
-    }
-    if (hasColumn('categories', 'isAdopted')) {
-      db.execSync('UPDATE categories SET ownerKey = NULL, isAdopted = 0 WHERE ownerKey IS NOT NULL OR isAdopted <> 0');
+    // An install that skipped versions may lack some columns, and a repeated clean-up has none left.
+    for (const [table, column] of SHEETS_COLUMNS) {
+      if (hasColumn(table, column)) db.execSync(`ALTER TABLE ${table} DROP COLUMN ${column}`);
     }
     db.execSync(`DELETE FROM settings WHERE key LIKE 'google%' OR key LIKE 'categorySync%'`);
     db.execSync('DROP TABLE IF EXISTS sync_deletions');
