@@ -10,7 +10,7 @@ Changes since draft 0.3, from the owner's answers later on 2026-12-26:
 - **One list of messages** (section 2.6).
 - An unfinished setup can be **continued** later, and the connection check shows what is missing (new section 2.12).
 - After ending the household, the app shows **how to delete the Firebase project** (section 2.2).
-- The pill says **"Mine / All"** on every screen (section 2.5).
+- The pill says **"Mine / All"** on every screen, and All includes the person's own private transactions everywhere (section 2.5).
 
 Changes since draft 0.2, from the owner's review of the household screens on 2026-12-26:
 - The boards that contradicted this plan are corrected: approving happens in the app, a leaver keeps only their own transactions, sync runs on each change and when the app opens, not everything is encrypted, and names are shown instead of emails.
@@ -75,7 +75,7 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 
 ### 2.4 Linking local categories to household categories
 - A local category is either **linked** to one household category, or **private**. At most one local category per household category.
-- A private category is not shared, not backed up to the cloud, and not shown in the budget. This is final for the first release. (The full file export of Phase 1 is the person's own backup of private data.)
+- A private category is not shared, not backed up to the cloud, and does not count toward any household category or cap. Only its owner sees it, in their own Mine and All views (section 2.5). Private categories staying on the phone is final for the first release. (The full file export of Phase 1 is the person's own backup of private data.)
 - For a linked category, the household's name, emoji, type and budget overwrite the local ones, on linking and on every later pull. Members cannot edit them. Local transactions stay attached.
 - Linking happens in two places: a guided matching screen right after joining, and later in Manage categories.
 - Matching suggestion: the same emoji and the same name, ignoring case. Household categories with no match are added to the phone as new categories by default, or linked to one of the person's own categories if they choose.
@@ -89,8 +89,12 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - Adding a transaction is unchanged. There is no Private or Shared label on the add screen. Sharing follows from whether the category is linked.
 - A transaction in a linked category is uploaded when it is added or changed, and withdrawn when it is deleted, moved to an unlinked category, or its category is unlinked.
 - Other members' transactions are stored in their own table, never in the person's own table, and shown with the author's name (email as fallback).
-- **New phone or reinstall without a backup** (with one, see section 2.9): after signing in and getting the key, the person's own shared transactions come back from the cloud as **read-only** "my shared transactions" (stored with the other members' transactions, under the person's own uid). They count in the Household totals and show in Mine, labelled, but cannot be edited or deleted. Private transactions were never in the cloud and are lost. The full file export of Phase 1 is how a person protects those. (decided 2026-12-01; showing them in Mine is *assumed*)
-- Views are **Mine** (everything of mine, shared or private) and the **Household view** (linked categories, everyone's transactions), which the pill calls **"All"**. The switch is the app's existing small pill group (as the Mine / All one on History today), not a wide tab bar. **Ledger and Reports open on All** when the person is in a household, with the pill in the header to switch to Mine (only their own contribution); the pill replaces the Mine / All toggle that sits above Recent Transactions on Ledger today. History keeps its existing Mine / All pill where it is. (decided 2026-12-01) The label is **"Mine / All" on every screen**, not "Household". (decided 2026-12-26) The meaning still differs: All on History also shows the person's private transactions, while All on Ledger and Reports leaves them out, so that everyone sees the same household totals (section 5).
+- **New phone or reinstall without a backup** (with one, see section 2.9): after signing in and getting the key, the person's own shared transactions come back from the cloud as **read-only** "my shared transactions" (stored with the other members' transactions, under the person's own uid). They count under All and show in Mine, labelled, but cannot be edited or deleted. Private transactions were never in the cloud and are lost. The full file export of Phase 1 is how a person protects those. (decided 2026-12-01; showing them in Mine is *assumed*)
+- Views are **Mine** (everything of mine, shared or private) and **All**, also called the Household view in this plan: everyone's transactions in linked categories, plus the person's own private ones. The switch is the app's existing small pill group (as the Mine / All one on History today), not a wide tab bar. **Ledger and Reports open on All** when the person is in a household, with the pill in the header to switch to Mine (only their own contribution); the pill replaces the Mine / All toggle that sits above Recent Transactions on Ledger today. History keeps its existing Mine / All pill where it is. (decided 2026-12-01) The label is **"Mine / All" on every screen**, not "Household". (decided 2026-12-26) **All means the same on Ledger, Reports and History: it includes the person's own private transactions.** (decided 2026-12-26; replaces "private transactions are left out on Ledger and Reports")
+  - Private transactions still never leave the phone. Nobody else sees them or their effect.
+  - Consequence: the balance, income, expense and report totals under All can differ between two members, because each one adds their own private transactions. The numbers of a household category (spending, cap, who spent what) are the same for everyone.
+  - A private category that has its own budget also shows in Budget Health under All, marked as private. (*assumed*)
+  - With nothing linked yet, All shows the person's own money and offers to link categories, instead of an empty screen.
 - **Other people's transactions are visibly read-only.** Each one shows a lock next to the author's name, and the lists carry a one-line legend. Tapping one opens the normal transaction details screen in a read-only form: same fields, nothing editable, no Save or Delete, a "Read-only" mark and "Added by <name>". The same applies to the person's own restored transactions after a new phone. (decided 2026-12-01)
 - The Household view shows **both expense and income categories**, with the existing Expense/Income toggle. The household budget for an expense category is compared with everyone's spending in it for the period. (decided 2026-12-01)
 
@@ -367,9 +371,9 @@ Goal: the people-facing result you described: Bob and Alice see how close they a
 
 Scope: Mine and Household views on Dashboard, History and Reports (expense and income), with the small header pill, All as the default on Ledger and Reports, lock marks on other people's transactions and the read-only transaction details screen; budget health and reports counting everyone's spending in linked categories; author names; empty states; sync banner; per-member breakdown on household budgets. "From Other Users" is not touched here; it goes with Sheets in the follow-up.
 
-End-to-end slice: Maestro flows on both views against a seeded household whose totals match a hand-calculated fixture.
+End-to-end slice: Maestro flows on both views against a seeded household, with private transactions in it, whose totals match a hand-calculated fixture.
 
-Exit criteria: household totals match the hand-calculated fixture; private categories never appear in the household budget; Phase 0 results unchanged for a user with no household.
+Exit criteria: household totals match the hand-calculated fixture; a private transaction appears only on its owner's phone, counts under All there, and never counts toward a household category; Phase 0 results unchanged for a user with no household.
 
 Technical analysis: `docs/v2/tech/phase-7-budget-screens.md`.
 
@@ -396,11 +400,10 @@ Technical analysis: `docs/v2/tech/phase-9-notifications.md`.
 
 ## 5. Open items
 
-**Answered on 2026-12-26 and moved into section 2:** the way to a new phone, how the key reaches a new member, who can show the key, "Import" or "Add", one list of messages, and the check of an incomplete project.
+**Answered on 2026-12-26 and moved into section 2:** the way to a new phone, how the key reaches a new member, who can show the key, "Import" or "Add", one list of messages, the check of an incomplete project, and what "All" includes.
 
 **For the owner to look at:**
 - **Continue where you left off** (section 2.12 and board `O12`): the proposal after the investigation.
-- **What "All" means on Ledger and Reports.** The label is now the same everywhere, but on History it includes the person's private transactions and on Ledger and Reports it does not. Suggested: keep the difference, so that everyone sees the same household totals, and say so in a short hint on the screen.
 
 Needing a decision or a drawing, to be settled in the matching technical analysis:
 - **Phase 2:** how the app reaches the Firebase emulators in CI without a test-only switch (section 4, Phase 2). This may need an owner decision.
@@ -409,7 +412,7 @@ Needing a decision or a drawing, to be settled in the matching technical analysi
 - **Phase 4:** deleting an account (section 2.7): the details marked assumed, and the security rules it needs. (The screens were drawn on 2026-12-26.) Other phones must be able to tell "account deleted" (keep the copies, clear the name and email) from "the owner deleted a leaver's data" (drop the copies), so [SCHEMA.md](./SCHEMA.md) proposes a member status "deleted" (*assumed*). Members' phones must also learn that the household has ended, and say so in their own words, because "The owner removed you" would be wrong. The developer has no access to a household's Firebase project, so the web page can only explain the way in the app and point to the household's owner; check that this satisfies Google Play before a public release.
 - **Phase 4:** how other phones learn that the owner deleted a leaver's shared data (assumed: a marker on the member document, and the phones drop that member's cached transactions).
 - **Phase 1 and 3:** the backup file details: which legacy Sheets rows are left out (decided 2026-12-26: only the person's own rows, as in 2.9; the technical analysis checks how rows moved to a new phone through Sheets are marked), where the file goes on Android, and whether a Maestro flow can drive the system file dialogs.
-- **Before Phase 2, owner:** look at the screens drawn after the answers of 2026-12-26 (section 3), and at the two points at the top of this section.
+- **Before Phase 2, owner:** look at the screens drawn after the answers of 2026-12-26 (section 3), and at the point at the top of this section.
 - **After Phase 0, owner:** the v1 patch release (section 2.10). Phase 0 itself is closed and the `v1-baseline` tag exists on `main`; the baseline documents were not verified by Claude.
 - **Until the follow-up:** Google Sheets code is excluded from the coverage gate and gets no new tests. The risk is that nothing would catch a change that breaks it, so until it is removed no Sheets code and none of its legacy columns (`ownerKey`, `isAdopted`, `isReadOnly`) is changed, and the Phase 3 migration test checks that they are still there.
 - **Revisit before anyone else installs a build:** the "no gate" rollout (section 2.10).

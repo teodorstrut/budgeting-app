@@ -272,7 +272,7 @@ Security rules (published once by the owner, drafted and tested in Phase 2) have
 | The owner key is a random per-install id with no recovery. | The member's Firebase uid is the identity and survives a reinstall. |
 | Budgets are one per local category and merged with "highest wins". | A linked category's budget is the household's value, overwritten on every pull. |
 | Month start day is a per-phone setting. | Household value, copied into the same setting. |
-| Mine / All toggle. | Same label. All means everyone's transactions in linked categories on Ledger and Reports; on History it also includes the person's private ones. |
+| Mine / All toggle. | Same label. All is everyone's transactions in linked categories (`remote_transactions` and the person's own) plus the person's own private ones, on every screen. |
 | Sync once a day after 2 AM. | Push on change, pull when the app opens, plus manual refresh. |
 
 ### Migration (Phase 3)
