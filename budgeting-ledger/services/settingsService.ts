@@ -17,6 +17,10 @@ export const settingsService = {
     );
   },
 
+  deleteSetting: (key: string): void => {
+    db.runSync('DELETE FROM settings WHERE key = ?', [key]);
+  },
+
   getNumberSetting: (key: string, defaultValue: number = 0): number => {
     const value = settingsService.getSetting(key);
     if (value == null) return defaultValue;

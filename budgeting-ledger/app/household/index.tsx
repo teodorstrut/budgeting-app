@@ -1,0 +1,57 @@
+import React from 'react';
+import { useRouter } from 'expo-router';
+import { ContinueSetup } from '../../components/household/OwnerSetup';
+import { HouseholdScreen, Intro, Lead, LinkButton, Section } from '../../components/household/parts';
+import { Banner, Button } from '../../components/ui/screenParts';
+import { useHousehold } from '../../hooks/useHousehold';
+import { setupProgress } from '../../services/household/setupProgress';
+
+/** What a household is, and the three ways into one. */
+function Start({ onSetUp }: { onSetUp: () => void }) {
+  const router = useRouter();
+  return (
+    <>
+      <Intro title="Share your budget">
+        Your budget lives on your phone. Share a copy through a private cloud that only your household can use.
+      </Intro>
+      <Section title="Household cloud">
+        <Lead>
+          Your own private Firebase project. Your transactions, categories and budgets are encrypted on your phone before they are uploaded.
+        </Lead>
+        <Lead>Free · End-to-end encrypted · 15 min setup</Lead>
+      </Section>
+      <Banner
+        tone="neutral"
+        title="Only your household can read your transactions, categories and budgets"
+        text="Not the app's developer, and not Firebase. Not encrypted: names, emails, roles, the month start day and the time of each change."
+      />
+      <Button label="Set up Household cloud" onPress={onSetUp} testID="household-set-up" />
+      <Button label="I'm joining someone else's household" onPress={() => router.push('/join')} kind="secondary" testID="household-join" />
+      <LinkButton label="I'm in a household, this is a new phone" onPress={() => router.push('/household/new-phone')} testID="household-new-phone" />
+    </>
+  );
+}
+
+export default function HouseholdHome() {
+  const router = useRouter();
+  const { setup } = useHousehold();
+  const goToSetup = () => router.push('/household/setup');
+
+  if (setup?.as === 'owner') {
+    return (
+      <HouseholdScreen>
+        <ContinueSetup setup={setup} onContinue={goToSetup} />
+      </HouseholdScreen>
+    );
+  }
+  return (
+    <HouseholdScreen>
+      <Start
+        onSetUp={() => {
+          setupProgress.start({ as: 'owner', step: 'before' });
+          goToSetup();
+        }}
+      />
+    </HouseholdScreen>
+  );
+}

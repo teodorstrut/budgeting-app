@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Header } from '../components/layout/Header';
 import { Card } from '../components/ui/Card';
+import { Banner, Button, Hero, type IconName } from '../components/ui/screenParts';
 import { useTheme } from '../providers/ThemeProvider';
 import { pickBackupFile, saveBackupFile } from '../services/backupFiles';
 import { backupService, type CurrentSummary } from '../services/backupService';
@@ -17,8 +18,6 @@ import {
 } from '../utils/backupFormat';
 import { parseMaybeDate } from '../utils/formatting';
 
-type IconName = React.ComponentProps<typeof FontAwesome>['name'];
-
 type Stage =
   | { name: 'ready' }
   | { name: 'saved'; fileName: string; summary: BackupSummary }
@@ -30,7 +29,6 @@ type StageOf<Name extends Stage['name']> = Extract<Stage, { name: Name }>;
 
 const READY: Stage = { name: 'ready' };
 const KEEP_PRIVATE = 'Anyone who gets it can read it. Keep it somewhere private, and delete it when you no longer need it.';
-const ERROR_COLOR = { dark: '#ffb4ab', light: '#b3261e' };
 // Long enough for "Restoring" to be drawn: the restore itself blocks the screen until it is done.
 const DRAW_MS = 50;
 
@@ -44,82 +42,6 @@ const formatDay = (iso: string) =>
   parseMaybeDate(iso)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 const themeName = (theme: BackupSettings['theme']) => ({ light: 'Light', dark: 'Dark', system: 'System' })[theme ?? 'system'];
-
-interface ButtonProps {
-  label: string;
-  onPress: () => void;
-  testID: string;
-  kind?: 'primary' | 'secondary' | 'danger';
-  disabled?: boolean;
-}
-
-function Button({ label, onPress, testID, kind = 'primary', disabled = false }: ButtonProps) {
-  const { theme, colorScheme } = useTheme();
-  const shared = useSharedStyles();
-  const c = theme.colors;
-  const look = {
-    primary: { box: { backgroundColor: c.primary, borderColor: c.primary }, text: c.onPrimary },
-    secondary: { box: { borderColor: c.outline }, text: c.primary },
-    danger: { box: { borderColor: ERROR_COLOR[colorScheme] }, text: ERROR_COLOR[colorScheme] },
-  }[kind];
-  return (
-    <TouchableOpacity
-      style={[shared.buttons.primaryLarge, styles.button, look.box, disabled && styles.disabled]}
-      onPress={onPress}
-      disabled={disabled}
-      activeOpacity={0.8}
-      accessibilityRole="button"
-      testID={testID}
-    >
-      <Text style={[shared.buttons.primaryLargeText, styles.buttonText, { color: look.text }]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
-type Tone = 'warning' | 'error' | 'neutral' | 'good';
-
-const useToneColor = (tone: Tone) => {
-  const { theme, colorScheme } = useTheme();
-  const { secondary, outline, primary } = theme.colors;
-  return { warning: secondary, error: ERROR_COLOR[colorScheme], neutral: outline, good: primary }[tone];
-};
-
-interface BannerProps {
-  tone: Tone;
-  title: string;
-  text: string;
-  detail?: string;
-  testID?: string;
-}
-
-function Banner({ tone, title, text, detail, testID }: BannerProps) {
-  const { colors: c } = useTheme().theme;
-  const color = useToneColor(tone);
-  return (
-    <View style={[styles.banner, { borderColor: `${color}5C`, backgroundColor: `${color}1A` }]} testID={testID}>
-      <FontAwesome name={tone === 'neutral' ? 'info-circle' : 'exclamation-triangle'} size={18} color={color} style={styles.bannerIcon} />
-      <View style={styles.grow}>
-        <Text style={[styles.bannerTitle, { color: c.onSurface }]}>{title}</Text>
-        <Text style={[styles.bannerText, { color: c.onSurface }]}>{text}</Text>
-        {detail && <Text style={[styles.small, styles.detail, { color: c.onSurfaceVariant }]}>{detail}</Text>}
-      </View>
-    </View>
-  );
-}
-
-function Hero({ icon, tone, title, lead }: { icon: IconName; tone: Tone; title: string; lead: string }) {
-  const { colors: c } = useTheme().theme;
-  const color = useToneColor(tone);
-  return (
-    <View style={styles.hero}>
-      <View style={[styles.heroIcon, { backgroundColor: `${color}1F` }]}>
-        <FontAwesome name={icon} size={40} color={color} />
-      </View>
-      <Text style={[styles.heroTitle, { color: c.onSurface }]}>{title}</Text>
-      <Text style={[styles.lead, styles.centered, { color: c.onSurfaceVariant }]}>{lead}</Text>
-    </View>
-  );
-}
 
 function ActionCard({ icon, title, text, children }: { icon: IconName; title: string; text: string; children: React.ReactNode }) {
   const { colors: c } = useTheme().theme;
@@ -378,21 +300,11 @@ const styles = StyleSheet.create({
   content: { gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1 },
-  centered: { textAlign: 'center' },
   lead: { fontSize: 15, lineHeight: 22 },
   title: { fontSize: 16, fontWeight: '700', lineHeight: 22 },
   small: { fontSize: 13, lineHeight: 18 },
   actionIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  button: { borderWidth: 1, minHeight: 52, paddingVertical: 14 },
-  buttonText: { fontSize: 15 },
-  disabled: { opacity: 0.5 },
-  banner: { flexDirection: 'row', gap: 12, borderWidth: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16 },
-  bannerIcon: { marginTop: 2 },
-  bannerTitle: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  bannerText: { fontSize: 14, lineHeight: 20 },
-  detail: { marginTop: 8 },
   hero: { alignItems: 'center', gap: 12, paddingTop: 24, paddingBottom: 8 },
-  heroIcon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontSize: 26, fontWeight: '700', textAlign: 'center' },
   fileName: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
   divider: { height: 1 },

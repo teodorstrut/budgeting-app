@@ -1,5 +1,8 @@
 import { resetAndReseed } from '../database/schema';
+import { SETTING_KEYS } from '../constants/settings';
+import { householdChanges } from './household/changes';
 import { householdSecrets } from './household/secrets';
+import { settingsService } from './settingsService';
 
 export const resetService = {
   /**
@@ -9,6 +12,9 @@ export const resetService = {
    */
   resetAllData: async (): Promise<void> => {
     resetAndReseed();
+    settingsService.deleteSetting(SETTING_KEYS.HOUSEHOLD_SETUP);
+    settingsService.deleteSetting(SETTING_KEYS.HOUSEHOLD_UNFINISHED);
+    householdChanges.notify();
     await householdSecrets.clear();
   },
 };

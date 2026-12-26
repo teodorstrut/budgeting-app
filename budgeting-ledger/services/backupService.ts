@@ -11,6 +11,7 @@ import {
   type BackupSettings,
   type BackupSummary,
 } from '../utils/backupFormat';
+import { householdChanges } from './household/changes';
 import { toLocalDateString } from '../utils/monthUtils';
 
 export interface CreatedBackup {
@@ -87,6 +88,7 @@ export const backupService = {
   applyImport: (file: BackupFile): { ok: true } | BackupRejection => {
     try {
       backupRepository.replaceAll(file);
+      householdChanges.notify();
       return { ok: true };
     } catch (error) {
       return { ok: false, reason: reasonFor(error), detail: (error as Error).message };

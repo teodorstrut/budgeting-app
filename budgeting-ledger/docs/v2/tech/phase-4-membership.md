@@ -191,3 +191,8 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 **Step 4.3, done 2026-12-26.** The invite link (`invite.ts`), the QR code and the web page in `docs/join/` of the repository. The link itself and the button on the page both open the join screen.
 - The page is only online after the owner switches on GitHub Pages for the `docs` folder of `main`.
 - Opening the app without the button also needs `assetlinks.json` in a second repository, `teodorstrut.github.io` (section 3.1). The app is prepared for it.
+
+**Step 4.4, done 2026-12-26.** The owner's setup (`app/household/`, `components/household/OwnerSetup.tsx`), the way back into it, and the setup guide (`docs/HOUSEHOLD_SETUP.md`). The tests close the screen after every step and come back.
+- A household that was created although the answer got lost is recognised by its key check: the phone holds the words before the cloud hears of them. The key check cannot simply be sent again, because it is encrypted differently each time.
+- While only the rules are missing, the app looks again every ten seconds for three minutes.
+- `HOUSEHOLD_SETUP.md` was written from the notes of Phase 2. **(validate)** Follow it once on a new project, and see whether the links into the Firebase website open the right pages.
