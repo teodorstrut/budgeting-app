@@ -201,3 +201,7 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 - The waiting screen looks once when it opens. The phone keeps the check code, so it is there without the internet.
 - A household key that did not come from the owner in the invite, or that does not open the household, is refused. The screen then asks for a new invite.
 - A phone restored from a backup keeps its links to the shared data, unless the owner's public key has changed since, which means the key was reset.
+
+**Step 4.6, done 2026-12-26.** The household screen (`HouseholdView.tsx`): requests with the check code, approve and decline, manager rights, showing the key, inviting again, and the view of a member. `lookFlow.ts` asks the cloud how things stand, each time the screen opens.
+- Somebody with a new phone keeps their role when approved again. Somebody who was removed comes back as an ordinary member.
+- The boards show "Joined 3 weeks ago". The cloud keeps only the time of the last change, so the screen shows the role alone for members, and the time only for people who left.

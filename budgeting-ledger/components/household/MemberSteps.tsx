@@ -55,7 +55,7 @@ function WaitingStep({ setup, onJoined }: MemberStepsProps) {
         <Line title={setup.name ?? ''} text={setup.email} />
         <CheckCode code={setup.checkCode ?? ''} text="Read it to the owner. Theirs must match." />
       </Section>
-      <Lead>The owner sees your request the next time they open the app. We check again each time you open yours.</Lead>
+      <Lead>The owner sees your request the next time they open the app. This phone asks again each time you open this screen.</Lead>
       {answer === 'ended' ? (
         <Button label="Close" onPress={() => run('start-over', (flows) => flows.startOver())} disabled={working !== null} testID="waiting-close" />
       ) : canAskAgain ? (

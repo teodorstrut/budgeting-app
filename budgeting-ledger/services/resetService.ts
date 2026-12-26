@@ -12,9 +12,9 @@ export const resetService = {
    */
   resetAllData: async (): Promise<void> => {
     resetAndReseed();
-    settingsService.deleteSetting(SETTING_KEYS.HOUSEHOLD_SETUP);
-    settingsService.deleteSetting(SETTING_KEYS.HOUSEHOLD_UNFINISHED);
-    householdChanges.notify();
+    const { HOUSEHOLD_SETUP, HOUSEHOLD_UNFINISHED, HOUSEHOLD_NEWS } = SETTING_KEYS;
+    [HOUSEHOLD_SETUP, HOUSEHOLD_UNFINISHED, HOUSEHOLD_NEWS].forEach(settingsService.deleteSetting);
+    householdChanges.setRequests(0);
     await householdSecrets.clear();
   },
 };

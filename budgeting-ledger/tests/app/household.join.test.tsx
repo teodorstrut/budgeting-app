@@ -16,9 +16,11 @@ import { open, press, read, seen, type } from '../support/screenActions';
 import { secureStore } from '../support/secureStore';
 
 jest.mock('expo-router', () => require('@/tests/support/router').expoRouterMock);
+jest.mock('expo-router/react-navigation', () => require('@/tests/support/focus').navigationMock);
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-secure-store', () => require('@/tests/support/secureStore').secureStoreMock);
 jest.mock('expo-crypto', () => require('@/tests/support/householdCrypto').expoCryptoMock());
+jest.mock('@noble/hashes/scrypt.js', () => require('@/tests/support/householdCrypto').scryptInOneGo());
 jest.mock('@/services/household/connection', () => require('@/tests/support/household').connectionMock);
 jest.mock('@/services/household/setupCheck', () => require('@/tests/support/household').setupCheckMock);
 

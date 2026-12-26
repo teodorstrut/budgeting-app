@@ -6,16 +6,20 @@
  *   jest.mock('@/services/household/setupCheck', () => require('@/tests/support/household').setupCheckMock);
  *   jest.mock('expo-secure-store', () => require('@/tests/support/secureStore').secureStoreMock);
  *   jest.mock('expo-crypto', () => require('@/tests/support/householdCrypto').expoCryptoMock());
+ *   jest.mock('@noble/hashes/scrypt.js', () => require('@/tests/support/householdCrypto').scryptInOneGo());
  *   beforeEach(() => resetHousehold());
  *
  * A person's id is the part of the email before the "@", as in MemoryCloud. connection.emulator.ts checks the
  * real connection.
  */
+import { householdMemberRepository } from '@/database/repositories/householdMemberRepository';
+import { householdRepository } from '@/database/repositories/householdRepository';
 import type { HouseholdConnection } from '@/services/household/connection';
 import type { ProjectSettings } from '@/services/household/projectSettings';
 import type { ProjectCheck } from '@/services/household/setupCheck';
 import { householdChanges } from '@/services/household/changes';
 import { SignInError } from '@/services/household/signInError';
+import { encryptHouseholdKey, keysFromWords, makeKeyCheck, makeKeyPair, type OwnerKeys } from '@/services/household/keys';
 import { MemoryCloud } from './memoryTransport';
 import { secureStore } from './secureStore';
 
@@ -104,3 +108,47 @@ export const setupCheckMock = {
 export const confirmAddress = (email: string): void => void (project.accounts.get(email)!.confirmed = true);
 /** An account whose address is confirmed. */
 export const addAccount = (email: string): void => void project.accounts.set(email, { password: PASSWORD, confirmed: true });
+
+export const WORDS = 'tiger lamp orbit melon canyon river';
+let known: OwnerKeys | undefined;
+/** The keys of the test household. Calculated once per test file. */
+export const householdKeys = async (): Promise<OwnerKeys> => (known ??= await keysFromWords(WORDS, PROJECT.projectId));
+
+const NAMES: Record<string, string> = { olga: 'Olga', ann: 'Ann', sam: 'Sam', bob: 'Bob' };
+export const as = (uid: string) => project.cloud.as(uid);
+
+/** Somebody asks to join. Gives the key pair of their phone. */
+export const ask = async (uid: string) => {
+  const pair = makeKeyPair();
+  await as(uid).askToJoin({ displayName: NAMES[uid], publicKey: pair.publicKey });
+  return pair;
+};
+export const joinAs = async (uid: string, role: 'member' | 'manager' = 'member'): Promise<void> => {
+  await ask(uid);
+  const { householdKey, owner } = await householdKeys();
+  const request = (await as('olga').getJoinRequests()).find((r) => r.uid === uid)!;
+  await as('olga').approve(request, role, encryptHouseholdKey(householdKey, uid, owner.secretKey, request.publicKey));
+};
+/** Olga's household, with these other people. */
+export const createCloudHousehold = async (...others: string[]): Promise<void> => {
+  const { householdKey, owner } = await householdKeys();
+  await as('olga').createHousehold({ displayName: 'Olga', monthStartDay: 1, keyCheck: makeKeyCheck(householdKey), ownerPublicKey: owner.publicKey });
+  for (const uid of others) await joinAs(uid);
+};
+/** This phone belongs to that person of the household, signed in and with the key. */
+export const onPhoneOf = async (uid: string): Promise<void> => {
+  const { householdKey, owner } = await householdKeys();
+  const email = `${uid}@example.com`;
+  const members = await as('olga').getMembers();
+  addAccount(email);
+  project.signedIn = email;
+  secureStore.set('household_key', householdKey);
+  secureStore.set('household_session', 'signed in');
+  if (uid === 'olga') secureStore.set('household_words', WORDS);
+  householdRepository.save({
+    ...PROJECT, ownerUid: 'olga', ownerPublicKey: owner.publicKey, myUid: uid, myEmail: email, myName: NAMES[uid],
+    myRole: members.find((m) => m.uid === uid)!.role, keyVersion: 1, status: 'connected',
+  });
+  householdMemberRepository.replaceAll(members);
+  householdChanges.setRequests(0);
+};

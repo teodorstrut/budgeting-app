@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { ContinueSetup } from '../../components/household/OwnerSetup';
+import { HouseholdView } from '../../components/household/HouseholdView';
 import { MemberSteps } from '../../components/household/MemberSteps';
 import { HouseholdScreen, Intro, Lead, Line, LinkButton, Section } from '../../components/household/parts';
 import { Banner, Button, Hero } from '../../components/ui/screenParts';
@@ -35,7 +36,7 @@ function Start({ onSetUp }: { onSetUp: () => void }) {
 
 export default function HouseholdHome() {
   const router = useRouter();
-  const { setup } = useHousehold();
+  const { setup, household, members } = useHousehold();
   const [justJoined, setJustJoined] = useState(false);
   const goToSetup = () => router.push('/household/setup');
 
@@ -62,6 +63,13 @@ export default function HouseholdHome() {
           <Line title="Did you change phones? Use only this one from now on, and reset the app on the old one" />
         </Section>
         <Button label="Open my household" onPress={() => setJustJoined(false)} testID="joined-continue" />
+      </HouseholdScreen>
+    );
+  }
+  if (household?.status === 'connected') {
+    return (
+      <HouseholdScreen>
+        <HouseholdView household={household} members={members} />
       </HouseholdScreen>
     );
   }

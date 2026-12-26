@@ -1,9 +1,12 @@
 import { householdMemberRepository, type HouseholdMember } from '../../database/repositories/householdMemberRepository';
-import { householdRepository, type HouseholdRole } from '../../database/repositories/householdRepository';
+import { householdRepository, type Household, type HouseholdRole } from '../../database/repositories/householdRepository';
 import { inTransaction } from '../../database/transaction';
+import { SETTING_KEYS } from '../../constants/settings';
+import { settingsService } from '../settingsService';
 import { householdChanges } from './changes';
 import { connect, type HouseholdConnection, type SignedInPerson } from './connection';
 import type { ProjectSettings } from './projectSettings';
+import { householdSecrets } from './secrets';
 import { setupProgress } from './setupProgress';
 import { SignInError } from './signInError';
 import type { CloudHousehold } from './syncTransport';
@@ -51,4 +54,23 @@ export const saveHousehold = ({ household, members, person }: JoinedHousehold): 
     householdMemberRepository.replaceAll(members);
   });
   householdChanges.notify();
+};
+
+/**
+ * Sharing ends on this phone: the person's own data stays as it is, now private, and everything of the
+ * household goes (docs/v2/PLAN.md 2.7). What is left says which household it was and why it ended, and the
+ * sign-in stays, so that the person can still delete their account.
+ */
+export const stopSharing = async (
+  status: 'removed' | 'disconnected' | 'ended',
+  { reason = null, unasked = false }: { reason?: 'key-reset' | null; unasked?: boolean } = {}
+): Promise<void> => {
+  const { projectId, apiKey, appId, myUid, myEmail, myName, myRole } = householdRepository.get() as Household;
+  inTransaction(() => {
+    householdRepository.forget();
+    householdRepository.save({ projectId, apiKey, appId, myUid, myEmail, myName, myRole, status, lastError: reason });
+    if (unasked) settingsService.setSetting(SETTING_KEYS.HOUSEHOLD_NEWS, status);
+  });
+  householdChanges.setRequests(0);
+  for (const secret of ['key', 'words', 'joiningKey'] as const) await householdSecrets.delete(secret);
 };

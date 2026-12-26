@@ -17,12 +17,10 @@ import { Banner, Button, ERROR_COLOR, type IconName } from '../ui/screenParts';
 interface HouseholdScreenProps {
   title?: string;
   onBack?: () => void;
-  /** Drawn over the screen, for example a sheet. */
-  overlay?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export function HouseholdScreen({ title = 'Household cloud', onBack, overlay, children }: HouseholdScreenProps) {
+export function HouseholdScreen({ title = 'Household cloud', onBack, children }: HouseholdScreenProps) {
   const { colors: c } = useTheme().theme;
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -34,7 +32,6 @@ export function HouseholdScreen({ title = 'Household cloud', onBack, overlay, ch
           <View style={styles.content}>{children}</View>
         </ScrollView>
       </KeyboardAvoidingView>
-      {overlay}
     </View>
   );
 }
