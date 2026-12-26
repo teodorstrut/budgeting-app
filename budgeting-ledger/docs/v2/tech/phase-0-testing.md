@@ -542,7 +542,7 @@ Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and
 
 This replaces the single `e2e` job described above. Before: about 31 minutes for a green pull request (`ci` 2.5, APK build 10.5, emulator start and 11 flows in a row 16). First run of the new pipeline (pull request #23, cold Gradle cache): 18 min 20 s, all 11 flows passed on the first attempt. With the cache filled about 13 is expected **(validate)**.
 
-- **`build-apk`** starts together with `ci`. The repository is public, so runner minutes are free and there is no reason to wait. It also runs on pushes to `main`, only to refresh the Gradle cache.
+- **`build-apk`** starts together with `ci`. The repository is public, so runner minutes are free and there is no reason to wait. It also runs on pushes to `main`, only to fill the Gradle cache; when the saved cache already matches `package-lock.json`, `app.config.js` and `pipeline.yml`, it skips the build and ends in seconds.
 - **`flows`** (needs `ci` and `build-apk`): four groups in parallel, one emulator each. `npm run check:e2e` fails if a flow is in no group or in two, so a new flow cannot be forgotten.
 - **Java:** the app is built with 17; the `flows` jobs run Maestro on 25 (pinned), with the `sun.misc.Unsafe` warning of a library inside Maestro switched off. Later Java versions are planned to block that feature, so check Maestro before moving past 25.
 - **`e2e`** is now a short job that is green only if all groups are. It keeps the name of the required check. It always runs on a pull request, because GitHub counts a skipped required check as passed.

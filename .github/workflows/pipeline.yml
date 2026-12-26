@@ -3,7 +3,8 @@ name: pipeline
 # One workflow. `ci` and `e2e` are the two required checks on `main`
 # (docs/v2/tech/phase-0-testing.md, section 8):
 #   ci         runs on every pull request into main and on every push to main.
-#   build-apk  builds the app for the emulator, next to ci. On main it only refreshes the Gradle cache.
+#   build-apk  builds the app for the emulator, next to ci. On main it only fills the Gradle cache,
+#              and does nothing when the cache already matches the libraries.
 #   flows      pull requests only, after ci and build-apk: the Maestro flows, in groups, one emulator each.
 #   e2e        pull requests only: one result for all the groups, so the required check keeps its name.
 on:
@@ -87,23 +88,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: budgeting-ledger/package-lock.json
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-
       # A pull request can read the caches of main but not those of other pull requests, so only main
-      # saves this one (last step). A new lockfile starts from the latest older cache.
+      # saves this one (last step). A pull request with a new lockfile starts from the latest older cache.
+      # On main an exact match means the libraries have not changed since the cache was saved: the cache is
+      # only looked up, never downloaded, and every later step is skipped. Without a match main builds from
+      # scratch, so the new cache does not carry the leftovers of old library versions.
       - name: Restore the Gradle cache
         id: gradle-cache
         uses: actions/cache/restore@v6
         with:
+          lookup-only: ${{ github.event_name == 'push' }}
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
@@ -111,22 +105,39 @@ jobs:
           restore-keys: |
             gradle-build-${{ runner.os }}-
 
+      - uses: actions/setup-node@v7
+        if: github.event_name == 'pull_request' || steps.gradle-cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: budgeting-ledger/package-lock.json
+
+      - uses: actions/setup-java@v6
+        if: github.event_name == 'pull_request' || steps.gradle-cache.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
       # Native modules of the app are compiled by Gradle; the Node-only test database (better-sqlite3)
       # is not needed for the end-to-end build, so install scripts are skipped.
       - name: Install dependencies
+        if: github.event_name == 'pull_request' || steps.gradle-cache.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
 
       - name: Install the Android SDK parts the generated project asks for
+        if: github.event_name == 'pull_request' || steps.gradle-cache.outputs.cache-hit != 'true'
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
 
       - name: Generate the native Android project
+        if: github.event_name == 'pull_request' || steps.gradle-cache.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform android --no-install
 
       # --build-cache stores task outputs in ~/.gradle/caches, so unchanged libraries are not compiled again.
       - name: Build the release APK (x86_64 only)
+        if: github.event_name == 'pull_request' || steps.gradle-cache.outputs.cache-hit != 'true'
         working-directory: budgeting-ledger/android
         env:
           CI: '1'
