@@ -1,6 +1,6 @@
 # Phase 1 technical analysis: backup and restore
 
-Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. Step 1.0 (package update) is done, see 12.1; no backup code has been written. Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
+Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. Steps 1.0 (package update) and 1.1 (picker spike) are done, see section 12; no backup code has been written. Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
 
 ## 1. What Phase 1 delivers
 
@@ -109,16 +109,16 @@ The new route needs the typed-routes types regenerated (`expo customize` / dev s
 2. Read the own categories, the budgets for them, the own transactions, `monthStartDay` and `theme` (by key).
 3. `COMMIT`.
 4. Build the object with explicit keys in a fixed order, convert `monthStartDay` to a number, apply D7 ordering, serialise.
-5. Ask the person for a folder (`Directory.pickDirectoryAsync`), create the file (`createFile(name, 'application/json')`), write the text, then read it back and compare its length and `counts`; report success only if they match.
-6. Show the "Saved" state: file name, the counts, the date, and the warning that the file holds the whole financial history unprotected and where to keep it.
+5. Ask the person for a folder (`Directory.pickDirectoryAsync`, starting in Documents because Android refuses the storage root and Downloads, see 12.2), create the file (`createFile(name, 'application/json')`), write the text, then read it back and compare it with what was written; report success only if they match.
+6. Show the "Saved" state: file name as reported by `file.name` (Android adds " (1)" when the name is taken), the counts, the date, and the warning that the file holds the whole financial history unprotected and where to keep it.
 7. The summary also states what was **not** included when it is more than zero: "N transactions from other people (Google Sheets) are not included." Nothing disappears silently. (See Q1.)
 
-If the person cancels the folder picker, nothing is written and no error is shown. If writing fails (no space, folder gone) the person sees the reason and no partial file is left behind where the app can delete it (validate on the emulator).
+If the person cancels the folder picker, nothing is written and no error is shown. A cancel is recognised by the error **message**: the error code is shortened to something meaningless in release builds (12.2). Any other failure is shown. If writing fails (no space, folder gone) the person sees the reason and no partial file is left behind where the app can delete it (validate on the emulator).
 
 ### 5.3 Import
 
-1. Ask for a file (`File.pickFileAsync`, any type, since Android providers report JSON as `application/json`, `text/plain` or `application/octet-stream` inconsistently; the content decides, not the type). Cancel: nothing happens.
-2. Check the size (D9), read the text, run `validateBackup`. If it fails, show the reason from 7.3 and stop. **Nothing in the database has been touched at this point.**
+1. Ask for a file (`File.pickFileAsync`, any type, since Android providers report JSON as `application/json`, `text/plain` or `application/octet-stream` inconsistently; the content decides, not the type). Cancel: nothing happens. `pickFileAsync({...})` reports real errors as a cancel too (12.2), so the wrapper uses the form that rejects and recognises a cancel by its message.
+2. Check the size (D9), read the **bytes** and decode them strictly as UTF-8 (`text()` would silently replace invalid bytes, 12.2; a byte-order mark is dropped), run `validateBackup`. If it fails, show the reason from 7.3 and stop. **Nothing in the database has been touched at this point.**
 3. Show the preview: file date, counts, date range of the transactions, month start day, theme, and a plain sentence about what will be lost: "This replaces everything on this phone: N transactions, N categories, N budgets. Settings for Google Sheets stay as they are." Buttons: Cancel, Replace everything.
 4. On confirmation: let the screen draw its "Restoring" state, then run `replaceAll` synchronously:
    1. `BEGIN IMMEDIATE` (takes the write lock at once; if a background sync holds it, fail with "the app is busy, try again" and change nothing).
@@ -224,8 +224,8 @@ Phase 0 planned `tests/support/fixtures/baseline.ts` but it was never created. I
 
 ### 8.5 End to end (Maestro) and manual
 - **Step 1.1 spike (on the emulator only):** find out whether Maestro can drive Android's system folder picker and file picker (the DocumentsUI app: "Use this folder", "Allow", select file by name). Maestro sees system UI through accessibility, so it is likely to work; the unknowns are the dialog texts on the emulator's Android version and stability.
-- **If it works:** flow `.maestro/12-backup-restore.yaml`: add a known transaction and set month start day and theme, Export to the Downloads folder, Reset all data, check the data is gone, Import the file, assert the transaction, totals, month start day and theme are back. Runs in the `e2e` job; stable file name set by the flow's date is avoided by picking the only `budgeting-ledger-backup-*` file in a clean emulator.
-- **If it does not work reliably:** the flow covers everything up to the pickers (screens, Export button present, Import button present, warning text) and the file hand-over becomes a written check in `MANUAL_TESTING.md`: export, see the file in the Files app, import it. The Jest side stays the same.
+- **It works (12.2), so this is the plan:** flow `.maestro/12-backup-restore.yaml`: add a known transaction and set month start day and theme, Export to the Documents folder (Android refuses Downloads, 12.2), Reset all data, check the data is gone, Import the file, assert the transaction, totals, month start day and theme are back. Runs in the `e2e` job; stable file name set by the flow's date is avoided by picking the only `budgeting-ledger-backup-*` file in a clean emulator.
+- **Fallback, only if it turns out unreliable in CI:** the flow covers everything up to the pickers (screens, Export button present, Import button present, warning text) and the file hand-over becomes a written check in `MANUAL_TESTING.md`: export, see the file in the Files app, import it. The Jest side stays the same.
 - **Manual check, owner, on their own phone (exit criterion):** export the real data; restore it on the emulator or a second install; compare the totals screen by screen (dashboard, history, reports, budgets, categories, settings); record the totals in this document's results section.
 
 ## 9. Risks
@@ -319,6 +319,31 @@ This document's `expo-file-system ~58.0.15` now means `~58.0.18` (Expo's list af
 
 Still to come for step 1.0: the `ci` and `e2e` jobs on GitHub.
 
-### 12.2 Later steps
+### 12.2 Step 1.1: spike on the file pickers (2026-12-26)
 
-(Filled in as the steps are done: spike findings, test counts, coverage, the owner's restore check.)
+Run on the Android 14 emulator (API 34, the same version as CI) in a release build, with a throwaway screen that lived only in the local build copy. Nothing of it is in the repository.
+
+**Decision: the folder picker stays (D1, Q2); `expo-sharing` is not needed.** Export, read-back, import, cancel and delete all work, and Maestro can drive both system dialogs.
+
+| Question | Finding |
+|---|---|
+| API on `expo-file-system` 58.0.18 | `Directory.pickDirectoryAsync(initialUri?)`, `directory.createFile(name, mimeType)`, `File.pickFileAsync(...)`, `file.write(text)`, `file.text()`, `file.bytes()`, `file.size`, `file.delete()`. `write`, `text` and `bytes` return promises |
+| Round trip | A file with Romanian letters, emoji with skin tone and joiner, quotes, a newline and Hebrew came back identical |
+| **Where can one save?** | **Not in the storage root and not in Downloads:** Android disables "Use this folder" there ("Can't use this folder. To protect your privacy, choose another folder"). The picker opens in the root the first time, so the person would start at a dead end. Passing `content://com.android.externalstorage.documents/document/primary%3ADocuments` as `initialUri` opens it in Documents, where saving works |
+| Consent | Android then asks "Allow budgeting-ledger to access files in Documents? This will let budgeting-ledger access current and future content stored in Documents". The library keeps this permission permanently and offers no way to give it back |
+| Same file name twice | Android adds a number: `budgeting-ledger-backup-2026-12-26 (1).json`. Nothing is overwritten. The Saved state must show the name the file really got (`file.name`) |
+| Cancelling | The folder picker rejects. `pickFileAsync({...})` returns `canceled: true`, but **also for every real error**, so a failure would look like a cancel. The form `pickFileAsync(undefined, '*/*')` rejects with the reason, but is marked deprecated |
+| **Telling a cancel from an error** | The error `code` is useless in a release build: it was `ERR_VH1`, because it is made from a class name that R8 shortens. Only the message is stable ("The file picker was cancelled by the user") |
+| Invalid UTF-8 | `text()` does not fail, it silently puts in replacement characters. `bytes()` with `new TextDecoder('utf-8', { fatal: true })` works on Hermes, throws on invalid bytes and drops a byte-order mark |
+| Speed | 5.9 MB (60,000 records): 0.24 s to write and read back, 0.14 s to read twice |
+| Deleting a partial file | `file.delete()` works on a file created through the picker |
+| Picker memory | It reopens in the last folder used. Back goes up one folder at a time, so a cancel can take several presses |
+| Maestro 2.13.0 | A flow that exports, imports and cancels an import passed 3 of 3 runs from a cleared picker (35 to 39 s each). The dialogs are found by their text ("USE THIS FOLDER", "ALLOW") and the file by its name |
+
+**Changes made to this document because of it:** 5.2 step 5 and 5.3 steps 1 and 2 (start folder, real file name, strict decoding, how a cancel is recognised), 8.5 (the flow uses Documents, not Downloads, and there will be a flow instead of a manual check).
+
+**Not covered:** other Android versions and manufacturers' own file apps, and saving straight to Google Drive (no account on the emulator). If the start folder is not understood, the picker opens wherever it likes and still works.
+
+### 12.3 Later steps
+
+(Filled in as the steps are done: test counts, coverage, the owner's restore check.)
