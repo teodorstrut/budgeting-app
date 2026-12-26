@@ -1,22 +1,21 @@
 # v2 data schema: household sharing
 
-Status: draft 0.5, 2026-12-26 (after Phase 2: clearer names, the document `household/status`, how data is encrypted). Draft 0.4, same day (the household key reaches a new member through a key pair; the backup brings a person to a new phone). Draft 0.3, same day (after the owner's screen review: member status "deleted", ending a household, what is not encrypted, and the rules for leaving; all *assumed* until Phase 2 and Phase 4). Draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
+Status: draft 0.6, 2026-12-26 (Google Sheets sync is removed: `sync_configs` and `sync_deletions` are gone, `household_outbox` is new). Draft 0.5, same day (after Phase 2: clearer names, the document `household/status`, how data is encrypted). Draft 0.4, same day (the household key reaches a new member through a key pair; the backup brings a person to a new phone). Draft 0.3, same day (after the owner's screen review: member status "deleted", ending a household, what is not encrypted, and the rules for leaving; all *assumed* until Phase 2 and Phase 4). Draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
 
 ## 1. Today (v1) for comparison
+
+A phone that once had Google Sheets sync also has the unused columns `ownerKey` (categories, transactions), `isAdopted` (categories) and `isReadOnly` (transactions). They stay and no code uses them.
 
 ```mermaid
 erDiagram
     categories ||--o{ transactions : "categoryId"
     categories ||--o| budgets : "categoryId (unique)"
-    transactions ||--o| sync_deletions : "transactionId (tombstone)"
 
     categories {
         INTEGER id PK
         TEXT emoji
         TEXT name
         TEXT type "income or expense"
-        TEXT ownerKey "foreign owner, Sheets only"
-        INTEGER isAdopted "Sheets only"
     }
     transactions {
         INTEGER id PK
@@ -27,30 +26,16 @@ erDiagram
         TEXT date
         TEXT createdAt
         TEXT updatedAt
-        TEXT ownerKey "random install id"
-        INTEGER isReadOnly "1 = another person's row"
     }
     budgets {
         INTEGER id PK
         INTEGER categoryId UK
         REAL amount
     }
-    sync_deletions {
-        INTEGER transactionId PK
-        TEXT deletedAt
-    }
     settings {
         INTEGER id PK
         TEXT key UK
         TEXT value
-    }
-    sync_configs {
-        INTEGER id PK
-        TEXT provider "google"
-        TEXT spreadsheetId
-        TEXT sheetName
-        TEXT lastSync
-        TEXT status
     }
 ```
 
@@ -63,7 +48,7 @@ erDiagram
     categories }o--o| household_categories : "remoteId (link, 1 to 1)"
     household_categories ||--o{ household_transactions : "remoteCategoryId"
     household_members ||--o{ household_transactions : "memberUid"
-    transactions ||--o| sync_deletions : "tombstone"
+    transactions ||--o| household_outbox : "still to send or withdraw"
     household ||--o{ household_members : "has"
     household ||--o{ sync_cursors : "tracks"
 
@@ -73,8 +58,6 @@ erDiagram
         TEXT name
         TEXT type
         TEXT remoteId UK "NEW: household category id, null = private"
-        TEXT ownerKey "legacy, removed with Sheets"
-        INTEGER isAdopted "legacy, removed with Sheets"
     }
     transactions {
         INTEGER id PK
@@ -86,18 +69,14 @@ erDiagram
         TEXT createdAt
         TEXT updatedAt
         TEXT remoteId UK "NEW: cloud document id, null = never shared"
-        TEXT ownerKey "legacy, removed with Sheets"
-        INTEGER isReadOnly "legacy, removed with Sheets"
     }
     budgets {
         INTEGER id PK
         INTEGER categoryId UK
         REAL amount "linked categories: mirrors the household budget"
     }
-    sync_deletions {
-        INTEGER transactionId PK
-        TEXT remoteId "NEW: which cloud document to withdraw"
-        TEXT deletedAt
+    household_outbox {
+        TEXT remoteId PK "NEW: which cloud document to send or withdraw, settled in the Phase 3 analysis"
     }
     settings {
         INTEGER id PK
@@ -150,14 +129,12 @@ erDiagram
     }
 ```
 
-`sync_configs` stays as it is until Google Sheets sync is removed. It is left out of the diagram because the household feature does not touch it.
-
 Never stored in SQLite: the household key, this phone's private key (used once to receive the household key), the Firebase project settings and the sign-in session. These live in `expo-secure-store`. An unfinished setup (PLAN.md 2.12) also keeps the typed name and email and two notes there or in `settings`, never the password; Phase 3 decides which.
 
 ### Invariants the code must keep
 
 1. `categories.remoteId` is unique when set. A household category is linked to at most one local category.
-2. `transactions.remoteId` is set only while the transaction's category is linked. Unlinking or recategorising a transaction to an unlinked category clears it and writes a `sync_deletions` row, so the cloud copy is withdrawn.
+2. `transactions.remoteId` is set only while the transaction's category is linked. Unlinking or recategorising a transaction to an unlinked category clears it and writes a `household_outbox` row, so the cloud copy is withdrawn.
 3. `household_transactions` is a cache of other members' data. It is never edited by the user and can be dropped and rebuilt from the cloud, except rows of a member whose account is deleted: those exist only on the phones that already have them (invariant 8).
 4. `household_categories` mirrors the cloud list. A row that disappears from the cloud means the category was deleted. Every local category linked to it is unlinked (it keeps its last name, emoji and budget), and its `household_transactions` rows are removed.
 5. For a linked category, the local row's emoji, name, type and `budgets.amount` are overwritten from `household_categories` on every pull. The UI blocks local edits.
@@ -255,12 +232,10 @@ Security rules (published once by the owner; the tested draft is [tech/phase-2-f
 
 | Table | Change | Detail |
 |---|---|---|
-| `categories` | modified | Add `remoteId TEXT` with a unique index (partial, where not null). `ownerKey` and `isAdopted` become legacy: still present, no longer written by new code, dropped when Sheets sync is removed. |
-| `transactions` | modified | Add `remoteId TEXT` with a unique index (partial, where not null). `ownerKey` and `isReadOnly` become legacy. Other people's transactions no longer go in this table. |
+| `categories` | modified | Add `remoteId TEXT` with a unique index (partial, where not null). |
+| `transactions` | modified | Add `remoteId TEXT` with a unique index (partial, where not null). Other people's transactions never go in this table. |
 | `budgets` | unchanged | Same columns. For a linked category the amount is written by the sync, not by the user. |
 | `settings` | unchanged | Same table. `monthStartDay` also becomes a household value, mirrored here. |
-| `sync_deletions` | modified | Add `remoteId TEXT`, because the transaction row is gone when the tombstone is used. Also used when a transaction is withdrawn (unlinked, recategorised). |
-| `sync_configs` | unchanged | Used only by Sheets until Sheets sync is removed. |
 
 ### New tables
 
@@ -269,12 +244,15 @@ Security rules (published once by the owner; the tested draft is [tech/phase-2-f
 | `household` | One row: the connection to the household cloud, my account, my role, key version, status. |
 | `household_members` | Cache of members for names (name, email fallback) and roles. Includes people who left. |
 | `household_categories` | Cache of the household's canonical category list, including ones not linked to any local category. |
-| `household_transactions` | Other members' transactions, keyed by (member uid, cloud id). Replaces the read-only rows that Sheets sync stored in `transactions`. |
+| `household_transactions` | Other members' transactions, keyed by (member uid, cloud id). |
+| `household_outbox` | What still has to be sent to, or withdrawn from, the cloud. It survives closing the app and works after the transaction row is gone. |
 | `sync_cursors` | Per-scope pull cursors (one per member's transactions, plus categories, members, household). |
 
 ### Behaviour that changes with the schema
 
-| Today | v2 |
+The left column is the app until December 2026, with Google Sheets sync.
+
+| Before | v2 |
 |---|---|
 | Other people's transactions are rows in `transactions` with `isReadOnly = 1`, matched by owner, date and amount. | They live in `household_transactions`, keyed by (member uid, cloud id). Duplicate and edited rows are no longer a problem. |
 | Other people's categories are extra `categories` rows (`ownerKey` set, "From Other Users"), merged by emoji and name. | One household list in `household_categories`; a local category links to it through `categories.remoteId`. |
@@ -286,4 +264,4 @@ Security rules (published once by the owner; the tested draft is [tech/phase-2-f
 
 ### Migration (Phase 3)
 
-All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the Sheets sync will be removed in a follow-up after the household release and replaced by a CSV export. The Phase 1 backup file is versioned and does not include `household*`, `household_transactions` or `sync_cursors`; from Phase 3 on it also includes the `remoteId` links of categories and transactions and the Firebase project settings, so that a backup can bring a person to a new phone (decided 2026-12-26, PLAN.md 2.9), and never the household key, a private key, a password or a session. Files from older versions must keep importing.
+All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the sync was removed before Phase 3. The Phase 1 backup file is versioned and does not include `household*`, `household_transactions` or `sync_cursors`; from Phase 3 on it also includes the `remoteId` links of categories and transactions and the Firebase project settings, so that a backup can bring a person to a new phone (decided 2026-12-26, PLAN.md 2.9), and never the household key, a private key, a password or a session. Files from older versions must keep importing.

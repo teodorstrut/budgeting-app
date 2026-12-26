@@ -1,6 +1,9 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.5, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Next is Phase 3.
+Status: draft 0.6, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Next is Phase 3. Google Sheets sync is removed before it starts (owner, 2026-12-26).
+
+Changes since draft 0.5:
+- **Google Sheets sync is removed now, before Phase 3**, instead of after the household release (owner, 2026-12-26; section 2.11). The CSV export stays a follow-up.
 
 Changes since draft 0.4, from Phase 2 on 2026-12-26:
 - The end-to-end tests of the household features use a **test-only Firebase project**, not the emulators (section 4, test isolation).
@@ -144,11 +147,11 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 
 ### 2.9 Backup and restore (Phase 1)
 - A full export of the app's data to one file, and a full import of that file, in Settings. **Decided 2026-12-01, and built first, before any household work**, to protect the owner's data while the app changes underneath.
-- The export contains: categories, budgets, transactions, and the settings (month start day, light or dark theme). It does **not** contain the Google Sheets configuration, and never any secret (database key, tokens).
+- The export contains: categories, budgets, transactions, and the settings (month start day, light or dark theme). It never contains any secret (database key, tokens).
 - Format: one **plain JSON file** with a format version, shown with a clear warning that the file holds the person's whole financial history unprotected. **There is no passphrase and no encryption of the file, now or planned (owner, 2026-12-26): the feature stays as simple as possible.** The file is readable on any phone because it does not depend on the per-install database key; import writes into the new phone's own encrypted database.
 - Simplicity rule: the export is **everything the person has locally and nothing else**: all their categories, budgets and transactions, plus their preferences (month start day, theme colour). No options, no partial export, no merge.
 - Import **replaces everything**, all or nothing, behind a confirmation. The file is validated first (version, structure, every transaction points to a category, amounts and dates valid); the load then runs in one database transaction, so a bad file changes nothing.
-- **Decided 2026-12-26 (owner): only the person's own rows are exported.** Rows that exist only because of Google Sheets (other people's transactions, `ownerKey`, `isAdopted`, `isReadOnly`) are left out; an adopted category that holds the person's own transactions is exported as an ordinary category.
+- The export holds every row on the phone. (Until Google Sheets sync was removed, other people's rows from the Sheet were left out.)
 - When household data arrives (Phase 3), the format version is raised, files made by older versions must still import (a test checks it), and the household links (`remoteId`) and project settings become part of the file (next bullet).
 - **A backup is the main way to a new phone.** (decided 2026-12-26) The person imports their backup, signs in again, gets the key (section 2.8), and the rest comes from the cloud. It is better than signing in alone (section 2.5), because their own transactions come back editable and private ones come back too. The details below were part of the suggestion the owner agreed to; Phase 3 settles how they are built.
   - The file then also holds the Firebase project settings, the category links and the cloud ids of shared transactions. Without the ids the same transaction would appear twice. It never holds the household key, a password or a session, because it is not encrypted.
@@ -164,7 +167,7 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - **Platform:** Android only for release one. iOS builds are not verified in CI or on a device, so iOS households are untested and not supported until a later release.
 
 ### 2.11 Not in scope
-- Google Sheets migration. The Sheets sync stays working **through the household release** and is removed in a separate follow-up, together with its legacy columns and "From Other Users". A CSV export (a readable one, next to the Phase 1 file) replaces it then.
+- Google Sheets. **The sync is removed before Phase 3** (owner, 2026-12-26; draft 0.5 kept it through the household release). Reasons: nobody else used the shared spreadsheet, the backup file protects the data, and its tables would have forced workarounds in the data layer. On a phone that updates, no transaction, category or budget is deleted and rows from the Sheet become ordinary rows; the old columns stay in the database, unused. Until the household release there is no sharing at all. A readable CSV export, next to the Phase 1 file, stays a possible follow-up.
 - Notifications of any kind. The owner sees a join request the next time they open the app, and there is no "Remind the owner" button. (decided 2026-12-26; Phase 9)
 - Google sign-in, currency handling, archiving or merging household categories, private-transaction cloud backup, per-person budgets, ownership transfer, more than one household per phone, iOS households.
 - Documentation of the finished feature is written after the app is built (Phase 8).
@@ -261,7 +264,7 @@ Scope:
   - schema creation, seeding and migration from an older database file;
 - **Coverage gate:** all functional and logic code must be covered, with at least **90% line coverage and 90% branch coverage**, measured by Jest and enforced as thresholds in the Jest configuration, so the CI check fails below them. Maestro flows do not count toward the numbers.
   - In scope: `services/`, `database/repositories/`, `database/schema.ts`, `utils/`, `hooks/`, and the logic inside screens and components (calculator keypad, pickers, chart data shaping, filters and toggles).
-  - **Boilerplate is detected and excluded**, each exclusion a glob in the Jest configuration with a one-line reason in `docs/v2/tech/coverage-exclusions.md`. Excluded: all Google Sheets code (removed in the follow-up), and five presentational styling wrappers (`Card`, `AppInputLabel`, `AppSelectorField`, `AppTextInput`, `SummaryTile`). Not excluded, contrary to the first guess: `app/_layout.tsx`, `database/mockData.ts`, `database/connection.ts`. Line-level ignore comments are allowed only for defensive branches that cannot happen (five today), each with a reason. Logic is never excluded because it is hard to test. It is moved into a testable function or hook instead.
+  - **Boilerplate is detected and excluded**, each exclusion a glob in the Jest configuration with a one-line reason in `docs/v2/tech/coverage-exclusions.md`. Excluded: all Google Sheets code (until it was removed on 2026-12-26), and five presentational styling wrappers (`Card`, `AppInputLabel`, `AppSelectorField`, `AppTextInput`, `SummaryTile`). Not excluded, contrary to the first guess: `app/_layout.tsx`, `database/mockData.ts`, `database/connection.ts`. Line-level ignore comments are allowed only for defensive branches that cannot happen (five today), each with a reason. Logic is never excluded because it is hard to test. It is moved into a testable function or hook instead.
 - **End-to-end flows** with Maestro against an Android build: first launch and seeded categories; add, edit and delete a transaction; set a budget and see the health colour; History search and period navigation; Reports toggle and drilldown; Bill Splitter; Manage Categories; changing the month start day.
 - **CI, two required checks (GitHub Actions)**, jobs `ci` and `e2e` in one workflow file, on every pull request into `main`:
   - `ci`: lint, type check, licence check, bundle check, e2e-hook check, the Jest suite with the coverage gate, and the suite again in two other time zones. Fast.
@@ -387,7 +390,7 @@ Technical analysis: `docs/v2/tech/phase-6-transaction-sync.md`.
 ### Phase 7: budgets and screens
 Goal: the people-facing result you described: Bob and Alice see how close they are to the cap.
 
-Scope: Mine and Household views on Dashboard, History and Reports (expense and income), with the small header pill, All as the default on Ledger and Reports, lock marks on other people's transactions and the read-only transaction details screen; budget health and reports counting everyone's spending in linked categories; author names; empty states; sync banner; per-member breakdown on household budgets. "From Other Users" is not touched here; it goes with Sheets in the follow-up.
+Scope: Mine and Household views on Dashboard, History and Reports (expense and income), with the small header pill, All as the default on Ledger and Reports, lock marks on other people's transactions and the read-only transaction details screen; budget health and reports counting everyone's spending in linked categories; author names; empty states; sync banner; per-member breakdown on household budgets. ("From Other Users" and the old Mine / All switch went with Google Sheets, before Phase 3.)
 
 End-to-end slice: Maestro flows on both views against a seeded household, with private transactions in it, whose totals match a hand-calculated fixture.
 
@@ -398,7 +401,7 @@ Technical analysis: `docs/v2/tech/phase-7-budget-screens.md`.
 ### Phase 8: hardening, release and documentation
 Scope: a final run on two real Android devices; a security review, rules finalised and republished in the owner guide with screenshots; upgrade test from a real v1 install; performance check; the complete documentation (functional, technical, gotchas, manual testing, owner guide); and a third-party notices file generated from the dependency tree (including the EFF word list attribution) plus an open-source licences screen in the app, so that the copyright and licence notices of the bundled libraries (MIT, BSD and Apache-2.0 all require them) ship with the app. The household end-to-end flows already run in CI since Phase 4; this phase reviews and extends them.
 
-Follow-up, separate: remove Google Sheets sync, the legacy columns and "From Other Users"; add the CSV export.
+Follow-up, separate: add the CSV export.
 
 Technical analysis: `docs/v2/tech/phase-8-release.md`.
 
@@ -426,9 +429,8 @@ Needing a decision or a drawing, to be settled in the matching technical analysi
 - **Phase 4:** the test-only Firebase project in CI (decided 2026-12-26, section 4): one run at a time per project, the secret for pull requests that do not receive secrets (forks, Dependabot), and what happens when Google is unreachable.
 - **Phase 4:** deleting an account (section 2.7): the details marked assumed, and the security rules it needs. (The screens were drawn on 2026-12-26.) Other phones must be able to tell "account deleted" (keep the copies, clear the name and email) from "the owner deleted a leaver's data" (drop the copies), so [SCHEMA.md](./SCHEMA.md) proposes a member status "deleted" (*assumed*). Members' phones must also learn that the household has ended, and say so in their own words, because "The owner removed you" would be wrong. The developer has no access to a household's Firebase project, so the web page can only explain the way in the app and point to the household's owner; check that this satisfies Google Play before a public release.
 - **Phase 4:** how other phones learn that the owner deleted a leaver's shared data (assumed: a marker on the member document, and the phones drop that member's cached transactions).
-- **Phase 1 and 3:** the backup file details: which legacy Sheets rows are left out (decided 2026-12-26: only the person's own rows, as in 2.9; the technical analysis checks how rows moved to a new phone through Sheets are marked), where the file goes on Android, and whether a Maestro flow can drive the system file dialogs.
+- **Phase 1 and 3:** the backup file details: where the file goes on Android, and whether a Maestro flow can drive the system file dialogs.
 - **After Phase 0, owner:** the v1 patch release (section 2.10). Phase 0 itself is closed and the `v1-baseline` tag exists on `main`; the baseline documents were not verified by Claude.
-- **Until the follow-up:** Google Sheets code is excluded from the coverage gate and gets no new tests. The risk is that nothing would catch a change that breaks it, so until it is removed no Sheets code and none of its legacy columns (`ownerKey`, `isAdopted`, `isReadOnly`) is changed, and the Phase 3 migration test checks that they are still there.
 - **Revisit before anyone else installs a build:** the "no gate" rollout (section 2.10).
 - Resolved since draft 0.1 and removed from this list: the choice of test tools (validated in Phase 0), the 90% branch coverage of the large screens (reached in Phase 0), where the Firebase settings travel (in the invite), whether the leaver's data stays (yes, with the owner able to delete it), whether the Household view shows income (yes).
 

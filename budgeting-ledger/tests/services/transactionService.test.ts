@@ -1,7 +1,6 @@
 import db from '@/database/connection';
 import { transactionService } from '@/services/transactionService';
 import { transactionRepository } from '@/database/repositories/transactionRepository';
-import { syncDeletionRepository } from '@/database/repositories/syncDeletionRepository';
 import { freshDb } from '@/tests/support/db';
 import { makeCategory, makeTransaction, setSetting } from '@/tests/support/factories';
 import { freezeTime } from '@/tests/support/time';
@@ -168,60 +167,17 @@ describe('transactionService', () => {
   });
 
   describe('deleteTransaction', () => {
-    it('removes the transaction and records a tombstone with the time of deletion', () => {
-      freezeTime(2026, 4, 2, 8, 0, 0);
+    it('removes only that transaction', () => {
       const id = makeTransaction();
+      const other = makeTransaction();
       transactionService.deleteTransaction(id);
-      expect(transactionRepository.getById(id)).toBeNull();
-      expect(syncDeletionRepository.getDeletedSince('2000-01-01T00:00:00.000Z')).toEqual([
-        { transactionId: id, deletedAt: new Date(2026, 3, 2, 8, 0, 0).toISOString() },
-      ]);
+      expect(transactionRepository.getAll().map((t) => t.id)).toEqual([other]);
     });
 
-    it('deleting through the repository directly leaves no tombstone (GOTCHAS)', () => {
-      const id = makeTransaction();
-      transactionRepository.delete(id);
-      expect(countRows('sync_deletions')).toBe(0);
-    });
-
-    it('does nothing, and records no tombstone, for an id that does not exist', () => {
+    it('does nothing for an id that does not exist', () => {
       makeTransaction();
       expect(() => transactionService.deleteTransaction(999)).not.toThrow();
-      expect(countRows('sync_deletions')).toBe(0);
       expect(countRows('transactions')).toBe(1);
-    });
-
-    it('a second delete of the same transaction keeps the first tombstone time', () => {
-      freezeTime(2026, 4, 2, 8, 0, 0);
-      const id = makeTransaction();
-      transactionService.deleteTransaction(id);
-      freezeTime(2026, 4, 9, 8, 0, 0);
-      transactionService.deleteTransaction(id);
-      expect(syncDeletionRepository.getDeletedSince('2000-01-01T00:00:00.000Z')).toEqual([
-        { transactionId: id, deletedAt: new Date(2026, 3, 2, 8, 0, 0).toISOString() },
-      ]);
-    });
-
-    it('rolls everything back and rethrows when recording the tombstone fails', () => {
-      const id = makeTransaction();
-      jest.spyOn(syncDeletionRepository, 'recordTransactionDeletion').mockImplementation(() => {
-        throw new Error('tombstone failed');
-      });
-      expect(() => transactionService.deleteTransaction(id)).toThrow('tombstone failed');
-      expect(transactionRepository.getById(id)).not.toBeNull();
-      // The transaction was closed: starting a new one works.
-      expect(() => db.execSync('BEGIN TRANSACTION')).not.toThrow();
-      db.execSync('ROLLBACK');
-    });
-
-    it('rolls the tombstone back when the delete itself fails', () => {
-      const id = makeTransaction();
-      jest.spyOn(transactionRepository, 'delete').mockImplementation(() => {
-        throw new Error('delete failed');
-      });
-      expect(() => transactionService.deleteTransaction(id)).toThrow('delete failed');
-      expect(countRows('sync_deletions')).toBe(0);
-      expect(transactionRepository.getById(id)).not.toBeNull();
     });
   });
 
@@ -350,49 +306,6 @@ describe('transactionService', () => {
       makeTransaction({ categoryId: salary, type: 'income', amount: 1000, date: '2026-03-05' });
       expect(transactionService.getCategorySpendingForMonth('2026-03-01', '2026-03-31', 'income')[0].totalSpent).toBe(1000);
       expect(transactionService.getSpendingEvolutionForPeriods([{ start: '2026-03-01', end: '2026-03-31' }], null, 'income')[0].total).toBe(1000);
-    });
-  });
-
-  describe('rows for Google sync', () => {
-    it('getRowsForGoogleSync leaves out other people\'s read-only transactions and describes the category as text', () => {
-      const food = makeCategory({ emoji: '🍎', name: 'Groceries' });
-      const plain = makeCategory({ emoji: null, name: 'Plain' });
-      makeTransaction({ categoryId: food, note: '  apples  ', amount: 3, date: '2026-03-01', updatedAt: '2026-03-01T10:00:00.000Z' });
-      makeTransaction({ categoryId: plain, note: '   ', date: '2026-03-02' });
-      makeTransaction({ categoryId: null, note: null, date: '2026-03-03' });
-      makeTransaction({ note: 'bob\'s', ownerKey: 'bob', isReadOnly: 1 });
-
-      const rows = transactionService.getRowsForGoogleSync();
-      expect(rows).toHaveLength(3);
-      expect(rows.find((r) => r.datetime === '2026-03-01')).toMatchObject({ name: 'apples', category: '🍎 Groceries', amount: 3, type: 'expense' });
-      expect(rows.find((r) => r.datetime === '2026-03-02')).toMatchObject({ name: 'Untitled transaction', category: 'Plain' });
-      expect(rows.find((r) => r.datetime === '2026-03-03')).toMatchObject({ name: 'Untitled transaction', category: 'Uncategorized' });
-    });
-
-    it('normalises the database default timestamp format to ISO (GOTCHAS)', () => {
-      makeTransaction({ updatedAt: '2026-03-15 10:00:00', date: '2026-03-01' });
-      makeTransaction({ updatedAt: '2026-03-16T10:00:00.000Z', date: '2026-03-02' });
-      makeTransaction({ updatedAt: null, date: '2026-03-03' });
-      const rows = transactionService.getRowsForGoogleSync();
-      expect(rows.find((r) => r.datetime === '2026-03-01')?.updatedAt).toBe('2026-03-15T10:00:00Z');
-      expect(rows.find((r) => r.datetime === '2026-03-02')?.updatedAt).toBe('2026-03-16T10:00:00.000Z');
-      expect(rows.find((r) => r.datetime === '2026-03-03')?.updatedAt).toBe('');
-    });
-
-    it('getRowsChangedSince returns only changed, own transactions', () => {
-      makeTransaction({ note: 'old', updatedAt: '2026-03-01T00:00:00.000Z' });
-      makeTransaction({ note: 'new', updatedAt: '2026-03-20T00:00:00.000Z' });
-      makeTransaction({ note: 'foreign', updatedAt: '2026-03-20T00:00:00.000Z', ownerKey: 'bob', isReadOnly: 1 });
-      expect(transactionService.getRowsChangedSince('2026-03-10T00:00:00.000Z').map((r) => r.name)).toEqual(['new']);
-    });
-
-    it('getDeletedRowsChangedSince lists tombstones after the given time with ISO timestamps', () => {
-      db.runSync(`INSERT INTO sync_deletions (transactionId, deletedAt) VALUES (1, '2026-03-05 10:00:00')`);
-      db.runSync(`INSERT INTO sync_deletions (transactionId, deletedAt) VALUES (2, '2026-03-12T10:00:00.000Z')`);
-      expect(transactionService.getDeletedRowsChangedSince('2026-03-01')).toEqual([
-        { id: 1, deletedAt: '2026-03-05T10:00:00Z' },
-        { id: 2, deletedAt: '2026-03-12T10:00:00.000Z' },
-      ]);
     });
   });
 });

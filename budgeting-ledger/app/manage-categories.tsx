@@ -46,7 +46,6 @@ export default function ManageCategories() {
   const params = useLocalSearchParams<{ from?: string; type?: CategoryType }>();
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [foreignCategories, setForeignCategories] = useState<Category[]>([]);
   const [selectedType, setSelectedType] = useState<CategoryType>(() =>
     params.type === 'income' || params.type === 'expense' ? params.type : 'expense'
   );
@@ -69,8 +68,7 @@ export default function ManageCategories() {
 
   const loadCategories = useCallback(() => {
     setUsageByCategoryId(countTransactionsByCategory());
-    setCategories(categoryRepository.getAll().filter((c) => !c.ownerKey || c.isAdopted === 1));
-    setForeignCategories(categoryRepository.getForeignCategories());
+    setCategories(categoryRepository.getAll());
   }, []);
 
   useFocusEffect(
@@ -167,12 +165,6 @@ export default function ManageCategories() {
     });
   };
 
-  const handleAdoptCategory = (category: Category) => {
-    if (category.id == null) return;
-    categoryRepository.adoptCategory(category.id);
-    loadCategories();
-  };
-
   const isAddFlow = params.from === 'add';
   const onSurface = theme.colors.onSurface ?? theme.colors.onSurfaceVariant;
   const typeLabel = selectedType === 'expense' ? 'Expense' : 'Income';
@@ -264,44 +256,6 @@ export default function ManageCategories() {
             </Card>
           );
         })}
-        {/* Foreign Categories Section */}
-        {foreignCategories.filter((c) => c.type === selectedType).length > 0 && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: onSurface }]}>Shared with You</Text>
-            </View>
-            {foreignCategories
-              .filter((c) => c.type === selectedType)
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((category, index) => (
-                <Card key={category.id ?? `foreign-${category.name}`} style={[styles.categoryCard, { opacity: 0.75 }]}>
-                  <View style={styles.categoryCardRow}>
-                    <View style={styles.categoryLeft}>
-                      <View style={[styles.emojiCircle, { backgroundColor: bgForIndex(index) }]}>
-                        <Text style={styles.emojiText}>{category.emoji ?? '🏷️'}</Text>
-                      </View>
-                      <View style={styles.categoryInfo}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={[styles.categoryName, { color: onSurface }]}>{category.name}</Text>
-                          <FontAwesome name="user" size={10} color={theme.colors.onSurfaceVariant} />
-                        </View>
-                        <Text style={[styles.categoryMeta, { color: theme.colors.onSurfaceVariant }]}>From another user</Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.iconButton, { backgroundColor: theme.colors.primaryContainer }]}
-                      onPress={() => handleAdoptCategory(category)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${category.name} to my categories`}
-                      activeOpacity={0.8}
-                    >
-                      <FontAwesome name="plus" size={14} color={theme.colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </Card>
-              ))}
-          </>
-        )}
       </ScrollView>
 
       {/* Add / Edit Sheet */}

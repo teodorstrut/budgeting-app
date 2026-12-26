@@ -130,7 +130,7 @@ describe('freshDb', () => {
     const tables = db
       .getAllSync(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
       .map((t: any) => t.name);
-    expect(tables).toEqual(['budgets', 'categories', 'settings', 'sync_configs', 'sync_deletions', 'transactions']);
+    expect(tables).toEqual(['budgets', 'categories', 'settings', 'transactions']);
   });
 
   it('can skip seeding', () => {
@@ -177,15 +177,12 @@ describe('factories', () => {
       emoji: '🍎',
       name: 'Fruit',
       type: 'expense',
-      ownerKey: null,
-      isAdopted: 0,
     });
     expect(db.getFirstSync('SELECT * FROM transactions WHERE id = ?', [transactionId])).toMatchObject({
       amount: 4.5,
       type: 'expense',
       categoryId,
       date: '2026-03-15',
-      isReadOnly: 0,
     });
     expect(db.getFirstSync('SELECT * FROM budgets WHERE id = ?', [budgetId])).toMatchObject({ categoryId, amount: 100 });
     expect(db.getFirstSync('SELECT value FROM settings WHERE key = ?', ['monthStartDay'])).toEqual({ value: '15' });

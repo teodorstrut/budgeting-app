@@ -1,5 +1,7 @@
 # Phase 1 technical analysis: backup and restore
 
+> **Note, 2026-12-26:** Google Sheets sync was removed from the app after this phase ([PLAN.md](../PLAN.md) 2.11). What this document says about Sheets rows, `ownerKey`, tombstones and `lastSync` (D3, D4, Q1) describes the version of that time. Today the file holds every row on the phone, and the file format is unchanged.
+
 Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. All steps are done (1.8 by the owner), see section 12; what the work corrected in this document is listed in 12.3. Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
 
 ## 1. What Phase 1 delivers

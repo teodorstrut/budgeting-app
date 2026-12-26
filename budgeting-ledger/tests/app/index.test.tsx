@@ -110,32 +110,11 @@ describe('Ledger screen: recent transactions', () => {
     expect(screen.queryByText('Day 1')).toBeNull();
   });
 
-  it("hides other people's transactions under Mine and shows them under All", async () => {
-    makeTransaction({ note: 'My lunch', date: '2026-03-05' });
-    makeTransaction({ note: 'Bob lunch', date: '2026-03-06', ownerKey: 'bob', isReadOnly: 1 });
-    await renderWithTheme(<Index />);
-    expect(screen.getByText('My lunch')).toBeTruthy();
-    expect(screen.queryByText('Bob lunch')).toBeNull();
-    await fireEvent.press(screen.getByText('All'));
-    expect(screen.getByText('Bob lunch')).toBeTruthy();
-    expect(screen.getByText('My lunch')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Mine'));
-    expect(screen.queryByText('Bob lunch')).toBeNull();
-  });
-
   it('opens a transaction for editing when its row is pressed', async () => {
     const id = makeTransaction({ note: 'Coffee', date: '2026-03-05' });
     await renderWithTheme(<Index />);
     await fireEvent.press(screen.getByText('Coffee'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/add', params: { editId: String(id) } });
-  });
-
-  it("does not open another person's transaction", async () => {
-    makeTransaction({ note: 'Bob lunch', date: '2026-03-06', ownerKey: 'bob', isReadOnly: 1 });
-    await renderWithTheme(<Index />);
-    await fireEvent.press(screen.getByText('All'));
-    await fireEvent.press(screen.getByText('Bob lunch'));
-    expect(router.push).not.toHaveBeenCalled();
   });
 });
 

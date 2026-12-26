@@ -154,42 +154,6 @@ describe('History: the period and its list', () => {
   });
 });
 
-describe('History: Mine and All', () => {
-  beforeEach(() => {
-    makeTransaction({ note: 'n-mine', date: '2026-03-10T10:00:00' });
-    makeTransaction({ note: 'n-bob', date: '2026-03-11T10:00:00', ownerKey: 'bob', isReadOnly: 1 });
-  });
-
-  it("hides other people's transactions by default (Mine)", async () => {
-    await renderWithTheme(<History />);
-    expect(listedNotes()).toEqual(['n-mine']);
-  });
-
-  it('shows them under All and hides them again under Mine', async () => {
-    await renderWithTheme(<History />);
-    await fireEvent.press(screen.getByText('All'));
-    expect(listedNotes()).toEqual(['n-bob', 'n-mine']);
-    await fireEvent.press(screen.getByText('Mine'));
-    expect(listedNotes()).toEqual(['n-mine']);
-  });
-
-  it('does not open the edit screen for a foreign transaction, but does for your own', async () => {
-    await renderWithTheme(<History />);
-    await fireEvent.press(screen.getByText('All'));
-    await fireEvent.press(screen.getByText('n-bob'));
-    expect(router.push).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('n-mine'));
-    expect(router.push).toHaveBeenCalledTimes(1);
-  });
-
-  it('applies the search to foreign transactions too when All is chosen', async () => {
-    await renderWithTheme(<History />);
-    await fireEvent.press(screen.getByText('All'));
-    await search('bob');
-    expect(listedNotes()).toEqual(['n-bob']);
-  });
-});
-
 describe('History: search', () => {
   beforeEach(() => {
     const food = makeCategory({ emoji: '🍔', name: 'Dining' });

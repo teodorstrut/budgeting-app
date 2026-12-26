@@ -74,19 +74,6 @@ describe('TransactionItem', () => {
     await renderWithTheme(<TransactionItem transaction={tx()} />);
     await expect(fireEvent.press(screen.getByText('Lunch'))).resolves.not.toThrow();
   });
-
-  it("another person's transaction is read-only: marked, dimmed, and not pressable", async () => {
-    const onPress = jest.fn();
-    await renderWithTheme(<TransactionItem transaction={tx()} onPress={onPress} isForeign />);
-    await fireEvent.press(screen.getByText('Lunch'));
-    expect(onPress).not.toHaveBeenCalled();
-    expect(JSON.stringify(screen.toJSON())).toContain('"opacity":0.7');
-  });
-
-  it('an own transaction is not dimmed', async () => {
-    await renderWithTheme(<TransactionItem transaction={tx()} onPress={jest.fn()} />);
-    expect(JSON.stringify(screen.toJSON())).toContain('"opacity":1');
-  });
 });
 
 describe('TransactionList', () => {
@@ -117,16 +104,14 @@ describe('TransactionList', () => {
     expect(screen.getByText('•')).toBeTruthy(); // fallback badge
   });
 
-  it('passes taps on to onTransactionPress, except on read-only rows', async () => {
+  it('passes taps on to onTransactionPress', async () => {
     const onTransactionPress = jest.fn();
-    const mine = tx({ id: 1, note: 'Mine' });
-    const theirs = tx({ id: 2, note: 'Theirs', isReadOnly: 1, ownerKey: 'bob' });
-    await renderWithTheme(<TransactionList transactions={[mine, theirs]} onTransactionPress={onTransactionPress} />);
-    await fireEvent.press(screen.getByText('Mine'));
-    expect(onTransactionPress).toHaveBeenCalledWith(mine);
-    onTransactionPress.mockClear();
-    await fireEvent.press(screen.getByText('Theirs'));
-    expect(onTransactionPress).not.toHaveBeenCalled();
+    const first = tx({ id: 1, note: 'First' });
+    const second = tx({ id: 2, note: 'Second' });
+    await renderWithTheme(<TransactionList transactions={[first, second]} onTransactionPress={onTransactionPress} />);
+    await fireEvent.press(screen.getByText('Second'));
+    expect(onTransactionPress).toHaveBeenCalledTimes(1);
+    expect(onTransactionPress).toHaveBeenCalledWith(second);
   });
 
   it('shows the time of day on every row when asked', async () => {

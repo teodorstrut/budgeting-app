@@ -13,7 +13,7 @@ const tableNames = (): string[] =>
 
 const SEED_NAMES = ['Groceries', 'Rent', 'Utilities', 'Dining Out', 'Transport'];
 
-/** The tables as the very first installs created them: no foreign-user columns. */
+/** The tables as the very first installs created them. */
 const createOldSchema = (withLegacyPeriodOnBudgets: boolean) => {
   db.execSync(`
     CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT, emoji TEXT, name TEXT NOT NULL, type TEXT NOT NULL);
@@ -44,17 +44,11 @@ describe('createTables', () => {
 
   it('creates every table and index on an empty database', () => {
     createTables();
-    expect(tableNames()).toEqual(['budgets', 'categories', 'settings', 'sync_configs', 'sync_deletions', 'transactions']);
+    expect(tableNames()).toEqual(['budgets', 'categories', 'settings', 'transactions']);
     const indexes = db
       .getAllSync(`SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name`)
       .map((i: any) => i.name);
     expect(indexes).toEqual(['idx_transactions_categoryId', 'idx_transactions_date', 'idx_transactions_type']);
-  });
-
-  it('includes the foreign-user columns', () => {
-    createTables();
-    expect(columnsOf('transactions')).toEqual(expect.arrayContaining(['ownerKey', 'isReadOnly']));
-    expect(columnsOf('categories')).toEqual(expect.arrayContaining(['ownerKey', 'isAdopted']));
   });
 
   it('is safe to run again and again (it runs on every app start)', () => {
@@ -65,15 +59,6 @@ describe('createTables', () => {
       createTables();
     }).not.toThrow();
     expect(db.getAllSync('SELECT name FROM categories')).toEqual([{ name: 'Kept' }]);
-    expect(columnsOf('transactions').filter((c) => c === 'ownerKey')).toHaveLength(1);
-  });
-
-  it('applies the column defaults: isReadOnly 0, isAdopted 0', () => {
-    createTables();
-    db.runSync(`INSERT INTO categories (name, type) VALUES ('X', 'expense')`);
-    db.runSync(`INSERT INTO transactions (amount, type, date) VALUES (1, 'expense', '2026-03-15')`);
-    expect(db.getFirstSync('SELECT isAdopted FROM categories')).toEqual({ isAdopted: 0 });
-    expect(db.getFirstSync('SELECT isReadOnly FROM transactions')).toEqual({ isReadOnly: 0 });
   });
 
   it('enforces one setting per key and one budget per category', () => {
@@ -91,7 +76,7 @@ describe('createTables on a database from an older version', () => {
     freshDb({ schema: false });
   });
 
-  it('adds the missing columns and keeps every existing row', () => {
+  it('adds the missing table and keeps every existing row', () => {
     createOldSchema(false);
     db.runSync(`INSERT INTO categories (emoji, name, type) VALUES ('🍎', 'Groceries', 'expense')`);
     db.runSync(`INSERT INTO transactions (amount, type, categoryId, note, date) VALUES (9.5, 'expense', 1, 'apples', '2026-03-15')`);
@@ -99,12 +84,10 @@ describe('createTables on a database from an older version', () => {
 
     createTables();
 
-    expect(columnsOf('transactions')).toEqual(expect.arrayContaining(['ownerKey', 'isReadOnly']));
-    expect(columnsOf('categories')).toEqual(expect.arrayContaining(['ownerKey', 'isAdopted']));
-    expect(db.getFirstSync('SELECT * FROM transactions')).toMatchObject({ amount: 9.5, note: 'apples', ownerKey: null, isReadOnly: 0 });
-    expect(db.getFirstSync('SELECT * FROM categories')).toMatchObject({ name: 'Groceries', ownerKey: null, isAdopted: 0 });
+    expect(db.getFirstSync('SELECT * FROM transactions')).toMatchObject({ amount: 9.5, note: 'apples' });
+    expect(db.getFirstSync('SELECT * FROM categories')).toMatchObject({ name: 'Groceries' });
     expect(db.getFirstSync(`SELECT value FROM settings WHERE key = 'monthStartDay'`)).toEqual({ value: '15' });
-    expect(tableNames()).toEqual(['budgets', 'categories', 'settings', 'sync_configs', 'sync_deletions', 'transactions']);
+    expect(tableNames()).toEqual(['budgets', 'categories', 'settings', 'transactions']);
   });
 
   it('drops and recreates budgets when the legacy period column exists (data is discarded, GOTCHAS)', () => {
@@ -162,12 +145,11 @@ describe('resetAndReseed', () => {
     const cat = makeCategory({ name: 'Extra' });
     makeTransaction({ categoryId: cat });
     makeBudget(cat, 10);
-    db.runSync(`INSERT INTO sync_deletions (transactionId, deletedAt) VALUES (1, '2026-03-01T00:00:00.000Z')`);
 
     resetAndReseed();
 
     expect(db.getAllSync('SELECT name FROM categories ORDER BY id').map((c: any) => c.name)).toEqual(SEED_NAMES);
-    for (const table of ['transactions', 'budgets', 'sync_deletions']) {
+    for (const table of ['transactions', 'budgets']) {
       expect(db.getFirstSync(`SELECT COUNT(*) AS c FROM ${table}`)).toEqual({ c: 0 });
     }
   });

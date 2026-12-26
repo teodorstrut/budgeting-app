@@ -5,7 +5,6 @@
  */
 import db from '@/database/connection';
 import { backupRepository, DatabaseBusyError } from '@/database/repositories/backupRepository';
-import { syncDeletionRepository } from '@/database/repositories/syncDeletionRepository';
 import { budgetService } from '@/services/budgetService';
 import { transactionService } from '@/services/transactionService';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
@@ -39,16 +38,12 @@ const makeFile = (overrides: Partial<BackupFile> = {}): BackupFile => {
   return file;
 };
 
-/** A phone in use: own data, someone else's Sheets rows, tombstones, Sheets settings. */
+/** A phone in use: the baseline, one more category and transaction, and a setting that is not in a backup. */
 const populate = () => {
   freshDb({ seed: false });
   loadBaseline();
-  const foreign = makeCategory({ name: 'Theirs', ownerKey: 'other' });
-  makeTransaction({ categoryId: foreign, ownerKey: 'other', isReadOnly: 1 });
-  syncDeletionRepository.recordTransactionDeletion(7, '2026-12-01T00:00:00.000Z');
-  db.runSync(`INSERT INTO sync_configs (provider, spreadsheetId, sheetName, lastSync, status) VALUES ('google', 'sheet-1', 'Tab', '2026-12-01T00:00:00.000Z', 'active')`);
-  setSetting('googleSyncOwnerKey', 'owner-key');
-  setSetting('googleSyncEnabled', '1');
+  makeTransaction({ categoryId: makeCategory({ name: 'One more' }) });
+  setSetting('anotherSetting', 'stays');
 };
 
 beforeEach(() => {
@@ -64,40 +59,22 @@ describe('readSnapshot', () => {
       transactions: baselineTransactions,
       monthStartDay: '15',
       theme: 'light',
-      excludedTransactions: 0,
     });
   });
 
   it('returns nothing for an empty database, and null for preferences never set', () => {
     expect(backupRepository.readSnapshot()).toEqual({
-      categories: [], budgets: [], transactions: [], monthStartDay: null, theme: null, excludedTransactions: 0,
+      categories: [], budgets: [], transactions: [], monthStartDay: null, theme: null,
     });
   });
 
-  it('leaves out other people’s transactions and counts them', () => {
-    const mine = makeTransaction({ note: 'mine' });
-    makeTransaction({ note: 'theirs', ownerKey: 'other', isReadOnly: 1 });
-    makeTransaction({ note: 'theirs too', ownerKey: 'other', isReadOnly: 1 });
-    const snapshot = backupRepository.readSnapshot();
-    expect(snapshot.transactions.map((t) => t.id)).toEqual([mine]);
-    expect(snapshot.excludedTransactions).toBe(2);
-  });
-
-  it('takes own, adopted and referenced categories, and leaves out the rest', () => {
-    const own = makeCategory({ name: 'Own' });
-    const adopted = makeCategory({ name: 'Adopted', ownerKey: 'other', isAdopted: 1 });
-    const usedByMe = makeCategory({ name: 'Theirs, used by my transaction', ownerKey: 'other' });
-    const budgeted = makeCategory({ name: 'Theirs, with my budget', ownerKey: 'other' });
-    const unused = makeCategory({ name: 'Theirs, unused', ownerKey: 'other' });
-    const usedByThem = makeCategory({ name: 'Theirs, used by them', ownerKey: 'other' });
-    makeTransaction({ categoryId: usedByMe });
-    makeTransaction({ categoryId: usedByThem, ownerKey: 'other', isReadOnly: 1 });
-    makeBudget(budgeted, 10);
-    const { categories, budgets } = backupRepository.readSnapshot();
-    expect(categories.map((c) => c.id)).toEqual([own, adopted, usedByMe, budgeted]);
-    expect(categories.map((c) => c.id)).not.toContain(unused);
+  it('takes every category, used or not, with the four fields of the file', () => {
+    const used = makeCategory({ name: 'Used' });
+    const unused = makeCategory({ name: 'Unused' });
+    makeTransaction({ categoryId: used });
+    const { categories } = backupRepository.readSnapshot();
+    expect(categories.map((c) => c.id)).toEqual([used, unused]);
     categories.forEach((c) => expect(Object.keys(c)).toEqual(['id', 'emoji', 'name', 'type']));
-    expect(budgets).toEqual([{ categoryId: budgeted, amount: 10 }]);
   });
 
   it('reads all tables in one transaction and changes nothing', () => {
@@ -120,7 +97,7 @@ describe('readSnapshot', () => {
 });
 
 describe('getCurrent', () => {
-  it('counts everything a restore would remove, other people’s rows included', () => {
+  it('counts everything a restore would remove', () => {
     populate();
     expect(backupRepository.getCurrent()).toEqual({
       categories: baselineCategories.length + 1, budgets: 3, transactions: 41, monthStartDay: '1', theme: 'dark',
@@ -134,24 +111,19 @@ describe('replaceAll', () => {
     backupRepository.replaceAll(makeFile());
     expect(snapshotDb()).toEqual({
       categories: [
-        { id: 3, emoji: '🍎', name: 'Food', type: 'expense', ownerKey: null, isAdopted: 0 },
-        { id: 20, emoji: null, name: 'Pay', type: 'income', ownerKey: null, isAdopted: 0 },
+        { id: 3, emoji: '🍎', name: 'Food', type: 'expense' },
+        { id: 20, emoji: null, name: 'Pay', type: 'income' },
       ],
       budgets: [{ categoryId: 3, amount: 250.5 }],
-      transactions: makeFile().transactions.map((t) => ({ ...t, ownerKey: null, isReadOnly: 0 })),
+      transactions: makeFile().transactions,
       settings: [{ key: 'monthStartDay', value: '15' }, { key: 'theme', value: 'light' }],
     });
   });
 
-  it('clears the tombstones and the last sync time, and nothing else of the Sheets set-up', () => {
+  it('leaves a setting that is not in a backup alone', () => {
     populate();
-    const configBefore = db.getFirstSync('SELECT * FROM sync_configs');
-    const googleBefore = db.getAllSync(`SELECT * FROM settings WHERE key LIKE 'google%'`);
     backupRepository.replaceAll(makeFile());
-    expect(db.getAllSync('SELECT * FROM sync_deletions')).toEqual([]);
-    expect(db.getFirstSync('SELECT * FROM sync_configs')).toEqual({ ...configBefore, lastSync: null });
-    expect(db.getAllSync(`SELECT * FROM settings WHERE key LIKE 'google%'`)).toEqual(googleBefore);
-    expect(googleBefore).toHaveLength(2);
+    expect(db.getFirstSync(`SELECT value FROM settings WHERE key = 'anotherSetting'`)).toEqual({ value: 'stays' });
   });
 
   it('removes the theme when the file has none, so the app follows the system', () => {
@@ -166,7 +138,7 @@ describe('replaceAll', () => {
     expect(snapshotDb()).toMatchObject({ categories: [], budgets: [], transactions: [] });
   });
 
-  it('works on a database without any settings or Sheets rows', () => {
+  it('works on a database without any settings', () => {
     backupRepository.replaceAll(makeFile());
     expect(snapshotDb().transactions).toHaveLength(3);
   });
@@ -180,7 +152,6 @@ describe('replaceAll', () => {
     transactionService.updateTransaction(7, { note: 'edited' });
     budgetService.saveBudgets([{ categoryId: category, amount: 9 }]);
     transactionService.deleteTransaction(90);
-    expect(db.getAllSync('SELECT transactionId FROM sync_deletions')).toEqual([{ transactionId: 90 }]);
     expect(snapshotDb().transactions.map((t: any) => [t.id, t.note])).toEqual([[7, 'edited'], [91, ''], [92, null]]);
     expect(snapshotDb().budgets).toEqual([{ categoryId: category, amount: 9 }]);
   });
