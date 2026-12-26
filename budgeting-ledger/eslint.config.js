@@ -14,6 +14,7 @@ const TEST_ONLY_PACKAGES = [
   'react-test-renderer',
   'better-sqlite3',
   '@types/jest',
+  '@firebase/rules-unit-testing',
 ];
 
 const TEST_FILES = [
@@ -22,6 +23,7 @@ const TEST_FILES = [
   'tests/**',
   '__tests__/**',
   'jest.config.js',
+  'jest.firestore.config.js',
 ];
 
 module.exports = defineConfig([

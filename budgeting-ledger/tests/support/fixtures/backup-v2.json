@@ -1,0 +1,29 @@
+{
+  "app": "budgeting-ledger",
+  "formatVersion": 2,
+  "exportedAt": "2027-02-01T09:30:00.000Z",
+  "appVersion": "1.1.0",
+  "counts": { "categories": 3, "budgets": 1, "transactions": 4 },
+  "settings": { "monthStartDay": 1, "theme": null },
+  "household": {
+    "projectId": "example-household",
+    "apiKey": "made-up-api-key",
+    "appId": "1:1234567890:android:0123456789abcdef",
+    "ownerPublicKey": "accb1ae6c5e8d03f1e4110a3881707942305155e518bf288735a0c947d9ddf27",
+    "myUid": "uid-of-ann"
+  },
+  "categories": [
+    { "id": 1, "emoji": "🍎", "name": "Groceries", "type": "expense", "remoteId": "Kc1" },
+    { "id": 2, "emoji": null, "name": "Hobby", "type": "expense", "remoteId": null },
+    { "id": 5, "emoji": "💼", "name": "Salary", "type": "income", "remoteId": "Kc5" }
+  ],
+  "budgets": [
+    { "categoryId": 1, "amount": 350 }
+  ],
+  "transactions": [
+    { "id": 1, "amount": 20.25, "type": "expense", "categoryId": 1, "note": "shared", "date": "2027-01-05T10:00:00.000Z", "createdAt": "2027-01-05T10:00:01.000Z", "updatedAt": "2027-01-06T10:00:01.000Z", "remoteId": "Kt1" },
+    { "id": 2, "amount": 10.25, "type": "expense", "categoryId": 2, "note": "private", "date": "2027-01-06", "createdAt": "2027-01-06 08:00:00", "updatedAt": null, "remoteId": null },
+    { "id": 7, "amount": 2500, "type": "income", "categoryId": 5, "note": null, "date": "2027-01-31T23:59:59.999Z", "createdAt": null, "updatedAt": null, "remoteId": "Kt7" },
+    { "id": 9, "amount": 1, "type": "expense", "categoryId": null, "note": "", "date": "2027-02-01", "createdAt": null, "updatedAt": null, "remoteId": null }
+  ]
+}

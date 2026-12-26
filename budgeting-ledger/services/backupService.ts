@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
-import { backupRepository, DatabaseBusyError } from '../database/repositories/backupRepository';
+import { backupRepository, InHouseholdError } from '../database/repositories/backupRepository';
+import { DatabaseBusyError } from '../database/transaction';
 import {
   BACKUP_APP,
   CURRENT_FORMAT_VERSION,
@@ -38,13 +39,18 @@ const readPreferences = (stored: { monthStartDay: string | null; theme: string |
   };
 };
 
+const reasonFor = (error: unknown): BackupRejection['reason'] => {
+  if (error instanceof InHouseholdError) return 'in-household';
+  return error instanceof DatabaseBusyError ? 'busy' : 'failed';
+};
+
 export const backupService = {
   /**
    * Everything the person has, as the text of a backup file. Throws rather than returning a file that this
    * app would refuse to import: a backup that cannot be restored is worse than none.
    */
   createBackup: (now: Date = new Date()): CreatedBackup => {
-    const { categories, budgets, transactions, ...stored } = backupRepository.readSnapshot();
+    const { household, categories, budgets, transactions, ...stored } = backupRepository.readSnapshot();
     const text = serializeBackup({
       app: BACKUP_APP,
       formatVersion: CURRENT_FORMAT_VERSION,
@@ -52,6 +58,7 @@ export const backupService = {
       appVersion: Constants.expoConfig?.version ?? 'unknown',
       counts: { categories: categories.length, budgets: budgets.length, transactions: transactions.length },
       settings: readPreferences(stored),
+      household,
       categories,
       budgets,
       transactions,
@@ -67,6 +74,9 @@ export const backupService = {
 
   /** Checks a file and compares it with this phone. Changes nothing. */
   previewImport: (text: string): ImportPreview => {
+    if (backupRepository.isInHousehold()) {
+      return { ok: false, reason: 'in-household', detail: new InHouseholdError().message };
+    }
     const result = validateBackup(text);
     if (!result.ok) return result;
     const { monthStartDay, theme, ...counts } = backupRepository.getCurrent();
@@ -79,11 +89,7 @@ export const backupService = {
       backupRepository.replaceAll(file);
       return { ok: true };
     } catch (error) {
-      return {
-        ok: false,
-        reason: error instanceof DatabaseBusyError ? 'busy' : 'failed',
-        detail: (error as Error).message,
-      };
+      return { ok: false, reason: reasonFor(error), detail: (error as Error).message };
     }
   },
 };

@@ -1,6 +1,6 @@
 # v2 data schema: household sharing
 
-Status: draft 0.6, 2026-12-26 (Google Sheets sync is removed: `sync_configs` and `sync_deletions` are gone, `household_outbox` is new). Draft 0.5, same day (after Phase 2: clearer names, the document `household/status`, how data is encrypted). Draft 0.4, same day (the household key reaches a new member through a key pair; the backup brings a person to a new phone). Draft 0.3, same day (after the owner's screen review: member status "deleted", ending a household, what is not encrypted, and the rules for leaving; all *assumed* until Phase 2 and Phase 4). Draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
+Status: draft 0.7, 2026-12-26 (corrections from the Phase 3 analysis, and the owner's answers: own transactions come back editable, no import while in a household). Draft 0.6, same day (Google Sheets sync is removed: `sync_configs` and `sync_deletions` are gone, `household_outbox` is new). Draft 0.5, same day (after Phase 2: clearer names, the document `household/status`, how data is encrypted). Draft 0.4, same day (the household key reaches a new member through a key pair; the backup brings a person to a new phone). Draft 0.3, same day (after the owner's screen review: member status "deleted", ending a household, what is not encrypted, and the rules for leaving; all *assumed* until Phase 2 and Phase 4). Draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
 
 ## 1. Today (v1) for comparison
 
@@ -76,7 +76,9 @@ erDiagram
         REAL amount "linked categories: mirrors the household budget"
     }
     household_outbox {
-        TEXT remoteId PK "NEW: which cloud document to send or withdraw, settled in the Phase 3 analysis"
+        TEXT remoteId PK "which cloud document"
+        TEXT action "save or withdraw"
+        TEXT queuedAt
     }
     settings {
         INTEGER id PK
@@ -86,13 +88,16 @@ erDiagram
     household {
         INTEGER id PK "always 1"
         TEXT projectId
+        TEXT apiKey
+        TEXT appId
         TEXT ownerUid
+        TEXT ownerPublicKey
         TEXT myUid
         TEXT myEmail
         TEXT myName
         TEXT myRole "owner, manager or member"
         INTEGER keyVersion
-        TEXT status "connected, removed, disconnected or ended"
+        TEXT status "connected, restored, removed, disconnected or ended"
         TEXT lastSyncAt
         TEXT lastError
     }
@@ -113,9 +118,9 @@ erDiagram
         TEXT updatedAt
     }
     household_transactions {
-        TEXT memberUid PK "also my own uid: my shared transactions restored read-only on a new phone"
+        TEXT memberUid PK "never my own uid"
         TEXT remoteId PK
-        TEXT remoteCategoryId FK
+        TEXT remoteCategoryId "no foreign key, see below"
         REAL amount
         TEXT type
         TEXT note
@@ -123,25 +128,31 @@ erDiagram
         TEXT updatedAt
     }
     sync_cursors {
-        TEXT scope PK "transactions:uid, categories, members or household"
-        TEXT cursor
-        TEXT updatedAt
+        TEXT memberUid PK
+        TEXT serverTime
+        TEXT lastRemoteId
     }
 ```
 
-Never stored in SQLite: the household key, this phone's private key (used once to receive the household key), the Firebase project settings and the sign-in session. These live in `expo-secure-store`. An unfinished setup (PLAN.md 2.12) also keeps the typed name and email and two notes there or in `settings`, never the password; Phase 3 decides which.
+The tables of the household copies have no foreign keys: a transaction can arrive before its category, and it then stays invisible until the category is there. A cursor is the exact server time **and** the last cloud id, because up to 500 transactions can have the same time. Categories and members are read in full every time and need no cursor.
+
+The Firebase project settings are in the `household` row, so that a restore replaces everything or nothing. They are not secret.
+
+Never stored in SQLite: the household key, this phone's private key (used once to receive the household key), the owner's six words (kept on the owner's phone only) and the sign-in session. These live in `expo-secure-store`. An unfinished setup (PLAN.md 2.12) also keeps the typed name and email and two notes there or in `settings`, never the password; Phase 3 decides which.
 
 ### Invariants the code must keep
 
 1. `categories.remoteId` is unique when set. A household category is linked to at most one local category.
 2. `transactions.remoteId` is set only while the transaction's category is linked. Unlinking or recategorising a transaction to an unlinked category clears it and writes a `household_outbox` row, so the cloud copy is withdrawn.
-3. `household_transactions` is a cache of other members' data. It is never edited by the user and can be dropped and rebuilt from the cloud, except rows of a member whose account is deleted: those exist only on the phones that already have them (invariant 8).
+3. `household_transactions` is a cache of other members' data. The person's own transactions are only ever in `transactions`, also when they come back from the cloud on a new phone (decided 2026-12-26). The cache is never edited by the user and can be dropped and rebuilt from the cloud, except rows of a member whose account is deleted: those exist only on the phones that already have them (invariant 8).
 4. `household_categories` mirrors the cloud list. A row that disappears from the cloud means the category was deleted. Every local category linked to it is unlinked (it keeps its last name, emoji and budget), and its `household_transactions` rows are removed.
 5. For a linked category, the local row's emoji, name, type and `budgets.amount` are overwritten from `household_categories` on every pull. The UI blocks local edits.
 6. `settings.monthStartDay` is overwritten from the household settings on join and on every pull. After leaving a household the last value stays, and the user can change it again.
 7. When a member leaves or is removed, their `household_members.status` changes and their `household_transactions` rows stay on the phones of the people who remain. On the leaver's own phone the whole `household_transactions` table is emptied, linked categories are unlinked, and `household` is set to `disconnected` or `removed`. The leaver keeps their own rows in `transactions` and nothing else.
 8. When a member deletes their account, their cloud entries are deleted, and their member document stays as an empty marker with status `deleted`, without name or email. Other phones clear the name and email in `household_members`, keep the `household_transactions` rows and show them under a neutral label. This differs from `transactionsDeletedAt` (the owner deleted a leaver's data), where the rows are dropped. (the outcome was decided on 2026-12-26; the marker is *assumed*)
 9. When the owner ends the household, every phone does what a leaver's phone does (invariant 7), and `household.status` becomes `ended`. (*assumed*)
+10. `household.status` is `restored` after importing a backup that names a household, until the person has signed in and has the key again. Only `connected` counts as "in a household"; a backup carries the household while the status is `connected` or `restored`.
+11. While `household` has a connected row, no backup can be imported. "Reset all data" removes that row, all household tables, the key and the session from the phone, and sends nothing to the cloud.
 
 ## 3. Cloud (Firestore) layout
 
@@ -194,7 +205,7 @@ erDiagram
     }
     ENTRY_TRANSACTIONS {
         TEXT path "entries/uid/transactions/transactionId"
-        BLOB encryptedData "encrypted: amount, type, categoryId, note, date"
+        BLOB encryptedData "encrypted: amount, type, categoryId, note, date, localId, createdAt, changedAt"
         BOOLEAN deleted "tombstone"
         TIMESTAMP updatedAt "set by the server"
     }
@@ -213,7 +224,7 @@ How each cloud collection is read:
 
 One name is only for the setup check: `setup/rules-v1` can be read by anyone and never exists.
 
-Security rules (published once by the owner; the tested draft is [tech/phase-2-firestore.rules](./tech/phase-2-firestore.rules)) have to enforce:
+Security rules (published once by the owner; the tested rules are in [firebase/firestore.rules](../../firebase/firestore.rules)) have to enforce:
 - writes to `categories` and `household/settings` only for owner or manager;
 - writes to `entries/{uid}/...` only when `request.auth.uid == uid` and the caller is an active member; the one exception is the owner deleting the entries of a member who is no longer active (assumed);
 - a join request can be written only with a verified email (`email_verified`), and its `publicKey` only by the person asking;
@@ -246,7 +257,7 @@ Security rules (published once by the owner; the tested draft is [tech/phase-2-f
 | `household_categories` | Cache of the household's canonical category list, including ones not linked to any local category. |
 | `household_transactions` | Other members' transactions, keyed by (member uid, cloud id). |
 | `household_outbox` | What still has to be sent to, or withdrawn from, the cloud. It survives closing the app and works after the transaction row is gone. |
-| `sync_cursors` | Per-scope pull cursors (one per member's transactions, plus categories, members, household). |
+| `sync_cursors` | How far each member's transactions have been read. |
 
 ### Behaviour that changes with the schema
 
@@ -264,4 +275,4 @@ The left column is the app until December 2026, with Google Sheets sync.
 
 ### Migration (Phase 3)
 
-All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the sync was removed before Phase 3. The Phase 1 backup file is versioned and does not include `household*`, `household_transactions` or `sync_cursors`; from Phase 3 on it also includes the `remoteId` links of categories and transactions and the Firebase project settings, so that a backup can bring a person to a new phone (decided 2026-12-26, PLAN.md 2.9), and never the household key, a private key, a password or a session. Files from older versions must keep importing.
+All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A backup cannot be imported while the phone is in a household; "Reset all data" empties the household tables, the key and the session as well, and nothing in the cloud (PLAN.md 2.9). A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the sync was removed before Phase 3. The Phase 1 backup file is versioned and does not include `household*`, `household_transactions` or `sync_cursors`; from Phase 3 on it also includes the `remoteId` links of categories and transactions and the Firebase project settings, so that a backup can bring a person to a new phone (decided 2026-12-26, PLAN.md 2.9), and never the household key, a private key, a password or a session. Files from older versions must keep importing.

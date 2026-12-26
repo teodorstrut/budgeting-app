@@ -8,14 +8,15 @@ Defined in `database/schema.ts` (`createTables()`), run on every app start — s
 
 | Table | Columns | Notes |
 |---|---|---|
-| `categories` | `id` PK autoincrement · `emoji` TEXT · `name` TEXT NOT NULL · `type` TEXT NOT NULL (`'income'\|'expense'`) | |
-| `transactions` | `id` PK autoincrement · `amount` REAL NOT NULL CHECK(≥0) · `type` TEXT NOT NULL CHECK IN ('income','expense') · `categoryId` INTEGER FK→`categories(id)` · `note` TEXT · `date` TEXT NOT NULL (ISO) · `createdAt`/`updatedAt` TEXT DEFAULT CURRENT_TIMESTAMP | Indexes: `idx_transactions_date`, `idx_transactions_categoryId`, `idx_transactions_type` |
+| `categories` | `id` PK autoincrement · `emoji` TEXT · `name` TEXT NOT NULL · `type` TEXT NOT NULL (`'income'\|'expense'`) · `remoteId` TEXT | `remoteId`: which shared category this is, empty = private; unique where set. Not used before Phase 4 |
+| `transactions` | `id` PK autoincrement · `amount` REAL NOT NULL CHECK(≥0) · `type` TEXT NOT NULL CHECK IN ('income','expense') · `categoryId` INTEGER FK→`categories(id)` · `note` TEXT · `date` TEXT NOT NULL (ISO) · `createdAt`/`updatedAt` TEXT DEFAULT CURRENT_TIMESTAMP · `remoteId` TEXT | Indexes: `idx_transactions_date`, `idx_transactions_categoryId`, `idx_transactions_type`, `idx_transactions_remoteId` (unique, where set) |
 | `budgets` | `id` PK autoincrement · `categoryId` INTEGER NOT NULL UNIQUE FK→`categories(id)` · `amount` REAL NOT NULL CHECK(≥0) | One budget per category, enforced by the UNIQUE constraint. Table is dropped and recreated if a legacy `period` column is detected. |
 | `settings` | `id` PK · `key` TEXT UNIQUE NOT NULL · `value` TEXT | Generic key/value store — app settings: theme, month-start-day (`settingsService.ts`) |
+| `household`, `household_members`, `household_categories`, `household_transactions`, `household_outbox`, `sync_cursors` | See [v2/SCHEMA.md](./v2/SCHEMA.md) section 2 | For sharing with a household. Always empty until Phase 4. The copies of other people's data have no foreign keys, on purpose |
 
 **Phones that had Google Sheets sync** end up with the same tables as a new install. `database/sheetsCleanup.ts` removes, once: the tables `sync_configs` and `sync_deletions`, the columns `transactions.ownerKey`, `transactions.isReadOnly`, `categories.ownerKey` and `categories.isAdopted`, the settings `google*` and `categorySync*`, and the Google sign-in in `expo-secure-store`.
 
-`seedData()` inserts 5 default expense categories (🍎 Groceries, 🏠 Rent, 💡 Utilities, 🍽️ Dining Out, 🚗 Transport) only if `categories` is empty. `resetAndReseed()` (dev/reset path) deletes rows in FK-safe order and resets `sqlite_sequence`.
+`seedData()` inserts 5 default expense categories (🍎 Groceries, 🏠 Rent, 💡 Utilities, 🍽️ Dining Out, 🚗 Transport) only if `categories` is empty. `resetAndReseed()` erases everything but the settings, all or nothing: rows in FK-safe order, `sqlite_sequence`, and the household on this phone. Screens call `resetService.resetAllData()`, which also deletes the household secrets.
 
 Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId → categories.id`; `PRAGMA foreign_keys = ON` enforces both. There is no `accounts`/`users` table.
 
@@ -32,14 +33,18 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 
 `getExpenseTotalForDateRange` and `getCategoryTotalsForDateRange` both default their `type` param to `'expense'` but accept `'income'` too — despite the former's name, both are used to power expense *or* income aggregates (see Reports in [FUNCTIONAL.md](./FUNCTIONAL.md)).
 
+**All or nothing:** `database/transaction.ts` has `inTransaction(work)`. Everything that must be saved together goes through it; nothing else writes `BEGIN`, `COMMIT` or `ROLLBACK`. It cannot be nested and throws `DatabaseBusyError` when another transaction is open.
+
 **Services** (`services/`) sit above repositories and hold everything else — screens call these, never repositories directly:
 
 | Service | Responsibility |
 |---|---|
-| `transactionService.ts` | `validateTransaction` (positive finite amount, valid type, valid ISO date, existing category); `addTransaction`/`updateTransaction`/`deleteTransaction`; `addTransactions` (several as one unit, in an explicit `BEGIN/COMMIT/ROLLBACK`); month-aware summaries (`getCurrentMonthSummary`, `getMonthlySummaries`); reporting helpers (`getCategorySpendingForMonth(…, type?)`, `getSpendingEvolutionForPeriods(…, categoryId?, type?)`, `getTransactionsForCategory`); `getNoteHistory` (source of the note suggestions, ranked by `utils/noteSuggestions.ts`) |
+| `transactionService.ts` | `validateTransaction` (positive finite amount, valid type, valid ISO date, existing category); `addTransaction`/`updateTransaction`/`deleteTransaction`; `addTransactions` (several as one unit); month-aware summaries (`getCurrentMonthSummary`, `getMonthlySummaries`); reporting helpers (`getCategorySpendingForMonth(…, type?)`, `getSpendingEvolutionForPeriods(…, categoryId?, type?)`, `getTransactionsForCategory`); `getNoteHistory` (source of the note suggestions, ranked by `utils/noteSuggestions.ts`) |
 | `budgetService.ts` | `getBudgetsWithCategories`, `saveBudgets` (delete-all + re-insert), `getBudgetHealthData` (a multi-table JOIN run directly via `db.getAllSync`, the one place a service bypasses the repository layer), `getAllCategoryBudgetData` |
 | `settingsService.ts` | Generic get/set/number/boolean helpers over the `settings` table, plus the month start day |
-| `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` |
+| `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` (both refuse while the phone is in a household) |
+| `resetService.ts` | `resetAllData`: the database (`resetAndReseed`), then the household secrets |
+| `household/` | `encryption.ts` (AES-GCM), `keys.ts` (six words, key pairs, check code), `records.ts` (encrypted transactions and categories, checked when opened), `secrets.ts` (secure storage), `syncTransport.ts` (what the connection can do) with `firestoreTransport.ts`, `matchAfterRestore.ts`. Reach them from a screen only with `import()`. Unused before Phase 4; design in [phase-3-data-layer.md](./v2/tech/phase-3-data-layer.md) |
 | `backupFiles.ts` | `saveBackupFile` (folder dialog, write, read back), `pickBackupFile` (file dialog, size limit, strict UTF-8) |
 
 **Models** (TypeScript interfaces):

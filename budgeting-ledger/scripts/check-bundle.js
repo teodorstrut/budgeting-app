@@ -12,7 +12,7 @@ const path = require('node:path');
 
 // Paths are matched with forward slashes (source paths are normalised below).
 const FORBIDDEN = [
-  { pattern: /node_modules\/(jest|jest-[^/]+|@jest|@testing-library|test-renderer|react-test-renderer|better-sqlite3|@types\/jest)\//, why: 'testing library' },
+  { pattern: /node_modules\/(jest|jest-[^/]+|@jest|@testing-library|test-renderer|react-test-renderer|better-sqlite3|@types\/jest|@firebase\/rules-unit-testing)\//, why: 'testing library' },
   { pattern: /^\/?tests?\//, why: 'test folder (tests/)' },
   { pattern: /\.(test|spec)\.[jt]sx?$/, why: 'test file' },
   { pattern: /(^|\/)__tests__\//, why: '__tests__ folder' },

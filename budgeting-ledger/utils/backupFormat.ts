@@ -1,22 +1,25 @@
 /**
  * The backup file: its shape, how it is written and how it is checked. Pure functions, no database and
- * no file access. Specification: docs/v2/tech/phase-1-backup.md, section 4.
+ * no file access. Specification: docs/v2/tech/phase-1-backup.md, section 4, and for version 2
+ * docs/v2/tech/phase-3-data-layer.md, section 6.
  *
  * A change to the shape needs a higher CURRENT_FORMAT_VERSION, an entry in UPGRADES and a new frozen
  * file in tests/support/fixtures. Files of every released version must import for ever.
  */
 
-export const BACKUP_APP = 'budgeting-ledger';
-export const CURRENT_FORMAT_VERSION = 1;
-export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
+import { isAmount, isDate, isEntryType, isId, isObject, isTextOrNull, type EntryType, type Json } from './validators';
 
-type EntryType = 'income' | 'expense';
+export const BACKUP_APP = 'budgeting-ledger';
+export const CURRENT_FORMAT_VERSION = 2;
+export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 
 export interface BackupCategory {
   id: number;
   emoji: string | null;
   name: string;
   type: EntryType;
+  /** Version 2. Which shared category this is; null without a household. */
+  remoteId: string | null;
 }
 
 export interface BackupBudget {
@@ -34,6 +37,20 @@ export interface BackupTransaction {
   /** Kept exactly as stored: ISO, or SQLite's 'YYYY-MM-DD HH:MM:SS'. */
   createdAt: string | null;
   updatedAt: string | null;
+  /** Version 2. Its id in the household cloud; null if never shared. */
+  remoteId: string | null;
+}
+
+/**
+ * Version 2. What a new phone needs to find the household again. The file is not protected, so the household
+ * key, the six words, a password, a sign-in and other people's data must never be added here.
+ */
+export interface BackupHousehold {
+  projectId: string;
+  apiKey: string;
+  appId: string;
+  ownerPublicKey: string;
+  myUid: string;
 }
 
 export interface BackupSettings {
@@ -49,6 +66,7 @@ export interface BackupFile {
   appVersion: string;
   counts: { categories: number; budgets: number; transactions: number };
   settings: BackupSettings;
+  household: BackupHousehold | null;
   categories: BackupCategory[];
   budgets: BackupBudget[];
   transactions: BackupTransaction[];
@@ -75,6 +93,7 @@ export const BACKUP_REJECTION_MESSAGES = {
   'invalid-version': `This backup has an unknown format version. ${UNCHANGED}`,
   'counts-mismatch': `This backup is incomplete or was changed: the numbers in it do not add up. ${UNCHANGED}`,
   'invalid-data': `This backup contains data the app cannot accept. ${UNCHANGED}`,
+  'in-household': `This phone is in a household. To restore a backup, first use "Reset all data" in Settings, then import the file, then sign in again. ${UNCHANGED}`,
   busy: `The app is busy. Try again in a moment. ${UNCHANGED}`,
   failed: `The restore failed. ${UNCHANGED}`,
 } as const;
@@ -102,38 +121,22 @@ class Rejected extends Error {
 
 const invalid = (detail: string) => new Rejected('invalid-data', detail);
 
-type Json = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Json =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
-
-const isAmount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0;
-
-const isEntryType = (value: unknown): value is EntryType => value === 'income' || value === 'expense';
-
-const isTextOrNull = (value: unknown): value is string | null => value === null || typeof value === 'string';
-
-const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2})))?$/;
-
-/** 'YYYY-MM-DD' or a full ISO date-time with Z or an offset, and a day and time that exist. */
-const isDate = (value: unknown): value is string => {
-  const match = typeof value === 'string' ? DATE.exec(value) : null;
-  if (!match) return false;
-  const [year, month, day, hour, minute, second, offsetHour, offsetMinute] = match
-    .slice(1)
-    .map((part) => Number(part ?? 0));
-  // Date.UTC rolls an impossible day over into the next month, so the day of the month changes.
-  const real = month >= 1 && month <= 12 && new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day;
-  return real && hour < 24 && minute < 60 && second < 60 && offsetHour < 24 && offsetMinute < 60;
-};
-
 type Upgrade = (file: Json) => Json;
 
-/** Step N turns a file of version N into version N + 1. Empty while version 1 is the only one. */
-const UPGRADES: Record<number, Upgrade> = {};
+/** Runs before the checks, so a list or a row may still be anything. */
+const withoutRemoteIds = (list: unknown): unknown =>
+  Array.isArray(list) ? list.map((row) => (isObject(row) ? { ...row, remoteId: null } : row)) : list;
+
+/** Step N turns a file of version N into version N + 1. */
+const UPGRADES: Record<number, Upgrade> = {
+  // Version 1 knew no household: nothing in it was shared.
+  1: (file) => ({
+    ...file,
+    household: null,
+    categories: withoutRemoteIds(file.categories),
+    transactions: withoutRemoteIds(file.transactions),
+  }),
+};
 
 export const upgradeBackup = (
   file: Json,
@@ -173,8 +176,35 @@ const readSettings = (value: unknown): BackupSettings => {
   return { monthStartDay: monthStartDay as number, theme };
 };
 
-const readCategories = (list: unknown[]): BackupCategory[] => {
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+const readHousehold = (value: unknown): BackupHousehold | null => {
+  if (value === null) return null;
+  if (!isObject(value)) throw invalid('household: missing');
+  const { projectId, apiKey, appId, ownerPublicKey, myUid } = value;
+  if (!isText(projectId)) throw invalid('household: projectId');
+  if (!isText(apiKey)) throw invalid('household: apiKey');
+  if (!isText(appId)) throw invalid('household: appId');
+  if (typeof ownerPublicKey !== 'string' || !/^[0-9a-f]{64}$/.test(ownerPublicKey)) throw invalid('household: ownerPublicKey');
+  if (!isText(myUid)) throw invalid('household: myUid');
+  return { projectId, apiKey, appId, ownerPublicKey, myUid };
+};
+
+/** Null, or an id that no other row in the list has. Without a household nothing can be shared. */
+const remoteIdReader = (household: BackupHousehold | null) => {
+  const seen = new Set<string>();
+  return (value: unknown, at: string): string | null => {
+    if (value === null) return null;
+    if (!isText(value) || !household) throw invalid(`${at}: remoteId`);
+    if (seen.has(value)) throw invalid(`${at}: duplicate remoteId`);
+    seen.add(value);
+    return value;
+  };
+};
+
+const readCategories = (list: unknown[], household: BackupHousehold | null): BackupCategory[] => {
   const seen = new Set<number>();
+  const readRemoteId = remoteIdReader(household);
   return list.map((row, index) => {
     const at = `category ${index + 1}`;
     if (!isObject(row)) throw invalid(`${at}: not a record`);
@@ -185,7 +215,7 @@ const readCategories = (list: unknown[]): BackupCategory[] => {
     if (typeof name !== 'string' || !name.trim()) throw invalid(`${at}: name`);
     if (!isEntryType(type)) throw invalid(`${at}: type`);
     if (!isTextOrNull(emoji)) throw invalid(`${at}: emoji`);
-    return { id, emoji, name, type };
+    return { id, emoji, name, type, remoteId: readRemoteId(row.remoteId, at) };
   });
 };
 
@@ -203,8 +233,13 @@ const readBudgets = (list: unknown[], categoryIds: Set<unknown>): BackupBudget[]
   });
 };
 
-const readTransactions = (list: unknown[], categoryIds: Set<unknown>): BackupTransaction[] => {
+const readTransactions = (
+  list: unknown[],
+  categoryIds: Set<unknown>,
+  household: BackupHousehold | null
+): BackupTransaction[] => {
   const seen = new Set<number>();
+  const readRemoteId = remoteIdReader(household);
   return list.map((row, index) => {
     const at = `transaction ${index + 1}`;
     if (!isObject(row)) throw invalid(`${at}: not a record`);
@@ -219,7 +254,10 @@ const readTransactions = (list: unknown[], categoryIds: Set<unknown>): BackupTra
     if (!isDate(date)) throw invalid(`${at}: date`);
     if (!isTextOrNull(createdAt)) throw invalid(`${at}: createdAt`);
     if (!isTextOrNull(updatedAt)) throw invalid(`${at}: updatedAt`);
-    return { id, amount, type, categoryId: categoryId as number | null, note, date, createdAt, updatedAt };
+    return {
+      id, amount, type, categoryId: categoryId as number | null, note, date, createdAt, updatedAt,
+      remoteId: readRemoteId(row.remoteId, at),
+    };
   });
 };
 
@@ -254,7 +292,8 @@ const readFile = (text: string): BackupFile => {
   if (typeof appVersion !== 'string') throw invalid('appVersion');
 
   const settings = readSettings(root.settings);
-  const categories = readCategories(lists.categories);
+  const household = readHousehold(root.household);
+  const categories = readCategories(lists.categories, household);
   const categoryIds = new Set<unknown>(categories.map((category) => category.id));
   return {
     app: BACKUP_APP,
@@ -267,9 +306,10 @@ const readFile = (text: string): BackupFile => {
       transactions: lists.transactions.length,
     },
     settings,
+    household,
     categories,
     budgets: readBudgets(lists.budgets, categoryIds),
-    transactions: readTransactions(lists.transactions, categoryIds),
+    transactions: readTransactions(lists.transactions, categoryIds, household),
   };
 };
 
@@ -312,10 +352,17 @@ export const serializeBackup = (file: BackupFile): string =>
         transactions: file.counts.transactions,
       },
       settings: { monthStartDay: file.settings.monthStartDay, theme: file.settings.theme },
-      categories: file.categories.map(({ id, emoji, name, type }) => ({ id, emoji, name, type })),
+      household: file.household && {
+        projectId: file.household.projectId,
+        apiKey: file.household.apiKey,
+        appId: file.household.appId,
+        ownerPublicKey: file.household.ownerPublicKey,
+        myUid: file.household.myUid,
+      },
+      categories: file.categories.map(({ id, emoji, name, type, remoteId }) => ({ id, emoji, name, type, remoteId })),
       budgets: file.budgets.map(({ categoryId, amount }) => ({ categoryId, amount })),
-      transactions: file.transactions.map(({ id, amount, type, categoryId, note, date, createdAt, updatedAt }) => ({
-        id, amount, type, categoryId, note, date, createdAt, updatedAt,
+      transactions: file.transactions.map(({ id, amount, type, categoryId, note, date, createdAt, updatedAt, remoteId }) => ({
+        id, amount, type, categoryId, note, date, createdAt, updatedAt, remoteId,
       })),
     },
     null,

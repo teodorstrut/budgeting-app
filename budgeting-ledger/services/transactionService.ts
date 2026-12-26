@@ -2,7 +2,7 @@ import { transactionRepository, Transaction } from '../database/repositories/tra
 import { categoryRepository } from '../database/repositories/categoryRepository';
 import { settingsService } from './settingsService';
 import { monthUtils } from '../utils/monthUtils';
-import db from '../database/connection';
+import { inTransaction } from '../database/transaction';
 import { isValidTransactionType } from '../utils/validators';
 
 const validateTransaction = (transaction: { amount: number; type: string; date: string; categoryId?: number }) => {
@@ -37,15 +37,7 @@ export const transactionService = {
   addTransactions: (transactions: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>[]): number[] => {
     transactions.forEach(validateTransaction);
     if (transactions.length === 0) return [];
-    db.execSync('BEGIN TRANSACTION');
-    try {
-      const ids = transactions.map((transaction) => transactionRepository.create(transaction));
-      db.execSync('COMMIT');
-      return ids;
-    } catch (error) {
-      db.execSync('ROLLBACK');
-      throw error;
-    }
+    return inTransaction(() => transactions.map((transaction) => transactionRepository.create(transaction)));
   },
 
   getTransactions: () => {

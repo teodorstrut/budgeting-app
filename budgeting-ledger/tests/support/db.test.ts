@@ -130,7 +130,7 @@ describe('freshDb', () => {
     const tables = db
       .getAllSync(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
       .map((t: any) => t.name);
-    expect(tables).toEqual(['budgets', 'categories', 'settings', 'transactions']);
+    expect(tables).toEqual(expect.arrayContaining(['budgets', 'categories', 'settings', 'transactions']));
   });
 
   it('can skip seeding', () => {

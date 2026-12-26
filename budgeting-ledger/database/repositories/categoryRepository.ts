@@ -7,6 +7,8 @@ export interface Category {
   emoji?: string;
   name: string;
   type: 'income' | 'expense';
+  /** Which shared category this is. Null = private. */
+  remoteId?: string | null;
 }
 
 export const categoryRepository = {

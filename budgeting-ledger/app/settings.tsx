@@ -5,7 +5,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useSharedStyles } from '../theme/styles';
 import { Header } from '../components/layout/Header';
 import { Card } from '../components/ui/Card';
-import { resetAndReseed } from '../database/schema';
+import { resetService } from '../services/resetService';
 import { settingsService } from '../services/settingsService';
 import { MonthStartDayPicker, CustomDayPickerModal } from '../components/ui/MonthStartDayPicker';
 import { ToggleButtonGroup } from '../components/ui/ToggleButtonGroup';
@@ -24,9 +24,9 @@ export default function Settings() {
     confirmDialog(
       'Reset all data',
       'This action is not reversible. By using this button you will erase all of your financial data.',
-      () => {
+      async () => {
         try {
-          resetAndReseed();
+          await resetService.resetAllData();
           setResetDone(true);
         } catch (error) {
           Alert.alert('Reset failed', error instanceof Error ? error.message : 'An unexpected error occurred.');

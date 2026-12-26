@@ -10,6 +10,8 @@ export interface Transaction {
   date: string; // ISO string
   createdAt?: string;
   updatedAt?: string;
+  /** Its id in the household cloud. Null = never shared. */
+  remoteId?: string | null;
 }
 
 export const transactionRepository = {

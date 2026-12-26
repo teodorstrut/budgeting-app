@@ -1,0 +1,523 @@
+{
+  "app": "budgeting-ledger",
+  "formatVersion": 2,
+  "exportedAt": "2026-12-26T09:30:00.000Z",
+  "appVersion": "1.0.0",
+  "counts": {
+    "categories": 7,
+    "budgets": 3,
+    "transactions": 40
+  },
+  "settings": {
+    "monthStartDay": 1,
+    "theme": "dark"
+  },
+  "household": null,
+  "categories": [
+    {
+      "id": 1,
+      "emoji": "🍎",
+      "name": "Groceries",
+      "type": "expense",
+      "remoteId": null
+    },
+    {
+      "id": 2,
+      "emoji": "🏠",
+      "name": "Rent",
+      "type": "expense",
+      "remoteId": null
+    },
+    {
+      "id": 3,
+      "emoji": "💡",
+      "name": "Utilities",
+      "type": "expense",
+      "remoteId": null
+    },
+    {
+      "id": 4,
+      "emoji": "🍽️",
+      "name": "Dining Out",
+      "type": "expense",
+      "remoteId": null
+    },
+    {
+      "id": 5,
+      "emoji": "🚗",
+      "name": "Transport",
+      "type": "expense",
+      "remoteId": null
+    },
+    {
+      "id": 6,
+      "emoji": "💼",
+      "name": "Salary",
+      "type": "income",
+      "remoteId": null
+    },
+    {
+      "id": 7,
+      "emoji": null,
+      "name": "Refunds",
+      "type": "income",
+      "remoteId": null
+    }
+  ],
+  "budgets": [
+    {
+      "categoryId": 1,
+      "amount": 400
+    },
+    {
+      "categoryId": 4,
+      "amount": 150
+    },
+    {
+      "categoryId": 5,
+      "amount": 80.5
+    }
+  ],
+  "transactions": [
+    {
+      "id": 1,
+      "amount": 3000,
+      "type": "income",
+      "categoryId": 6,
+      "note": "December salary",
+      "date": "2023-12-01T00:00:00.000Z",
+      "createdAt": "2023-12-01T08:15:30.123Z",
+      "updatedAt": "2023-12-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 2,
+      "amount": 900,
+      "type": "expense",
+      "categoryId": 2,
+      "note": "Rent",
+      "date": "2023-12-01T12:00:00.000Z",
+      "createdAt": "2023-12-01T08:15:30.123Z",
+      "updatedAt": "2023-12-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 3,
+      "amount": 54.2,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Weekly shop",
+      "date": "2023-12-05T12:00:00.000Z",
+      "createdAt": "2023-12-05T08:15:30.123Z",
+      "updatedAt": "2023-12-05T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 4,
+      "amount": 31.5,
+      "type": "expense",
+      "categoryId": 4,
+      "note": "Pizza \"Da Mario\", late",
+      "date": "2023-12-14T23:59:59.999Z",
+      "createdAt": "2023-12-14T08:15:30.123Z",
+      "updatedAt": "2023-12-14T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 5,
+      "amount": 80.3,
+      "type": "expense",
+      "categoryId": 1,
+      "note": null,
+      "date": "2023-12-15T00:00:00.000Z",
+      "createdAt": "2023-12-15 08:15:30",
+      "updatedAt": "2023-12-15 08:15:30",
+      "remoteId": null
+    },
+    {
+      "id": 6,
+      "amount": 25,
+      "type": "expense",
+      "categoryId": 5,
+      "note": "Train",
+      "date": "2023-12-20T12:00:00.000Z",
+      "createdAt": "2023-12-20T08:15:30.123Z",
+      "updatedAt": "2023-12-20T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 7,
+      "amount": 61.75,
+      "type": "expense",
+      "categoryId": 3,
+      "note": "Electricity",
+      "date": "2023-12-24T12:00:00.000Z",
+      "createdAt": "2023-12-24T08:15:30.123Z",
+      "updatedAt": "2023-12-24T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 8,
+      "amount": 20,
+      "type": "income",
+      "categoryId": 7,
+      "note": "Returned a gift",
+      "date": "2023-12-28",
+      "createdAt": "2023-12-28T08:15:30.123Z",
+      "updatedAt": "2023-12-28T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 9,
+      "amount": 45,
+      "type": "expense",
+      "categoryId": 4,
+      "note": "New Year 🎉",
+      "date": "2023-12-31T12:00:00.000Z",
+      "createdAt": "2023-12-31T08:15:30.123Z",
+      "updatedAt": "2023-12-31T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 10,
+      "amount": 15.5,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Last minute",
+      "date": "2023-12-31T23:59:59.999Z",
+      "createdAt": "2023-12-31 08:15:30",
+      "updatedAt": "2023-12-31 08:15:30",
+      "remoteId": null
+    },
+    {
+      "id": 11,
+      "amount": 3000,
+      "type": "income",
+      "categoryId": 6,
+      "note": "January salary",
+      "date": "2024-01-01T00:00:00.000Z",
+      "createdAt": "2024-01-01T08:15:30.123Z",
+      "updatedAt": "2024-01-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 12,
+      "amount": 900,
+      "type": "expense",
+      "categoryId": 2,
+      "note": "Rent",
+      "date": "2024-01-01T12:00:00.000Z",
+      "createdAt": "2024-01-01T08:15:30.123Z",
+      "updatedAt": "2024-01-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 13,
+      "amount": 62.4,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Weekly shop",
+      "date": "2024-01-06T12:00:00.000Z",
+      "createdAt": "2024-01-06T08:15:30.123Z",
+      "updatedAt": "2024-01-06T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 14,
+      "amount": 18.6,
+      "type": "expense",
+      "categoryId": 5,
+      "note": "Bus pass",
+      "date": "2024-01-10T12:00:00.000Z",
+      "createdAt": "2024-01-10T08:15:30.123Z",
+      "updatedAt": "2024-01-10T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 15,
+      "amount": 22,
+      "type": "expense",
+      "categoryId": 4,
+      "note": "Sushi",
+      "date": "2024-01-14T23:59:59.999Z",
+      "createdAt": "2024-01-14 08:15:30",
+      "updatedAt": "2024-01-14 08:15:30",
+      "remoteId": null
+    },
+    {
+      "id": 16,
+      "amount": 70.25,
+      "type": "expense",
+      "categoryId": 3,
+      "note": "Heating",
+      "date": "2024-01-15T00:00:00.000Z",
+      "createdAt": "2024-01-15T08:15:30.123Z",
+      "updatedAt": "2024-01-15T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 17,
+      "amount": 97.1,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Weekly shop",
+      "date": "2024-01-20T12:00:00.000Z",
+      "createdAt": "2024-01-20T08:15:30.123Z",
+      "updatedAt": "2024-01-20T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 18,
+      "amount": 10,
+      "type": "expense",
+      "categoryId": null,
+      "note": "No category",
+      "date": "2024-01-22T12:00:00.000Z",
+      "createdAt": null,
+      "updatedAt": null,
+      "remoteId": null
+    },
+    {
+      "id": 19,
+      "amount": 38.5,
+      "type": "expense",
+      "categoryId": 4,
+      "note": null,
+      "date": "2024-01-31T12:00:00.000Z",
+      "createdAt": "2024-01-31T08:15:30.123Z",
+      "updatedAt": "2024-01-31T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 20,
+      "amount": 12.15,
+      "type": "expense",
+      "categoryId": 5,
+      "note": "Taxi",
+      "date": "2024-01-31T23:59:59.999Z",
+      "createdAt": "2024-01-31 08:15:30",
+      "updatedAt": "2024-01-31 08:15:30",
+      "remoteId": null
+    },
+    {
+      "id": 21,
+      "amount": 3100,
+      "type": "income",
+      "categoryId": 6,
+      "note": "February salary",
+      "date": "2024-02-01T00:00:00.000Z",
+      "createdAt": "2024-02-01T08:15:30.123Z",
+      "updatedAt": "2024-02-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 22,
+      "amount": 900,
+      "type": "expense",
+      "categoryId": 2,
+      "note": "Rent",
+      "date": "2024-02-01T12:00:00.000Z",
+      "createdAt": "2024-02-01T08:15:30.123Z",
+      "updatedAt": "2024-02-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 23,
+      "amount": 48.9,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Weekly shop",
+      "date": "2024-02-03T12:00:00.000Z",
+      "createdAt": "2024-02-03T08:15:30.123Z",
+      "updatedAt": "2024-02-03T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 24,
+      "amount": 85,
+      "type": "expense",
+      "categoryId": 4,
+      "note": "Valentine’s dinner",
+      "date": "2024-02-14T12:00:00.000Z",
+      "createdAt": "2024-02-14T08:15:30.123Z",
+      "updatedAt": "2024-02-14T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 25,
+      "amount": 9.9,
+      "type": "expense",
+      "categoryId": 5,
+      "note": "Night bus",
+      "date": "2024-02-14T23:59:59.999Z",
+      "createdAt": "2024-02-14 08:15:30",
+      "updatedAt": "2024-02-14 08:15:30",
+      "remoteId": null
+    },
+    {
+      "id": 26,
+      "amount": 101.35,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Big shop",
+      "date": "2024-02-15T00:00:00.000Z",
+      "createdAt": "2024-02-15T08:15:30.123Z",
+      "updatedAt": "2024-02-15T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 27,
+      "amount": 66,
+      "type": "expense",
+      "categoryId": 3,
+      "note": "Heating",
+      "date": "2024-02-18T12:00:00.000Z",
+      "createdAt": "2024-02-18T08:15:30.123Z",
+      "updatedAt": "2024-02-18T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 28,
+      "amount": 45.5,
+      "type": "income",
+      "categoryId": 7,
+      "note": "Tax refund",
+      "date": "2024-02-25T12:00:00.000Z",
+      "createdAt": "2024-02-25T08:15:30.123Z",
+      "updatedAt": "2024-02-25T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 29,
+      "amount": 0.01,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "One cent",
+      "date": "2024-02-29T00:00:00.000Z",
+      "createdAt": "2024-02-29T08:15:30.123Z",
+      "updatedAt": "2024-02-29T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 30,
+      "amount": 74.99,
+      "type": "expense",
+      "categoryId": 4,
+      "note": "Leap day",
+      "date": "2024-02-29T23:59:59.999Z",
+      "createdAt": "2024-02-29 08:15:30",
+      "updatedAt": "2024-02-29 08:15:30",
+      "remoteId": null
+    },
+    {
+      "id": 31,
+      "amount": 3100,
+      "type": "income",
+      "categoryId": 6,
+      "note": "March salary",
+      "date": "2024-03-01T00:00:00.000Z",
+      "createdAt": "2024-03-01T08:15:30.123Z",
+      "updatedAt": "2024-03-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 32,
+      "amount": 950,
+      "type": "expense",
+      "categoryId": 2,
+      "note": "Rent, new price",
+      "date": "2024-03-01T12:00:00.000Z",
+      "createdAt": "2024-03-01T08:15:30.123Z",
+      "updatedAt": "2024-03-01T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 33,
+      "amount": 210.45,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Party",
+      "date": "2024-03-04T12:00:00.000Z",
+      "createdAt": "2024-03-04T08:15:30.123Z",
+      "updatedAt": "2024-03-04T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 34,
+      "amount": 189.55,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Weekly shop\nand cleaning",
+      "date": "2024-03-14T23:59:59.999Z",
+      "createdAt": "2024-03-14T08:15:30.123Z",
+      "updatedAt": "2024-03-14T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 35,
+      "amount": 60,
+      "type": "expense",
+      "categoryId": 4,
+      "note": "Brunch",
+      "date": "2024-03-15T00:00:00.000Z",
+      "createdAt": "2024-03-15 08:15:30",
+      "updatedAt": "2024-03-15 08:15:30",
+      "remoteId": null
+    },
+    {
+      "id": 36,
+      "amount": 90.2,
+      "type": "expense",
+      "categoryId": 5,
+      "note": "Car service",
+      "date": "2024-03-17T12:00:00.000Z",
+      "createdAt": "2024-03-17T08:15:30.123Z",
+      "updatedAt": "2024-03-17T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 37,
+      "amount": 58.3,
+      "type": "expense",
+      "categoryId": 3,
+      "note": "Water",
+      "date": "2024-03-20T12:00:00.000Z",
+      "createdAt": "2024-03-20T08:15:30.123Z",
+      "updatedAt": "2024-03-20T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 38,
+      "amount": 250,
+      "type": "income",
+      "categoryId": null,
+      "note": "Sold the old bike",
+      "date": "2024-03-21T12:00:00.000Z",
+      "createdAt": "2024-03-21T08:15:30.123Z",
+      "updatedAt": "2024-03-21T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 39,
+      "amount": 33.33,
+      "type": "expense",
+      "categoryId": 1,
+      "note": "Weekly shop",
+      "date": "2024-03-31T12:00:00.000Z",
+      "createdAt": "2024-03-31T08:15:30.123Z",
+      "updatedAt": "2024-03-31T09:45:00.456Z",
+      "remoteId": null
+    },
+    {
+      "id": 40,
+      "amount": 19.67,
+      "type": "expense",
+      "categoryId": 4,
+      "note": "Ice cream",
+      "date": "2024-03-31T23:59:59.999Z",
+      "createdAt": "2024-03-31 08:15:30",
+      "updatedAt": "2024-03-31 08:15:30",
+      "remoteId": null
+    }
+  ]
+}

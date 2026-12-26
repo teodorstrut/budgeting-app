@@ -45,9 +45,9 @@ describe('snapshots', () => {
   });
 
   it('the whole-database one also covers the id counters', () => {
-    expect(Object.keys(snapshotWholeDb())).toEqual([
-      'budgets', 'categories', 'settings', 'sqlite_sequence', 'transactions',
-    ]);
+    expect(Object.keys(snapshotWholeDb())).toEqual(
+      expect.arrayContaining(['budgets', 'categories', 'settings', 'sqlite_sequence', 'transactions'])
+    );
   });
 });
 

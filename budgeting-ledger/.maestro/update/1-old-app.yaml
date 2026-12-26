@@ -1,0 +1,91 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Update test, part 1 of 2, run by scripts/run-update-test.sh in the OLD app: enter data, change settings
+# and make a backup. Part 2 then runs in the new app, installed over this one.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# ---- an income category: Ledger > Settings > Manage Categories > Income > Add ----
+- tapOn:
+    id: header-right
+- scrollUntilVisible:
+    element:
+      id: settings-manage-categories
+- tapOn:
+    id: settings-manage-categories
+- tapOn:
+    id: category-type-income
+- tapOn:
+    id: add-category
+- assertVisible: New Income Category
+- tapOn:
+    id: category-name-input
+- inputText: Salary
+- tapOn:
+    id: category-save
+- assertVisible: Salary
+# Manage Categories > Settings > Ledger
+- tapOn:
+    id: header-back
+# wait for Settings to be on screen before going back again
+- extendedWaitUntil:
+    visible:
+      id: settings-manage-categories
+- tapOn:
+    id: header-back
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+
+# ---- the expense: $12.50 in Groceries ----
+- runFlow:
+    file: ../subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "12.50"
+      CATEGORY: Groceries
+      NOTE: Weekly shop
+
+# ---- the income: $100 in Salary ----
+- runFlow:
+    file: ../subflows/add-transaction.yaml
+    env:
+      TYPE: income
+      AMOUNT: "100"
+      CATEGORY: Salary
+      NOTE: Paycheck
+
+- tapOn:
+    id: header-right
+- tapOn:
+    id: theme-toggle-light
+- tapOn:
+    id: month-start-15
+
+# ---- export ----
+- scrollUntilVisible:
+    element:
+      id: settings-backup
+- tapOn:
+    id: settings-backup
+- tapOn:
+    id: backup-export
+- tapOn: '(?i)use this folder'
+- tapOn: '(?i)allow'
+- extendedWaitUntil:
+    visible: Backup saved
+    timeout: 20000
+- assertVisible:
+    id: backup-file-name
+    text: 'budgeting-ledger-backup-.*\.json'
+- scrollUntilVisible:
+    element:
+      id: backup-done
+- tapOn:
+    id: backup-done
+- tapOn:
+    id: header-back

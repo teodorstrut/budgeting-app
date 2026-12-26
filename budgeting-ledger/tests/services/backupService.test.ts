@@ -3,13 +3,18 @@
  * This feature is the only protection for the owner's data, so this file is long on purpose.
  * Specification: docs/v2/tech/phase-1-backup.md 8.2.
  */
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import db from '@/database/connection';
-import { initDatabase } from '@/database/schema';
+import { initDatabase, resetAndReseed } from '@/database/schema';
+import { householdCategoryRepository } from '@/database/repositories/householdCategoryRepository';
+import { householdMemberRepository } from '@/database/repositories/householdMemberRepository';
+import { householdOutboxRepository } from '@/database/repositories/householdOutboxRepository';
+import { householdRepository, type HouseholdStatus } from '@/database/repositories/householdRepository';
+import { householdTransactionRepository } from '@/database/repositories/householdTransactionRepository';
+import { syncCursorRepository } from '@/database/repositories/syncCursorRepository';
 import { seedMockData } from '@/database/mockData';
 import { SETTING_KEYS } from '@/constants/settings';
 import { backupService } from '@/services/backupService';
@@ -71,7 +76,7 @@ describe('createBackup', () => {
       summary: { categories: 7, budgets: 3, transactions: 40, firstDate: '2023-12-01', lastDate: '2024-03-31', monthStartDay: 15, theme: 'light' },
     });
     expect(JSON.parse(backup.text)).toMatchObject({
-      app: 'budgeting-ledger', formatVersion: 1, exportedAt: '2026-12-26T09:30:00.000Z',
+      app: 'budgeting-ledger', formatVersion: 2, exportedAt: '2026-12-26T09:30:00.000Z',
       counts: { categories: 7, budgets: 3, transactions: 40 },
     });
   });
@@ -131,9 +136,9 @@ describe('round trip', () => {
 
   it('gives the same bytes in every time zone', () => {
     loadBaseline();
-    const hash = createHash('sha256').update(backupService.createBackup(NOW).text).digest('hex');
-    // Taken once from a UTC run; npm run test:tz compares the other zones with it.
-    expect(hash).toBe('9d653984b23b0a7fb5006fa49673b4c6d4e00b5ae78728f3ef49b8f3a348cbb9');
+    // Written once by a UTC run; npm run test:tz compares the other zones with it. Git may change line ends on Windows.
+    const expected = fs.readFileSync(path.join(__dirname, '../support/fixtures/backup-baseline.json'), 'utf8').replace(/\r\n/g, '\n');
+    expect(backupService.createBackup(NOW).text).toBe(expected);
   });
 
   it.each([1, 2, 3])('of generated demo data (seed %d)', (seed) => {
@@ -259,23 +264,23 @@ describe('what must not be in the file', () => {
   });
 
   // A new column or setting makes this fail until someone decides on purpose if it belongs in a backup.
-  it('has exactly the fields of format version 1', () => {
+  it('has exactly the fields of format version 2', () => {
     seedSecrets();
     const file = JSON.parse(backupService.createBackup(NOW).text);
-    expect(Object.keys(file)).toEqual(['app', 'formatVersion', 'exportedAt', 'appVersion', 'counts', 'settings', 'categories', 'budgets', 'transactions']);
+    expect(Object.keys(file)).toEqual(['app', 'formatVersion', 'exportedAt', 'appVersion', 'counts', 'settings', 'household', 'categories', 'budgets', 'transactions']);
     expect(Object.keys(file.settings)).toEqual(['monthStartDay', 'theme']);
-    file.categories.forEach((row: object) => expect(Object.keys(row)).toEqual(['id', 'emoji', 'name', 'type']));
+    file.categories.forEach((row: object) => expect(Object.keys(row)).toEqual(['id', 'emoji', 'name', 'type', 'remoteId']));
     file.budgets.forEach((row: object) => expect(Object.keys(row)).toEqual(['categoryId', 'amount']));
     file.transactions.forEach((row: object) =>
-      expect(Object.keys(row)).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt'])
+      expect(Object.keys(row)).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt', 'remoteId'])
     );
   });
 
   it('covers every column of the exported tables, or leaves it out on purpose', () => {
     const columns = (table: string) => db.getAllSync(`PRAGMA table_info(${table})`).map((c: { name: string }) => c.name);
-    expect(columns('categories')).toEqual(['id', 'emoji', 'name', 'type']);
+    expect(columns('categories')).toEqual(['id', 'emoji', 'name', 'type', 'remoteId']);
     expect(columns('budgets')).toEqual(['id', 'categoryId', 'amount']);
-    expect(columns('transactions')).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt']);
+    expect(columns('transactions')).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt', 'remoteId']);
   });
 });
 
@@ -347,6 +352,107 @@ describe('applyImport', () => {
     expect(snapshotWholeDb()).toEqual(before);
     expect(backupService.applyImport(file)).toEqual({ ok: true });
     expect(snapshotDb().transactions).toHaveLength(40);
+  });
+});
+
+describe('a phone in a household', () => {
+  const OWNER_KEY = 'ab'.repeat(32);
+  const household = { projectId: 'demo', apiKey: 'api', appId: 'app', ownerPublicKey: OWNER_KEY, myUid: 'me' };
+  const joined = (status: HouseholdStatus) => {
+    householdRepository.save({ ...household, status, ownerUid: 'boss', myEmail: 'me@example.com', myName: 'My name', myRole: 'member', keyVersion: 4, lastError: 'x' });
+    const food = makeCategory({ name: 'Food' });
+    makeCategory({ name: 'Private' });
+    makeTransaction({ categoryId: food, note: 'shared' });
+    makeTransaction({ categoryId: food, note: 'not yet shared' });
+    db.runSync(`UPDATE categories SET remoteId = 'cloud-food' WHERE id = ${food}`);
+    db.runSync(`UPDATE transactions SET remoteId = 'cloud-t1' WHERE note = 'shared'`);
+    householdMemberRepository.replaceAll([{ uid: 'boss', email: 'boss@example.com', displayName: 'The boss', role: 'owner', status: 'active', updatedAt: null }]);
+    householdCategoryRepository.replaceAll([{ remoteId: 'cloud-food', emoji: null, name: 'Their food', type: 'expense', budget: 77, updatedAt: null }]);
+    householdTransactionRepository.upsert({ memberUid: 'boss', remoteId: 'x1', remoteCategoryId: 'cloud-food', amount: 987.65, type: 'expense', note: 'their secret', date: '2026-12-01', updatedAt: null });
+    householdOutboxRepository.add('cloud-t1', 'save');
+    syncCursorRepository.set('boss', { serverTime: '2026-12-01T00:00:00Z', lastRemoteId: 'x1' });
+    setSetting('monthStartDay', '1');
+  };
+
+  it('exports the way back and the cloud ids, and nothing about other people', () => {
+    joined('connected');
+    const { text } = backupService.createBackup(NOW);
+    expect(JSON.parse(text).household).toEqual(household);
+    expect(JSON.parse(text).transactions.map((t: any) => t.remoteId)).toEqual(['cloud-t1', null]);
+    for (const secret of ['boss', 'their secret', '987.65', 'Their food', 'me@example.com', 'My name', 'keyVersion']) expect(text).not.toContain(secret);
+  });
+
+  it('comes back on a new phone as "restored": rows, cloud ids and settings, but not signed in', () => {
+    joined('connected');
+    const before = snapshotDb();
+    const { text } = backupService.createBackup(NOW);
+    freshDb();
+    expect(backupService.applyImport(read(text))).toEqual({ ok: true });
+    expectSameData(snapshotDb(), before);
+    expect(householdRepository.get()).toEqual({
+      ...household, status: 'restored', ownerUid: null, myEmail: null, myName: null, myRole: null, keyVersion: null, lastSyncAt: null, lastError: null,
+    });
+    expect(backupService.createBackup(NOW).text).toBe(text); // a second backup loses nothing
+  });
+
+  it('refuses every import and changes nothing, also the backup it made itself', () => {
+    joined('connected');
+    const { text } = backupService.createBackup(NOW);
+    householdRepository.update({ status: 'disconnected' });
+    const file = read(text);
+    householdRepository.update({ status: 'connected' });
+    const before = snapshotWholeDb();
+    const refused = { ok: false, reason: 'in-household', detail: expect.any(String) };
+    expect(backupService.previewImport(text)).toEqual(refused);
+    expect(backupService.previewImport('not a backup')).toEqual(refused);
+    expect(backupService.applyImport(file)).toEqual(refused);
+    expect(snapshotWholeDb()).toEqual(before);
+  });
+
+  it('can import after "Reset all data"', () => {
+    joined('connected');
+    const { text } = backupService.createBackup(NOW);
+    resetAndReseed();
+    expect(backupService.applyImport(read(text))).toEqual({ ok: true });
+    expect(householdRepository.get()).toMatchObject({ status: 'restored' });
+  });
+
+  it.each(['disconnected', 'removed', 'ended'] as const)('is no longer in one when "%s": exports no household and no cloud ids, and may import', (status) => {
+    joined(status);
+    const { text } = backupService.createBackup(NOW);
+    const file = JSON.parse(text);
+    expect(file.household).toBeNull();
+    expect([...file.categories, ...file.transactions].every((row) => row.remoteId === null)).toBe(true);
+    expect(backupService.applyImport(read(text))).toEqual({ ok: true });
+    expect(householdRepository.get()).toBeNull();
+  });
+
+  it('importing over a restored household leaves nothing of it', () => {
+    loadBaseline();
+    const { text } = backupService.createBackup(NOW);
+    freshDb();
+    backupService.applyImport(read(text));
+    const clean = snapshotWholeDb();
+    freshDb();
+    joined('restored');
+    expect(backupService.applyImport(read(text))).toEqual({ ok: true });
+    const { settings, sqlite_sequence: counters, ...rest } = snapshotWholeDb();
+    expect(settings).toEqual(expect.any(Array));
+    expect(counters).toEqual(expect.any(Array));
+    expect(clean).toMatchObject(rest);
+  });
+});
+
+describe('compatibility: backup-v2.json, written by hand and never regenerated', () => {
+  it('imports, with the household and the cloud ids', () => {
+    const text = fs.readFileSync(path.join(__dirname, '../support/fixtures/backup-v2.json'), 'utf8');
+    freshDb();
+    expect(backupService.applyImport(read(text))).toEqual({ ok: true });
+    expect(snapshotDb().categories.map((c: any) => [c.id, c.name, c.remoteId])).toEqual([[1, 'Groceries', 'Kc1'], [2, 'Hobby', null], [5, 'Salary', 'Kc5']]);
+    expect(snapshotDb().transactions.map((t: any) => [t.id, t.remoteId])).toEqual([[1, 'Kt1'], [2, null], [7, 'Kt7'], [9, null]]);
+    expect(householdRepository.get()).toMatchObject({ projectId: 'example-household', myUid: 'uid-of-ann', status: 'restored' });
+    const summary = transactionService.getSummaryForDateRange('2027-01-01', '2027-01-31');
+    expect(summary).toEqual({ totalIncome: 2500, totalExpenses: 30.5, balance: 2469.5 });
   });
 });
 

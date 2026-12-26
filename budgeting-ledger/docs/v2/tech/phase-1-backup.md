@@ -51,6 +51,8 @@ These follow from the plan and the owner's instructions. The owner can overrule 
 
 ## 4. The file format, version 1
 
+Version 2 (2026-12-26) adds `household` and `remoteId`: [phase-3-data-layer.md](./phase-3-data-layer.md) section 6.
+
 ```json
 {
   "app": "budgeting-ledger",

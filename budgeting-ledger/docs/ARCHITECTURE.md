@@ -25,7 +25,7 @@ A personal budgeting ledger — a React Native / Expo app (iOS + Android, with a
 | Web build | `react-native-web` (static output, degraded/demo mode) | `^0.21.4` |
 | State management | None — plain `useState`/`useContext` only. Redux/Zustand/Jotai/MobX are intentionally not used. | — |
 
-Tests: Jest with real SQL on an in-memory database (`tests/`, 90/90 coverage gate) and Maestro flows on an Android emulator (`.maestro/`), both run by `.github/workflows/pipeline.yml`. See [phase-0-testing.md](./v2/tech/phase-0-testing.md).
+Tests: Jest with real SQL on an in-memory database (`tests/`, 90/90 coverage gate) and Maestro flows on an Android emulator (`.maestro/`), both run by `.github/workflows/pipeline.yml`. The connection to Firestore and the security rules (`firebase/firestore.rules`) are tested on the local Firestore emulator: `npm run test:firestore`, needs Java 25. An update from the app as it was before Phase 3 is tested with `scripts/run-update-test.sh`. See [phase-0-testing.md](./v2/tech/phase-0-testing.md).
 
 ## Layered architecture
 
@@ -59,9 +59,12 @@ budgeting-ledger/
 ├── database/
 │   ├── connection.ts         Async DB init → exports a synchronous db handle
 │   ├── schema.ts              Table DDL, idempotent migrations, seed data, reset/reseed
+│   ├── transaction.ts         inTransaction: several changes, all or nothing
 │   ├── sheetsCleanup.ts       One-time clean-up on phones that had Google Sheets sync
 │   └── repositories/          One raw-SQL file per table
 ├── services/                  Business logic layer — screens call these, never repositories
+│   └── household/             Sharing with a household: encryption, keys, secrets, Firestore. No screen uses it before Phase 4
+├── firebase/                  Security rules of a household's Firebase project, and the emulator settings
 ├── providers/ThemeProvider.tsx   React Context for light/dark theme, persisted to the settings table
 ├── theme/                      themes.ts (design tokens) + styles.ts (useSharedStyles hook)
 ├── types/                      theme.ts — shared TS interfaces

@@ -4,7 +4,8 @@
  * Specification: docs/v2/tech/phase-1-backup.md, D2 to D4, 5.2, 5.3 and 8.2.
  */
 import db from '@/database/connection';
-import { backupRepository, DatabaseBusyError } from '@/database/repositories/backupRepository';
+import { backupRepository } from '@/database/repositories/backupRepository';
+import { DatabaseBusyError } from '@/database/transaction';
 import { budgetService } from '@/services/budgetService';
 import { transactionService } from '@/services/transactionService';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
@@ -17,20 +18,21 @@ import { baselineBudgets, baselineCategories, baselineTransactions, loadBaseline
 const makeFile = (overrides: Partial<BackupFile> = {}): BackupFile => {
   const file: BackupFile = {
     app: 'budgeting-ledger',
-    formatVersion: 1,
+    formatVersion: 2,
     exportedAt: '2026-12-26T09:30:00.000Z',
     appVersion: '1.0.0',
     counts: { categories: 0, budgets: 0, transactions: 0 },
     settings: { monthStartDay: 15, theme: 'light' },
+    household: null,
     categories: [
-      { id: 3, emoji: '🍎', name: 'Food', type: 'expense' },
-      { id: 20, emoji: null, name: 'Pay', type: 'income' },
+      { id: 3, emoji: '🍎', name: 'Food', type: 'expense', remoteId: null },
+      { id: 20, emoji: null, name: 'Pay', type: 'income', remoteId: null },
     ],
     budgets: [{ categoryId: 3, amount: 250.5 }],
     transactions: [
-      { id: 7, amount: 0.1, type: 'expense', categoryId: 3, note: 'a\n"b"', date: '2026-12-20T18:04:00.000Z', createdAt: '2026-12-20 18:04:10', updatedAt: null },
-      { id: 90, amount: 1500, type: 'income', categoryId: 20, note: null, date: '2026-12-01', createdAt: null, updatedAt: '2026-12-01T00:00:00.000Z' },
-      { id: 91, amount: 0, type: 'expense', categoryId: null, note: '', date: '2026-12-02', createdAt: null, updatedAt: null },
+      { id: 7, amount: 0.1, type: 'expense', categoryId: 3, note: 'a\n"b"', date: '2026-12-20T18:04:00.000Z', createdAt: '2026-12-20 18:04:10', updatedAt: null, remoteId: null },
+      { id: 90, amount: 1500, type: 'income', categoryId: 20, note: null, date: '2026-12-01', createdAt: null, updatedAt: '2026-12-01T00:00:00.000Z', remoteId: null },
+      { id: 91, amount: 0, type: 'expense', categoryId: null, note: '', date: '2026-12-02', createdAt: null, updatedAt: null, remoteId: null },
     ],
     ...overrides,
   };
@@ -54,9 +56,10 @@ describe('readSnapshot', () => {
   it('returns the baseline exactly, ordered by id', () => {
     loadBaseline({ monthStartDay: 15, theme: 'light' });
     expect(backupRepository.readSnapshot()).toEqual({
-      categories: baselineCategories,
+      household: null,
+      categories: baselineCategories.map((c) => ({ ...c, remoteId: null })),
       budgets: baselineBudgets,
-      transactions: baselineTransactions,
+      transactions: baselineTransactions.map((t) => ({ ...t, remoteId: null })),
       monthStartDay: '15',
       theme: 'light',
     });
@@ -64,17 +67,17 @@ describe('readSnapshot', () => {
 
   it('returns nothing for an empty database, and null for preferences never set', () => {
     expect(backupRepository.readSnapshot()).toEqual({
-      categories: [], budgets: [], transactions: [], monthStartDay: null, theme: null,
+      household: null, categories: [], budgets: [], transactions: [], monthStartDay: null, theme: null,
     });
   });
 
-  it('takes every category, used or not, with the four fields of the file', () => {
+  it('takes every category, used or not, with the fields of the file', () => {
     const used = makeCategory({ name: 'Used' });
     const unused = makeCategory({ name: 'Unused' });
     makeTransaction({ categoryId: used });
     const { categories } = backupRepository.readSnapshot();
     expect(categories.map((c) => c.id)).toEqual([used, unused]);
-    categories.forEach((c) => expect(Object.keys(c)).toEqual(['id', 'emoji', 'name', 'type']));
+    categories.forEach((c) => expect(Object.keys(c)).toEqual(['id', 'emoji', 'name', 'type', 'remoteId']));
   });
 
   it('reads all tables in one transaction and changes nothing', () => {
@@ -111,8 +114,8 @@ describe('replaceAll', () => {
     backupRepository.replaceAll(makeFile());
     expect(snapshotDb()).toEqual({
       categories: [
-        { id: 3, emoji: '🍎', name: 'Food', type: 'expense' },
-        { id: 20, emoji: null, name: 'Pay', type: 'income' },
+        { id: 3, emoji: '🍎', name: 'Food', type: 'expense', remoteId: null },
+        { id: 20, emoji: null, name: 'Pay', type: 'income', remoteId: null },
       ],
       budgets: [{ categoryId: 3, amount: 250.5 }],
       transactions: makeFile().transactions,
@@ -159,7 +162,7 @@ describe('replaceAll', () => {
   it('sets the counters back when the old data had higher ids', () => {
     populate(); // transactions up to 41, categories up to 8
     const file = makeFile({
-      categories: [{ id: 1, emoji: null, name: 'Only', type: 'expense' }],
+      categories: [{ id: 1, emoji: null, name: 'Only', type: 'expense', remoteId: null }],
       budgets: [],
       transactions: [{ ...makeFile().transactions[0], id: 2, categoryId: 1 }],
     });
