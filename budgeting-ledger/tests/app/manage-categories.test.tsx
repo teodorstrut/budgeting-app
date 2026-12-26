@@ -100,10 +100,9 @@ describe('Categories screen: list', () => {
     const cat = makeCategory({ name: 'Mixed' });
     makeTransaction({ categoryId: cat });
     makeTransaction({ categoryId: cat, type: 'income' });
-    makeTransaction({ categoryId: cat, ownerKey: 'bob', isReadOnly: 1 });
     makeTransaction({ categoryId: null });
     await renderWithTheme(<ManageCategories />);
-    expect(screen.getByText('3 linked transactions')).toBeTruthy();
+    expect(screen.getByText('2 linked transactions')).toBeTruthy();
   });
 
   it('lists categories alphabetically', async () => {
@@ -223,59 +222,6 @@ describe('Categories screen: list', () => {
     await fireEvent.press(screen.getByLabelText('Delete Spare'));
     await act(async () => alert.mock.calls[0][2][1].onPress());
     expect(screen.getByText('3 linked transactions')).toBeTruthy(); // after deleting
-  });
-});
-
-describe('Categories screen: shared with you', () => {
-  it('lists adopted categories with the others, and keeps categories not yet adopted out of the main list', async () => {
-    makeCategory({ name: 'Mine' });
-    makeCategory({ name: 'Adopted', ownerKey: 'bob', isAdopted: 1 });
-    makeCategory({ name: 'Bobs', ownerKey: 'bob', isAdopted: 0 });
-    await renderWithTheme(<ManageCategories />);
-    expect(listedNames()).toEqual(['Adopted', 'Mine']);
-  });
-
-  it('shows categories from another user under "Shared with You" for the selected type', async () => {
-    makeCategory({ emoji: '🎮', name: 'Games', ownerKey: 'bob' });
-    makeCategory({ name: 'Bonus', type: 'income', ownerKey: 'bob' });
-    await renderWithTheme(<ManageCategories />);
-
-    expect(screen.getByText('Shared with You')).toBeTruthy();
-    expect(screen.getByText('🎮')).toBeTruthy();
-    expect(screen.getByText('Games')).toBeTruthy();
-    expect(screen.getByText('From another user')).toBeTruthy();
-    expect(screen.queryByText('Bonus')).toBeNull();
-
-    await fireEvent.press(screen.getByText('Income'));
-    expect(screen.getByText('Bonus')).toBeTruthy();
-    expect(screen.queryByText('Games')).toBeNull();
-  });
-
-  it('shows no "Shared with You" section when there is nothing shared for the selected type', async () => {
-    makeCategory({ name: 'Bonus', type: 'income', ownerKey: 'bob' });
-    await renderWithTheme(<ManageCategories />);
-    expect(screen.queryByText('Shared with You')).toBeNull();
-  });
-
-  it('sorts shared categories by name and shows a tag icon for those without an emoji', async () => {
-    makeCategory({ emoji: null, name: 'Zed', ownerKey: 'bob' });
-    makeCategory({ emoji: null, name: 'Abe', ownerKey: 'bob' });
-    await renderWithTheme(<ManageCategories />);
-    const names = screen.getAllByText(/^(Zed|Abe)$/).map((n) => n.props.children);
-    expect(names).toEqual(['Abe', 'Zed']);
-    expect(screen.getAllByText('🏷️')).toHaveLength(2);
-  });
-
-  it('adopting a shared category moves it into the main list and removes it from the shared section', async () => {
-    makeCategory({ name: 'Games', ownerKey: 'bob' });
-    await renderWithTheme(<ManageCategories />);
-
-    await fireEvent.press(screen.getByLabelText('Add Games to my categories'));
-
-    expect(screen.queryByText('Shared with You')).toBeNull();
-    expect(screen.queryByText('From another user')).toBeNull();
-    expect(listedNames()).toEqual(['Games']);
-    expect(byName('Games')?.isAdopted).toBe(1);
   });
 });
 
@@ -724,14 +670,5 @@ describe('Categories screen: rows without an id (current behaviour)', () => {
     expect(
       db.getAllSync('SELECT name, emoji, type FROM categories')
     ).toEqual([{ name: 'Ghost', emoji: '👻', type: 'expense' }]);
-  });
-
-  it('does nothing when Add is pressed on a shared one', async () => {
-    jest.spyOn(categoryRepository, 'getForeignCategories').mockReturnValue([withoutId({ name: 'Shared ghost' })]);
-    const adopt = jest.spyOn(categoryRepository, 'adoptCategory');
-    await renderWithTheme(<ManageCategories />);
-    await fireEvent.press(screen.getByLabelText('Add Shared ghost to my categories'));
-    expect(adopt).not.toHaveBeenCalled();
-    expect(screen.getByText('Shared ghost')).toBeTruthy();
   });
 });

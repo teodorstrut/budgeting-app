@@ -75,7 +75,7 @@ describe('Backup screen: ready', () => {
     expect(screen.getByText('Replaces everything on this phone with what is in a backup file.')).toBeTruthy();
     expect(screen.getByText('The file is not protected')).toBeTruthy();
     expect(screen.getByText('It contains your whole financial history. Anyone who gets it can read it. Keep it somewhere private, and delete it when you no longer need it.')).toBeTruthy();
-    expect(screen.getByText('Google Sheets settings, and anything that unlocks your data on this phone.')).toBeTruthy();
+    expect(screen.getByText('Anything that unlocks your data on this phone.')).toBeTruthy();
     expect(screen.queryByTestId('backup-error')).toBeNull();
   });
 
@@ -106,19 +106,9 @@ describe('Backup screen: export', () => {
     expect(screen.getByTestId('backup-file-name')).toHaveTextContent('backup (1).json');
     ['7', '3', '40', '15', 'Dark'].forEach((value) => expect(screen.getByText(value)).toBeTruthy());
     expect(screen.getByText('Unprotected file')).toBeTruthy();
-    expect(screen.queryByTestId('backup-excluded')).toBeNull();
     await press('backup-done');
     expect(screen.getByTestId('backup-export')).toBeTruthy();
   });
-
-  it.each([[1, '1 transaction from other people (Google Sheets) is not included.'], [2, '2 transactions from other people (Google Sheets) are not included.']])(
-    'says so when %d transactions of other people are left out', async (count, message) => {
-      save.mockResolvedValue({ status: 'saved', name: 'b.json' });
-      for (let i = 0; i < count; i += 1) makeTransaction({ ownerKey: 'other', isReadOnly: 1 });
-      await renderScreen();
-      await press('backup-export');
-      expect(textOf('backup-excluded')).toContain((await screen.findByText(message)).props.children);
-    });
 
   it('stays as it was when the folder dialog is cancelled', async () => {
     save.mockResolvedValue({ status: 'cancelled' });
@@ -175,7 +165,7 @@ describe('Backup screen: choosing a file', () => {
     expect(textOf('backup-compare-Month starts')).toEqual(['Month starts', 'day 15', 'day 15']);
     expect(textOf('backup-compare-Theme')).toEqual(['Theme', 'Light', 'Dark']);
     expect(screen.getByText(/^Transactions in the file: .*2023 to .*2024$/)).toBeTruthy();
-    expect(screen.getByText(/^Now on this phone: 1 transaction, 5 categories, 0 budgets\. .*can't be undone.*Google Sheets connection is not changed\.$/)).toBeTruthy();
+    expect(screen.getByText(/^Now on this phone: 1 transaction, 5 categories, 0 budgets\. .*can't be undone\.$/)).toBeTruthy();
     expect(snapshotDb().transactions).toHaveLength(1);
   });
 

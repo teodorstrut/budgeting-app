@@ -6,7 +6,6 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 
 - Both light and dark theme (`Settings` toggle).
 - A non-default **month-start-day** (e.g. 15), not just the default (1) — most screens compute billing periods from it.
-- With at least one **foreign/read-only transaction or category** present, if the change touches anything sync-adjacent, sharing, or the "Mine/All" toggle.
 - Kill and reopen the app after the change, to confirm SQLite persistence and that `dbReady`/theme/settings still initialize correctly.
 
 ## Dashboard (`app/index.tsx`)
@@ -14,7 +13,6 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 - Current billing-period balance, income total, and expense total match a known set of transactions.
 - Budget health summary widget appears when budgets are configured, and is absent/empty when none are.
 - Add/edit/delete a transaction elsewhere, return to Dashboard, confirm totals refresh (`useFocusEffect`).
-- "Mine/All" toggle (always shown on the Ledger screen, whether or not a foreign transaction exists) filters the recent-transactions list correctly.
 
 ## Add / Edit Transaction (`app/add.tsx`)
 
@@ -29,7 +27,6 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 - Navigate to the previous/next billing period; search by note, amount, and category.
 - Open History when `monthStartDay` isn't 1 — it should anchor to the *current billing period*, not the calendar month.
 - Manually navigate to a different period, background/foreground the app (or switch tabs and back) — it should **not** snap back to the current period.
-- "Mine/All" toggle is always shown on History (checked by the screen tests; it used to be documented as appearing only with a foreign transaction), and filters correctly.
 
 ## Budgets (`app/budgets.tsx`)
 
@@ -55,7 +52,6 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 ## Manage Categories (`app/manage-categories.tsx`)
 
 - Create, edit, and delete a category (emoji + name + income/expense type).
-- With a shared spreadsheet connected and a foreign category present, confirm it shows under "From Other Users" and that **Adopt** either merges into an existing matching category (same emoji + case-insensitive name) or creates a new owned copy.
 - Delete a category that has existing transactions and confirm those transactions behave sensibly (not silently orphaned in a way that crashes a screen).
 
 ## Settings (`app/settings.tsx`)
@@ -73,13 +69,6 @@ The whole round trip runs automatically (`.maestro/12-backup-restore.yaml`, Andr
 - Import on a second install and compare the totals of Dashboard, History, Reports, Budgets, the category list and Settings with the first phone.
 - Cancel each dialog with the Back button: no message appears and nothing changes.
 - In both themes, with a large system font: all texts and both buttons of the comparison are readable.
-
-## Sync Settings (`app/sync-settings.tsx`)
-
-- Connect a Google account, pick a spreadsheet + tab for transaction sync, pick one separately for category/budget sync, run "Sync Now" manually, then disconnect.
-- Confirm OAuth sign-in is disabled (with reasonable messaging) when running in Expo Go, and works from a dev/preview build.
-- With two devices/installs pointed at the same spreadsheet, confirm each one's own rows stay editable and the other's show up read-only (muted styling, no edit/delete).
-- Delete a transaction and confirm it disappears from the sheet (tombstoned) and from the other device on its next sync, rather than reappearing.
 
 ## Bill Splitter (`app/bill-splitter.tsx`)
 

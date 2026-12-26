@@ -9,7 +9,6 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import AddTransaction from '@/app/add';
 import { transactionService } from '@/services/transactionService';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
-import { syncDeletionRepository } from '@/database/repositories/syncDeletionRepository';
 import { themes } from '@/theme/themes';
 import { freshDb } from '../support/db';
 import { makeCategory, makeTransaction } from '../support/factories';
@@ -817,7 +816,7 @@ describe('Add screen: deleting', () => {
     expect(alert.mock.calls[0][2]![0].style).toBe('cancel');
   });
 
-  it('Delete removes the transaction, records the deletion for syncing and goes back', async () => {
+  it('Delete removes the transaction and goes back', async () => {
     const alert = alertSpy();
     const id = makeTransaction({ note: 'Remove me' });
     makeTransaction({ note: 'Other' });
@@ -827,8 +826,6 @@ describe('Add screen: deleting', () => {
     await pressAlertButton(alert, 1);
 
     expect(savedTransactions().map((t) => t.note)).toEqual(['Other']);
-    const tombstones = syncDeletionRepository.getDeletedSince('2000-01-01T00:00:00.000Z');
-    expect(tombstones).toEqual([{ transactionId: id, deletedAt: expect.any(String) }]);
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 });

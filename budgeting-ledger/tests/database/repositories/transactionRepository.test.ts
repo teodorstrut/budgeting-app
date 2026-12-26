@@ -15,7 +15,7 @@ describe('transactionRepository', () => {
       freezeTime(2026, 3, 15, 10, 30, 0);
       const id = transactionRepository.create({ amount: 12.5, type: 'expense', categoryId: cat, note: 'lunch', date: '2026-03-15' });
       const row = transactionRepository.getById(id)!;
-      expect(row).toMatchObject({ amount: 12.5, type: 'expense', categoryId: cat, note: 'lunch', date: '2026-03-15', isReadOnly: 0, ownerKey: null });
+      expect(row).toMatchObject({ amount: 12.5, type: 'expense', categoryId: cat, note: 'lunch', date: '2026-03-15' });
       expect(row.createdAt).toBe(new Date(2026, 2, 15, 10, 30, 0).toISOString());
       expect(row.updatedAt).toBe(row.createdAt);
     });
@@ -83,11 +83,6 @@ describe('transactionRepository', () => {
       makeTransaction({ note: 'Other' });
       expect(transactionRepository.getNoteHistory(null, 'expense', edited).map((n) => n.note)).toEqual(['Other']);
     });
-
-    it('includes read-only rows of another owner', () => {
-      makeTransaction({ note: 'From the Sheet', ownerKey: 'bob', isReadOnly: 1 });
-      expect(transactionRepository.getNoteHistory(null, 'expense').map((n) => n.note)).toEqual(['From the Sheet']);
-    });
   });
 
   describe('getByDateRange', () => {
@@ -109,17 +104,6 @@ describe('transactionRepository', () => {
       makeTransaction({ date: '2026-03-15' });
       expect(transactionRepository.getByDateRange('2026-04-01', '2026-04-30')).toEqual([]);
       expect(transactionRepository.getByDateRange('2026-03-31', '2026-03-01')).toEqual([]);
-    });
-  });
-
-  describe('getChangedSince', () => {
-    it('returns rows updated at or after the given time, and rows with no updatedAt', () => {
-      makeTransaction({ note: 'old', updatedAt: '2026-03-01T00:00:00.000Z' });
-      makeTransaction({ note: 'same instant', updatedAt: '2026-03-10T00:00:00.000Z' });
-      makeTransaction({ note: 'new', updatedAt: '2026-03-12T00:00:00.000Z' });
-      makeTransaction({ note: 'never stamped', updatedAt: null });
-      const notes = transactionRepository.getChangedSince('2026-03-10T00:00:00.000Z').map((t) => t.note);
-      expect(notes.sort()).toEqual(['never stamped', 'new', 'same instant']);
     });
   });
 
@@ -156,11 +140,10 @@ describe('transactionRepository', () => {
   });
 
   describe('delete', () => {
-    it('removes the row and writes no tombstone (that is the service\'s job, GOTCHAS)', () => {
+    it('removes the row', () => {
       const id = makeTransaction();
       transactionRepository.delete(id);
       expect(transactionRepository.getById(id)).toBeNull();
-      expect(db.getFirstSync('SELECT COUNT(*) AS c FROM sync_deletions')).toEqual({ c: 0 });
     });
   });
 
@@ -236,73 +219,6 @@ describe('transactionRepository', () => {
 
     it('returns 0 when nothing matches', () => {
       expect(transactionRepository.getExpenseTotalForDateRange('2027-01-01', '2027-01-31')).toBe(0);
-    });
-  });
-
-  describe('foreign (read-only) transactions', () => {
-    const data = (over: Partial<{ amount: number; date: string; note: string; categoryId: number }> = {}) => ({
-      amount: 4.5,
-      type: 'expense' as const,
-      date: '2026-03-10',
-      updatedAt: '2026-03-11T00:00:00.000Z',
-      ...over,
-    });
-
-    it('upsertForeignTransaction inserts a read-only row owned by the other person', () => {
-      transactionRepository.upsertForeignTransaction('bob', 'k1', data({ note: 'coffee' }));
-      expect(transactionRepository.getForeign()).toMatchObject([
-        { amount: 4.5, note: 'coffee', ownerKey: 'bob', isReadOnly: 1, updatedAt: '2026-03-11T00:00:00.000Z' },
-      ]);
-    });
-
-    it('updates in place when the same owner, date and amount arrive again', () => {
-      transactionRepository.upsertForeignTransaction('bob', 'k1', data({ note: 'v1' }));
-      transactionRepository.upsertForeignTransaction('bob', 'k1', data({ note: 'v2' }));
-      const rows = transactionRepository.getForeign();
-      expect(rows).toHaveLength(1);
-      expect(rows[0].note).toBe('v2');
-    });
-
-    it('two identical purchases on one day collapse into one row (GOTCHAS: dedupe by owner+date+amount)', () => {
-      transactionRepository.upsertForeignTransaction('bob', 'coffee-1', data({ note: 'coffee' }));
-      transactionRepository.upsertForeignTransaction('bob', 'coffee-2', data({ note: 'coffee' }));
-      expect(transactionRepository.getForeign()).toHaveLength(1);
-    });
-
-    it('keeps rows apart when the amount, the date or the owner differs', () => {
-      transactionRepository.upsertForeignTransaction('bob', 'a', data());
-      transactionRepository.upsertForeignTransaction('bob', 'b', data({ amount: 5 }));
-      transactionRepository.upsertForeignTransaction('bob', 'c', data({ date: '2026-03-11' }));
-      transactionRepository.upsertForeignTransaction('alice', 'd', data());
-      expect(transactionRepository.getForeign()).toHaveLength(4);
-    });
-
-    it('stores a missing category and note as NULL', () => {
-      transactionRepository.upsertForeignTransaction('bob', 'k', data());
-      expect(transactionRepository.getForeign()[0]).toMatchObject({ categoryId: null, note: null });
-    });
-
-    it('creates the unused unique index on every call (GOTCHAS: vestigial)', () => {
-      transactionRepository.upsertForeignTransaction('bob', 'k', data());
-      transactionRepository.upsertForeignTransaction('bob', 'k', data());
-      const indexes = db.getAllSync(`SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_transactions_foreign_key'`);
-      expect(indexes).toHaveLength(1);
-    });
-
-    it('deleteForeignBySyncKey removes the matching read-only row only', () => {
-      transactionRepository.upsertForeignTransaction('bob', 'a', data());
-      transactionRepository.upsertForeignTransaction('alice', 'b', data());
-      makeTransaction({ amount: 4.5, date: '2026-03-10' }); // my own, same date and amount
-      transactionRepository.deleteForeignBySyncKey('bob', '2026-03-10', 4.5);
-      expect(transactionRepository.getForeign().map((t) => t.ownerKey)).toEqual(['alice']);
-      expect(transactionRepository.getAll()).toHaveLength(2); // alice's row and my own survive
-    });
-
-    it('getForeign returns only read-only rows, newest first', () => {
-      makeTransaction({ note: 'mine' });
-      transactionRepository.upsertForeignTransaction('bob', 'a', data({ date: '2026-03-01', note: 'older' }));
-      transactionRepository.upsertForeignTransaction('bob', 'b', data({ date: '2026-03-20', amount: 9, note: 'newer' }));
-      expect(transactionRepository.getForeign().map((t) => t.note)).toEqual(['newer', 'older']);
     });
   });
 });

@@ -13,7 +13,6 @@ import { budgetRepository } from '@/database/repositories/budgetRepository';
 import * as schema from '@/database/schema';
 import { seedMockData } from '@/database/mockData';
 import { settingsService } from '@/services/settingsService';
-import { syncService } from '@/services/syncService';
 import db from '@/database/connection';
 import { themes } from '@/theme/themes';
 import { freshDb } from '../support/db';
@@ -24,16 +23,10 @@ import { renderWithTheme } from '../support/render';
 jest.mock('expo-router', () => require('@/tests/support/router').expoRouterMock);
 jest.mock('expo-router/react-navigation', () => require('@/tests/support/focus').navigationMock);
 
-// Google Sheets code is not under test (and is excluded from coverage): only that Reset signs out first.
-jest.mock('@/services/syncService', () => ({
-  syncService: { clearGoogleSession: jest.fn() },
-}));
-
 // The demo-data generator is real by default; a few tests make it fail.
 jest.mock('@/database/mockData', () => ({ seedMockData: jest.fn() }));
 
 const realSeedMockData: typeof seedMockData = jest.requireActual('@/database/mockData').seedMockData;
-const clearGoogleSession = jest.mocked(syncService.clearGoogleSession);
 
 const dark = themes.dark.colors;
 const light = themes.light.colors;
@@ -41,7 +34,6 @@ const light = themes.light.colors;
 beforeEach(() => {
   freshDb({ seed: false });
   resetRouter();
-  clearGoogleSession.mockReset().mockResolvedValue(undefined);
   jest.mocked(seedMockData).mockReset().mockImplementation(realSeedMockData);
 });
 
@@ -79,8 +71,6 @@ describe('Settings screen: layout and navigation', () => {
     expect(screen.getByText('Switch between visual modes')).toBeTruthy();
     expect(screen.getByText('Monthly Cycle')).toBeTruthy();
     expect(screen.getByText('When your budget period begins')).toBeTruthy();
-    expect(screen.getByText('Cloud Sync')).toBeTruthy();
-    expect(screen.getByText('Sync with Google Sheets on Android and iOS.')).toBeTruthy();
     expect(screen.getByText('Danger Zone')).toBeTruthy();
     expect(screen.getByText('Reset all data')).toBeTruthy();
     expect(
@@ -100,14 +90,6 @@ describe('Settings screen: layout and navigation', () => {
     await fireEvent.press(screen.getByText('Manage Categories'));
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith('/manage-categories');
-  });
-
-  it('opens the Google Sheets sync settings', async () => {
-    await renderScreen();
-    expect(screen.getByText('Connect account and configure target sheet')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Google Sheets Sync'));
-    expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith('/sync-settings');
   });
 
   it('opens Backup and Restore, and suggests it before a reset', async () => {
@@ -422,25 +404,18 @@ describe('Settings screen: reset all data', () => {
     const buttons = alert.mock.calls[0][2]!;
     expect(buttons[0]).toMatchObject({ text: 'Cancel', style: 'cancel' });
     expect(buttons[1]).toMatchObject({ text: 'Reset', style: 'destructive' });
-    expect(clearGoogleSession).not.toHaveBeenCalled();
     expect(count('categories')).toBe(1);
     expect(count('transactions')).toBe(1);
     expect(screen.queryByText('Database reset successfully.')).toBeNull();
   });
 
-  it('signs out of Google first, then erases the data and brings back the five starter categories', async () => {
+  it('erases the data and brings back the five starter categories', async () => {
     const alert = spyOnAlert();
     fillDatabase();
-    const categoriesWhenSigningOut: number[] = [];
-    clearGoogleSession.mockImplementation(async () => {
-      categoriesWhenSigningOut.push(count('categories'));
-    });
     await renderScreen();
     await fireEvent.press(screen.getByText('Reset all data'));
     await confirmAlert(alert);
 
-    expect(clearGoogleSession).toHaveBeenCalledTimes(1);
-    expect(categoriesWhenSigningOut).toEqual([1]); // still the user's data at that moment
     expect(
       categoryRepository.getAll().map((c) => `${c.emoji} ${c.name} (${c.type})`)
     ).toEqual([
@@ -464,18 +439,6 @@ describe('Settings screen: reset all data', () => {
     await confirmAlert(alert);
     expect(settingsService.getMonthStartDay()).toBe(15);
     expect(settingsService.getSetting('theme')).toBe('light');
-  });
-
-  it('still resets when signing out of Google fails', async () => {
-    const alert = spyOnAlert();
-    fillDatabase();
-    clearGoogleSession.mockRejectedValue(new Error('offline'));
-    await renderScreen();
-    await fireEvent.press(screen.getByText('Reset all data'));
-    await confirmAlert(alert);
-    expect(count('transactions')).toBe(0);
-    expect(count('categories')).toBe(5);
-    expect(screen.getByText('Database reset successfully.')).toBeTruthy();
   });
 
   it('says why it failed when the data cannot be erased, and does not claim success', async () => {

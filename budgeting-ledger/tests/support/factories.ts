@@ -10,8 +10,6 @@ export interface CategoryInput {
   emoji?: string | null;
   name?: string;
   type?: 'income' | 'expense';
-  ownerKey?: string | null;
-  isAdopted?: number;
 }
 
 export interface TransactionInput {
@@ -24,8 +22,6 @@ export interface TransactionInput {
   /** Pass null to store NULL (the column default only applies when the column is left out). */
   createdAt?: string | null;
   updatedAt?: string | null;
-  ownerKey?: string | null;
-  isReadOnly?: number;
 }
 
 let counter = 0;
@@ -36,13 +32,11 @@ export const makeCategory = (input: CategoryInput = {}): number => {
     emoji: null,
     name: `Category ${counter}`,
     type: 'expense',
-    ownerKey: null,
-    isAdopted: 0,
     ...input,
   };
   return db.runSync(
-    `INSERT INTO categories (emoji, name, type, ownerKey, isAdopted) VALUES (?, ?, ?, ?, ?)`,
-    [row.emoji, row.name, row.type, row.ownerKey, row.isAdopted]
+    `INSERT INTO categories (emoji, name, type) VALUES (?, ?, ?)`,
+    [row.emoji, row.name, row.type]
   ).lastInsertRowId;
 };
 
@@ -55,14 +49,12 @@ export const makeTransaction = (input: TransactionInput = {}): number => {
     date: '2026-03-15',
     createdAt: '2026-03-15T12:00:00.000Z',
     updatedAt: '2026-03-15T12:00:00.000Z',
-    ownerKey: null,
-    isReadOnly: 0,
     ...input,
   };
   return db.runSync(
-    `INSERT INTO transactions (amount, type, categoryId, note, date, createdAt, updatedAt, ownerKey, isReadOnly)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [row.amount, row.type, row.categoryId, row.note, row.date, row.createdAt, row.updatedAt, row.ownerKey, row.isReadOnly]
+    `INSERT INTO transactions (amount, type, categoryId, note, date, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [row.amount, row.type, row.categoryId, row.note, row.date, row.createdAt, row.updatedAt]
   ).lastInsertRowId;
 };
 

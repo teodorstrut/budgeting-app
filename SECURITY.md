@@ -16,8 +16,7 @@ You can expect an acknowledgment within a few days and a resolution or mitigatio
 This is a personal finance tracking app. The following areas are considered in-scope for security reports:
 
 - **Local data exposure** — vulnerabilities that could allow unauthorized access to locally stored financial data (SQLite database)
-- **Google OAuth / token handling** — issues with how OAuth tokens or refresh tokens are stored or transmitted
-- **Google Sheets sync** — unintended data leakage or unauthorized access via the sync integration
+- **Backup files** — data in an exported file that should not be there, or an import that damages existing data
 - **Dependency vulnerabilities** — known CVEs in direct dependencies that have a realistic impact on users
 
 The following are **out of scope**:
@@ -27,8 +26,8 @@ The following are **out of scope**:
 
 ## Security Considerations
 
-- All data is stored locally on-device using SQLite via `expo-sqlite`. No data is sent to any server unless you explicitly enable Google Sheets sync.
-- Google OAuth tokens are stored using `expo-secure-store`, which uses the platform's secure storage (Android Keystore / iOS Keychain).
+- All data is stored locally on-device using SQLite via `expo-sqlite`. The app sends no data to any server.
+- The database is encrypted. Its key is stored using `expo-secure-store`, which uses the platform's secure storage (Android Keystore / iOS Keychain).
 - No analytics, tracking, or telemetry of any kind is collected.
 
 ## Supported Versions

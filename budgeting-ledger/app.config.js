@@ -1,26 +1,11 @@
 /**
- * Dynamic Expo configuration.
- *
- * Static values live in app.json. This file handles anything that must come
- * from environment variables (e.g. secrets injected by EAS Secrets at build
- * time or from a local .env.local file during development).
- *
- * Setting up secrets:
- *   EAS (CI/production):
- *     eas env:create --name GOOGLE_ANDROID_CLIENT_ID --value <your-id>
- *     eas env:create --name GOOGLE_IOS_CLIENT_ID     --value <your-id>
- *
- *   Local development:
- *     Copy .env.local.example → .env.local and fill in your values.
- *     Expo CLI picks up .env.local automatically.
+ * Dynamic Expo configuration: the whole app config, plus the small config plugins below that write
+ * Android files at build time. The app needs no secrets and no environment variables.
  */
 
 const { withDangerousMod, withAndroidManifest } = require('expo/config-plugins');
 const path = require('path');
 const fs = require('fs');
-
-const androidClientId = process.env.GOOGLE_ANDROID_CLIENT_ID ?? '';
-const iosClientId = process.env.GOOGLE_IOS_CLIENT_ID ?? '';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -104,18 +89,6 @@ module.exports = {
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
       package: 'com.teodorstrut.budgetingledger',
-      intentFilters: [
-        {
-          action: 'VIEW',
-          data: [{ scheme: 'com.teodorstrut.budgetingledger' }],
-          category: ['BROWSABLE', 'DEFAULT'],
-        },
-        {
-          action: 'VIEW',
-          data: [{ scheme: 'com.googleusercontent.apps.660137098982-rnidtv4vs36sd520l38rahgspt82k3mm' }],
-          category: ['BROWSABLE', 'DEFAULT'],
-        },
-      ],
     },
     web: {
       output: 'static',
@@ -136,21 +109,6 @@ module.exports = {
       ],
       ['expo-sqlite', { useSQLCipher: true }],
       'expo-secure-store',
-      'expo-background-task',
-      [
-        'expo-build-properties',
-        {
-          android: {
-            // R8 strips WorkManager's Room-generated WorkDatabase_Impl constructor,
-            // which crashes the app at launch (androidx.startup InitializationProvider).
-            extraProguardRules: [
-              '-keep class androidx.work.impl.WorkDatabase_Impl { <init>(...); }',
-              '-keep class * extends androidx.room.RoomDatabase { <init>(...); }',
-              '-keep class androidx.work.** { *; }',
-            ].join('\n'),
-          },
-        },
-      ],
       withBackupRules,
       withNetworkSecurityConfig,
     ],
@@ -160,10 +118,6 @@ module.exports = {
     },
     extra: {
       router: {},
-      googleAuth: {
-        androidClientId,
-        iosClientId,
-      },
       eas: {
         projectId: '14b1caf5-ca53-45ee-b51f-dbe0bc6b89e6',
       },

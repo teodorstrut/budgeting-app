@@ -7,7 +7,6 @@ import { Header } from '../components/layout/Header';
 import { Card } from '../components/ui/Card';
 import { resetAndReseed } from '../database/schema';
 import { settingsService } from '../services/settingsService';
-import { syncService } from '../services/syncService';
 import { MonthStartDayPicker, CustomDayPickerModal } from '../components/ui/MonthStartDayPicker';
 import { ToggleButtonGroup } from '../components/ui/ToggleButtonGroup';
 import { confirmDialog } from '../utils/confirmDialog';
@@ -26,14 +25,12 @@ export default function Settings() {
       'Reset all data',
       'This action is not reversible. By using this button you will erase all of your financial data.',
       () => {
-        syncService.clearGoogleSession().catch(() => {}).finally(() => {
-          try {
-            resetAndReseed();
-            setResetDone(true);
-          } catch (error) {
-            Alert.alert('Reset failed', error instanceof Error ? error.message : 'An unexpected error occurred.');
-          }
-        });
+        try {
+          resetAndReseed();
+          setResetDone(true);
+        } catch (error) {
+          Alert.alert('Reset failed', error instanceof Error ? error.message : 'An unexpected error occurred.');
+        }
       },
       'Reset',
     );
@@ -122,23 +119,6 @@ export default function Settings() {
               <View>
                 <Text style={[styles.linkTitle, { color: theme.colors.onSurface }]}>Manage Categories</Text>
                 <Text style={[styles.linkSubtitle, { color: theme.colors.onSurfaceVariant }]}>Create, edit, and remove categories</Text>
-              </View>
-              <Text style={[styles.linkChevron, { color: theme.colors.primary }]}>›</Text>
-            </TouchableOpacity>
-          </Card>
-
-          <Card style={styles.sectionCard}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>Cloud Sync</Text>
-            <Text style={[styles.hint, { color: theme.colors.outline }]}>Sync with Google Sheets on Android and iOS.</Text>
-
-            <TouchableOpacity
-              style={[styles.linkButton, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surfaceContainerHigh }]}
-              onPress={() => router.push('/sync-settings')}
-              activeOpacity={0.8}
-            >
-              <View>
-                <Text style={[styles.linkTitle, { color: theme.colors.onSurface }]}>Google Sheets Sync</Text>
-                <Text style={[styles.linkSubtitle, { color: theme.colors.onSurfaceVariant }]}>Connect account and configure target sheet</Text>
               </View>
               <Text style={[styles.linkChevron, { color: theme.colors.primary }]}>›</Text>
             </TouchableOpacity>

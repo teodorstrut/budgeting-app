@@ -14,7 +14,7 @@ export const snapshotDb = (): Record<'categories' | 'budgets' | 'transactions' |
   settings: db.getAllSync(`SELECT key, value FROM settings WHERE key IN ('monthStartDay', 'theme') ORDER BY key`),
 });
 
-/** Everything in the database, counters and Sheets tables included: for "nothing was changed". */
+/** Everything in the database, counters and all settings included: for "nothing was changed". */
 export const snapshotWholeDb = (): Record<string, unknown[]> => {
   const tables = db.getAllSync(`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`) as { name: string }[];
   return Object.fromEntries(tables.map(({ name }) => [name, db.getAllSync(`SELECT rowid AS _rowid, * FROM "${name}" ORDER BY rowid`)]));

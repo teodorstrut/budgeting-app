@@ -6,7 +6,6 @@ import React from 'react';
 import { Animated } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { ToggleButtonGroup } from '@/components/ui/ToggleButtonGroup';
-import { OwnershipToggle } from '@/components/ui/OwnershipToggle';
 import { NoteSuggestions } from '@/components/ui/NoteSuggestions';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -75,28 +74,6 @@ describe('NoteSuggestions', () => {
   it('renders nothing without suggestions', async () => {
     await renderWithTheme(<NoteSuggestions suggestions={[]} onSelect={jest.fn()} />);
     expect(screen.queryByTestId(/^note-suggestion-/)).toBeNull();
-  });
-});
-
-describe('OwnershipToggle', () => {
-  it('offers Mine and All and marks the current one', async () => {
-    await renderWithTheme(<OwnershipToggle value="mine" onChange={jest.fn()} />);
-    expect(screen.getByText('Mine')).toHaveStyle({ color: themes.dark.colors.onPrimary });
-    expect(screen.getByText('All')).toHaveStyle({ color: themes.dark.colors.onSurfaceVariant });
-  });
-
-  it('reports the choice', async () => {
-    const onChange = jest.fn();
-    await renderWithTheme(<OwnershipToggle value="mine" onChange={onChange} />);
-    await fireEvent.press(screen.getByText('All'));
-    expect(onChange).toHaveBeenCalledWith('all');
-    await fireEvent.press(screen.getByText('Mine'));
-    expect(onChange).toHaveBeenLastCalledWith('mine');
-  });
-
-  it('follows the light theme', async () => {
-    await renderWithTheme(<OwnershipToggle value="all" onChange={jest.fn()} />, { scheme: 'light' });
-    expect(screen.getByText('All')).toHaveStyle({ color: themes.light.colors.onPrimary });
   });
 });
 

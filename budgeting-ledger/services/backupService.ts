@@ -17,8 +17,6 @@ export interface CreatedBackup {
   name: string;
   text: string;
   summary: BackupSummary;
-  /** Read-only transactions of other people (Google Sheets) that are not in the file. */
-  excludedTransactions: number;
 }
 
 export interface CurrentSummary extends BackupSettings {
@@ -42,11 +40,11 @@ const readPreferences = (stored: { monthStartDay: string | null; theme: string |
 
 export const backupService = {
   /**
-   * The person's own data as the text of a backup file. Throws rather than returning a file that this
+   * Everything the person has, as the text of a backup file. Throws rather than returning a file that this
    * app would refuse to import: a backup that cannot be restored is worse than none.
    */
   createBackup: (now: Date = new Date()): CreatedBackup => {
-    const { categories, budgets, transactions, excludedTransactions, ...stored } = backupRepository.readSnapshot();
+    const { categories, budgets, transactions, ...stored } = backupRepository.readSnapshot();
     const text = serializeBackup({
       app: BACKUP_APP,
       formatVersion: CURRENT_FORMAT_VERSION,
@@ -64,7 +62,6 @@ export const backupService = {
       name: `budgeting-ledger-backup-${toLocalDateString(now)}.json`,
       text,
       summary: check.summary,
-      excludedTransactions,
     };
   },
 

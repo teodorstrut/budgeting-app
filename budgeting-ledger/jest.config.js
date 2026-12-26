@@ -53,14 +53,6 @@ module.exports = {
     'providers/**/*.{ts,tsx}',
     'components/**/*.{ts,tsx}',
     'app/**/*.{ts,tsx}',
-    // Google Sheets code: excluded as a whole, it will be removed (owner decision, 2026-11-29)
-    '!services/syncService.ts',
-    '!services/categorySyncService.ts',
-    '!services/googleSheetsUtils.ts',
-    '!services/autoSyncService.ts',
-    '!services/sync/**',
-    '!app/sync-settings.tsx',
-    '!app/oauthredirect.tsx',
     // Styled wrappers with no logic, only a default-value fallback at most (reasons and
     // approval status: docs/v2/tech/coverage-exclusions.md)
     '!components/ui/Card.tsx',
