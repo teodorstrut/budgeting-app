@@ -1,6 +1,6 @@
 # Phase 1 technical analysis: backup and restore
 
-Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. No code has been written. Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
+Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. Step 1.0 (package update) is done, see 12.1; no backup code has been written. Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
 
 ## 1. What Phase 1 delivers
 
@@ -264,5 +264,61 @@ Each step is its own commit on a branch from `main`, tests first for 1.3 to 1.5.
 - **Q4: manual walk.** Phase 0 left the `MANUAL_TESTING.md` walk and the baseline notes to you; this phase relies on the fixture totals in `FUNCTIONAL.md`. OK to fill those from the fixture I create in 1.2?
 
 ## 12. Results
+
+### 12.1 Step 1.0: package update (2026-12-26, branch `phase-1-0-updates`)
+
+**The Expo SDK did not move.** SDK 58 is the current release (59 exists only under the `next` tag), and no update needed a newer one.
+
+**Updated**, one group per commit, with the full set of checks after each group:
+
+| Group | Packages |
+|---|---|
+| Expo-managed (`npx expo install --fix`) | `expo` 58.1.0 → 58.1.5, `expo-auth-session` 58.0.20 → 58.0.21, `expo-background-task` 58.0.13 → 58.0.16, `expo-linking` 58.0.17 → 58.0.18, `expo-router` 58.0.33 → 58.1.2, `expo-secure-store` 58.0.3 → 58.0.4, `expo-splash-screen` 58.0.15 → 58.0.16, `expo-sqlite` 58.0.18 → 58.0.20, `expo-status-bar` 58.0.5 → 58.0.6, `expo-task-manager` 58.0.14 → 58.0.17, `react-native` 0.88.1 → 0.88.2 (with `@react-native/jest-preset`), `react-native-screens` 4.30.1 → 4.31.0, `react-native-worklets` 0.13.0 → 0.13.3, `expo-modules-core` 58.2.0 → 58.2.4, `jest-expo` 58.0.16 → 58.0.18 |
+| Tooling | `js-yaml` 4.3.2 → 5.6.1, `eslint-import-resolver-typescript` 3.10.1 → 4.4.6, `prettier` 3.10.1 → 3.10.3, `@types/react` 19.3.3 → 19.3.4 |
+| Test libraries | `@testing-library/react-native` 14.1.0 → 14.1.1, `test-renderer` 1.3.1 → 1.3.4 (`jest`, `better-sqlite3`, their types and `license-checker-rseidelsohn` were already the latest) |
+| Runtime libraries outside Expo's list | none needed: `react-native-gifted-charts` 1.4.83 is the latest |
+| Transitive (`npm update`, lockfile only) | 204 changed, among them the four with open Dependabot branches: `cross-spawn` 7.1.2, `semver` 7.8.6, `terser` 5.51.4, `ws` 7.5.16 / 8.23.4 |
+
+**Held back, with the reason:**
+
+| Package | Stays at | Latest | Reason |
+|---|---|---|---|
+| `react-native`, `@react-native/jest-preset` | 0.88.2 | 0.89.1 | The version SDK 58 names; the preset must match React Native |
+| `react`, `react-dom` | 19.3.0 | 19.3.1 | The version SDK 58 names |
+| `react-native-reanimated` | 4.7.1 | 4.9.0 | The version SDK 58 names |
+| `react-native-worklets` | 0.13.3 | 0.15.0 | The version SDK 58 names |
+| `react-native-gesture-handler` | 3.3.0 | 3.5.2 | The version SDK 58 names |
+| `react-native-svg` | 15.16.0 | 15.16.2 | The version SDK 58 names |
+| `react-native-web` | 0.21.4 | 0.22.0 | The version SDK 58 names |
+| `@react-native-community/datetimepicker` | 9.2.1 | 9.3.1 | The version SDK 58 names |
+| `@react-native-community/slider` | 5.2.1 | 5.2.3 | The version SDK 58 names |
+| `typescript` | 6.0.3 (`~6.0.3`) | 7.1.2 | SDK 58 names `~6.0.3`, and typescript-eslint 8 refuses to load with TypeScript 7 (tried: "typescript-eslint does not support TS 7.0"; its peer range is `<6.1.0`) |
+| `eslint` | 9.39.5 | 10.17.0 | `eslint-plugin-react` 7.37.5, part of `eslint-config-expo`, crashes on ESLint 10 (tried: `contextOrFilename.getFilename is not a function`). Note that npm marks ESLint 9 as no longer supported, so revisit when Expo's config moves |
+| `uuid` (an `overrides` entry, not a dependency) | `^11.0.0` | 14.0.3 | Existing override, not touched |
+
+**What broke, and what was found:**
+1. **A test that failed at random, not caused by the update.** The first `test:tz` run, on the old packages, failed in both zones: `mockData.test.ts` grouped salaries by UTC month while the generator picks dates in local months. Simulated failure rate: 4.9% per run in Los Angeles, 10.1% in Auckland, 0% when grouped by local month. Fixed in the test, in its own commit.
+2. `npx expo install --fix` exits with 1 because it cannot write to the dynamic `app.config.js`. It suggests adding the `expo-status-bar` plugin, which does nothing without options, so it was not added. All versions were installed; `npx expo install --check` is clean.
+3. `expo-doctor`: 19 of 20 checks pass. The remaining one objects to `expo-modules-core` being installed directly; that is deliberate (`jest-expo` needs it, `phase-0-testing.md` section 13).
+4. **`check:e2e` accepts any test id that contains a hyphen** (found while testing `js-yaml` 5, and it was so before): `ToggleButtonGroup`'s id is `${testIDPrefix}-${option.value}`, which the check turns into "anything, hyphen, anything". Not changed here. To fix in step 1.7, otherwise a typo in a `backup-*` id would not be caught.
+5. `npm audit`: 45 findings (1 critical, 9 high) after the Expo group, 41 (0 critical, 8 high) at the end. The rest come through `jest-expo` / `jsdom` (tests only), `react-native-svg` and `tar`; npm only offers downgrades of `jest-expo` and `react-native-svg` for the first two.
+6. No new licence: `npm run licenses` passes with the same four exceptions.
+
+**Checks before and after:**
+
+| | Before | After |
+|---|---|---|
+| Jest | 997 tests, 38 suites | 997 tests, 38 suites |
+| Lines / branches | 99.6% (1498/1504) / 96.7% (933/965) | the same |
+| `test:tz` (Los Angeles, Auckland) | failed at random, see 1 | 997 passed in each |
+| `typecheck`, `lint`, `check:bundle`, `check:e2e`, `licenses` | pass | pass |
+| Fresh prebuild and release APK (x86_64) | not run | pass (4 min, 692 Gradle tasks, all executed) |
+| Maestro flows on the emulator | not run | 11 of 11 passed on the first attempt (Android 14, API 34) |
+
+This document's `expo-file-system ~58.0.15` now means `~58.0.18` (Expo's list after this step).
+
+Still to come for step 1.0: the `ci` and `e2e` jobs on GitHub.
+
+### 12.2 Later steps
 
 (Filled in as the steps are done: spike findings, test counts, coverage, the owner's restore check.)

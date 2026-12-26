@@ -10,21 +10,21 @@ A personal budgeting ledger — a React Native / Expo app (iOS + Android, with a
 
 | Layer | Technology | Version (`package.json`) |
 |---|---|---|
-| Framework | Expo | `^56.0.8` |
-| Native runtime | React Native | `0.85.3` |
-| UI runtime | React | `19.2.3` |
+| Framework | Expo | `~58.1.5` |
+| Native runtime | React Native | `0.88.2` |
+| UI runtime | React | `19.3.0` |
 | Language | TypeScript (strict) | `~6.0.3` |
-| Routing | Expo Router (file-based, Stack navigator only, no tabs) | `~56.2.8` |
-| Local DB | `expo-sqlite`, synchronous API, SQLCipher-encrypted | `~56.0.4` |
-| Secure storage | `expo-secure-store` (OAuth tokens, DB encryption key) | `~56.0.4` |
+| Routing | Expo Router (file-based, Stack navigator only, no tabs) | `~58.1.2` |
+| Local DB | `expo-sqlite`, synchronous API, SQLCipher-encrypted | `~58.0.20` |
+| Secure storage | `expo-secure-store` (OAuth tokens, DB encryption key) | `~58.0.4` |
 | Cloud sync | Google Sheets API v4 + Drive API v3 (REST, no SDK) | — |
-| OAuth | `expo-auth-session` (Google provider, PKCE) | `~56.0.13` |
-| Background sync | `expo-background-task` + `expo-task-manager` | `~56.0.16` |
-| Crypto | `expo-crypto` (UUID / random key generation) | `~56.0.4` |
-| Charts | `react-native-gifted-charts` | `^1.4.76` |
-| Animation | `react-native-reanimated` + `react-native-worklets` | `4.3.1` / `0.8.3` |
+| OAuth | `expo-auth-session` (Google provider, PKCE) | `~58.0.21` |
+| Background sync | `expo-background-task` + `expo-task-manager` | `~58.0.16` / `~58.0.17` |
+| Crypto | `expo-crypto` (UUID / random key generation) | `~58.0.9` |
+| Charts | `react-native-gifted-charts` | `^1.4.83` |
+| Animation | `react-native-reanimated` + `react-native-worklets` | `4.7.1` / `0.13.3` |
 | Icons | `@expo/vector-icons`, FontAweome only (project convention) | `^15.0.3` |
-| Web build | `react-native-web` (static output, degraded/demo mode) | `~0.21.0` |
+| Web build | `react-native-web` (static output, degraded/demo mode) | `^0.21.4` |
 | State management | None — plain `useState`/`useContext` only. Redux/Zustand/Jotai/MobX are intentionally not used. | — |
 
 No test framework, no CI pipeline currently exist in the repo.
