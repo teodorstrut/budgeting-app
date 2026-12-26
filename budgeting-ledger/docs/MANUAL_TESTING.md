@@ -21,6 +21,7 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 - Create an expense and an income transaction; edit an existing one (via History or Reports drilldown → edit).
 - Calculator keypad and the native keyboard don't fight: open the Note field while the calculator is open (calculator should close), and vice versa.
 - After editing, `router.back()` returns to History/Reports with the previously-viewed month still selected (not reset to current period).
+- Pick a category with earlier notes and type the first letter of one: a dropdown opens over the form without moving it, and one tap fills the note without closing the keyboard. Hiding the keyboard closes the dropdown.
 - Change a transaction's date to a different billing period and confirm it moves to the correct period's totals everywhere (Dashboard, History, Reports, Budget Health).
 
 ## History (`app/history.tsx`)
@@ -72,6 +73,7 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 ## Bill Splitter (`app/bill-splitter.tsx`)
 
 - Split one bill across multiple categories by percentage, and separately by exact amount; confirm each slice saves as its own transaction.
+- Give a split a date in the previous billing period: every slice shows up there and not in the current one. Without touching the date, the slices are saved at the time the screen was opened.
 - Drag a split's slider while adjusting another split, and confirm the dragged slider's max doesn't clamp/jump mid-drag.
 - Explicitly test the **first** split (index 0) as the calculator target — it's a falsy index and a regression here is easy to introduce ([GOTCHAS.md](./GOTCHAS.md#ui--animation)).
 - Split $10.00 three equal ways and confirm the three saved transactions add up to exactly $10.00 (3.33, 3.33, 3.34). Lower the total after allocating and confirm the screen says "Over-allocated" and Finalize is refused.
