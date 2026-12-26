@@ -1,6 +1,6 @@
 # Phase 2 technical analysis: Firebase feasibility spike
 
-Status: draft 1.0, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 2. All steps are done. **Result: go** (section 8), waiting for the owner to accept it. In short: **Firebase works in a release build on the Android emulator** (section 3.1). Claims marked **(validate)** have not been tried yet. The owner's answers are in section 7.
+Status: draft 1.0, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 2. All steps are done. **Result: go** (section 8), accepted by the owner on 2026-12-26. In short: **Firebase works in a release build on the Android emulator** (section 3.1). Claims marked **(validate)** have not been tried yet. The owner's answers are in section 7.
 
 ## 1. What this phase delivers
 
@@ -222,7 +222,7 @@ Rejected: sending the app's traffic to the emulators outside the app (the CI emu
 
 ## 8. Go or no-go (2026-12-26)
 
-**Recommendation: go.** The chosen design works on this app's stack, and nothing was found that would need a different one. The fallback ladder was not needed.
+**Recommendation: go. Accepted by the owner on 2026-12-26.** The chosen design works on this app's stack, and nothing was found that would need a different one. The fallback ladder was not needed.
 
 | Question | Answer |
 |---|---|

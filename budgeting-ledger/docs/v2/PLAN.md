@@ -1,6 +1,6 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.5, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go** (2026-12-26, `tech/phase-2-spike.md` 8), waiting for the owner to accept it. Next is Phase 3.
+Status: draft 0.5, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Next is Phase 3.
 
 Changes since draft 0.4, from Phase 2 on 2026-12-26:
 - The end-to-end tests of the household features use a **test-only Firebase project**, not the emulators (section 4, test isolation).
@@ -308,7 +308,7 @@ Technical analysis: `docs/v2/tech/phase-1-backup.md`.
 ### Phase 2: Firebase feasibility spike
 Goal: decide whether the chosen design works on this app's stack, before anything is built on it.
 
-**Status, 2026-12-26: done, result go,** waiting for the owner to accept it. The Firebase Auth SDK and Firestore lite work in a release build; the fallback ladder was not needed. The note is in `docs/v2/tech/phase-2-spike.md` section 8.
+**Status, 2026-12-26: done, result go,** accepted by the owner the same day. The Firebase Auth SDK and Firestore lite work in a release build; the fallback ladder was not needed. The note is in `docs/v2/tech/phase-2-spike.md` section 8.
 
 Scope (throwaway branch):
 - Add the Firebase JS SDK and check `initializeAuth` with persistence on Expo 58 and React Native 0.88, which is a known problem area. Choose the full SDK or the lite one for Firestore.
@@ -420,7 +420,7 @@ Technical analysis: `docs/v2/tech/phase-9-notifications.md`.
 
 **Answered on 2026-12-26 and moved into section 2:** the way to a new phone, how the key reaches a new member, who can show the key, "Import" or "Add", one list of messages, the check of an incomplete project, and what "All" includes.
 
-The owner looked at the redrawn and new screens on 2026-12-26 and found them in order. Nothing is waiting for the owner before Phase 3 except accepting the result of Phase 2. Points marked *assumed* are still confirmed in their own phase.
+The owner looked at the redrawn and new screens on 2026-12-26 and found them in order. Nothing is waiting for the owner before Phase 3. Points marked *assumed* are still confirmed in their own phase.
 
 Needing a decision or a drawing, to be settled in the matching technical analysis:
 - **Phase 4:** the test-only Firebase project in CI (decided 2026-12-26, section 4): one run at a time per project, the secret for pull requests that do not receive secrets (forks, Dependabot), and what happens when Google is unreachable.
