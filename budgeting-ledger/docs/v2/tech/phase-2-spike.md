@@ -1,6 +1,6 @@
 # Phase 2 technical analysis: Firebase feasibility spike
 
-Status: draft 0.6, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 2. Steps 2.1 to 2.5 and 2.7 are done: **Firebase works in a release build on the Android emulator** (section 3.1). Claims marked **(validate)** have not been tried yet. The owner's answers are in section 7.
+Status: draft 0.7, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 2. Steps 2.1 to 2.7 are done: **Firebase works in a release build on the Android emulator** (section 3.1). Claims marked **(validate)** have not been tried yet. The owner's answers are in section 7.
 
 ## 1. What this phase delivers
 
@@ -167,6 +167,8 @@ These need a real project (section 7, Q2). Everything else in this phase is loca
 
 **Decided by the owner on 2026-12-26: a Firebase project used only for tests.** Every household enters its own project's settings, so a test enters the test project's settings the same way. The app under test is the app that ships: no switch, no test code, real addresses, encrypted connection.
 
+**Shown on 2026-12-26** with the trial app, a release build on the Android emulator, against the real test project: it received the project's settings the way an invite brings them, signed in, read the household, wrote 500 transactions in one step, was refused by the rules where it should be, and was still signed in after being closed and opened again. No call to an emulator is on that path. **Not shown yet:** the admin key that empties the project and confirms made-up addresses, and a run on GitHub. Both belong to Phase 4.
+
 | Point | Consequence for Phase 4 |
 |---|---|
 | Email addresses must be verified, and made-up people have no inbox | A test script confirms them with the project's own admin key. The key also empties the project before each run, which the rules forbid to everyone else |
@@ -188,7 +190,7 @@ Rejected: sending the app's traffic to the emulators outside the app (the CI emu
 | **2.3** | **The main risk.** A small trial app on the Android emulator, release build: sign up, close, reopen, still signed in; read and write Firestore; settings given at runtime | **Done 2026-12-26: go**, with the Auth SDK and Firestore lite (3.1) | no |
 | **2.4** | Encryption inside that app: random values, six words to a key, AES-GCM, key pair; times; length of the check code | **Done 2026-12-26** (3.2) | no |
 | **2.5** | Security rules draft with a test for every line of the list in SCHEMA.md section 3, allowed and refused | **Done 2026-12-26** (3.3) | no |
-| 2.6 | How the end-to-end tests reach Firebase (section 5) | **Decided**: a test-only project. To show: a release build signs in and exchanges data with a real project | **yes** |
+| **2.6** | How the end-to-end tests reach Firebase (section 5) | **Done 2026-12-26**: a test-only project, shown with a release build | **yes** |
 | **2.7** | A real, throwaway project: the five "incomplete project" checks, a real verification email, the rules from 2.5 published by hand, a batch of 500 transactions and a removal of ten members under them | **Done 2026-12-26** (3.4). "Wrong project" and "no database" look the same | **yes** |
 | 2.8 | Size and start-up time with and without Firebase; licences of all dependencies; go or no-go note; PLAN and SCHEMA updated; the rule tests moved to where Phase 4 can use them; `D:\firebase-spike` deleted after the owner agrees | the owner has the note | no |
 
