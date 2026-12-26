@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). **No code is written yet.** Two questions for the owner are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.2, 2026-12-26 (Google Sheets sync is removed before this phase, so 3.1 and the tests get simpler). Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). **No code is written yet.** Two questions for the owner are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -8,9 +8,7 @@ Phase 3 prepares the phone for the household. It adds places to store household 
 
 The most important promise: a phone that already has data updates without losing anything.
 
-Reading today's code against the plan turned up eight points where the plan does not work as written or leaves a gap (section 3). The two most important:
-- making a category private again would have **marked its transactions as deleted in the Google Sheet**;
-- restoring a backup made **before** sharing would have **doubled the shared transactions**.
+Reading the code against the plan turned up eight points where the plan does not work as written or leaves a gap (section 3). One of them, a conflict with Google Sheets, is gone because the sync was removed first. The most important one left: restoring a backup made **before** sharing would have **doubled the shared transactions**.
 
 ## 2. The app today (findings)
 
@@ -19,7 +17,7 @@ Reading today's code against the plan turned up eight points where the plan does
 | Tables and columns are created on every start: check, then add what is missing. There is no version number in the database | `database/schema.ts`, GOTCHAS "Database" | The upgrade is written the same way. It runs again on every start and must do nothing the second time |
 | Tried in memory on today's schema with 20,000 transactions: the upgrade takes about 1 ms, later starts under 0.1 ms, and the existing data is unchanged | trial script, 2026-12-26 (on the PC, not on a phone) | The upgrade is not a performance risk |
 | SQLite does not nest transactions, and four places write their own `BEGIN` / `COMMIT` / `ROLLBACK`. The safest version is private to the backup code | `transactionService`, `budgetService`, `backupRepository.inTransaction` | That version becomes a shared helper, because later phases must save a change and "to be sent" together |
-| `sync_deletions` belongs to Google Sheets: its rows mark a transaction as deleted in the Sheet, and the Sheets sync clears rows older than 90 days | `services/syncService.ts` `performIncrementalSync`, `finalizeSyncTimestamp` | It cannot be shared with the household (3.1) |
+| Google Sheets sync was removed just before this phase. Updated phones keep three unused columns (`ownerKey`, `isReadOnly`, `isAdopted`); new installs do not have them | `database/sheetsCleanup.ts`, GOTCHAS | The upgrade is tested on both kinds of database (`tests/support/sheetsEraDb.ts`) |
 | The whole database is encrypted with a key that exists only on that phone | `database/connection.ts`, `app.config.js` | A database file cannot be copied into the app for a test (3.8) |
 | A test lists the exact columns of the exported tables | `tests/services/backupService.test.ts` | It fails as soon as the new columns exist. That is its purpose: the backup format is raised in the same phase |
 | Notes have no length limit in the app. The security rules allow 8,000 characters of encrypted text per transaction | `app/add.tsx`, `phase-2-firestore.rules` | A very long note would be refused, together with the up to 499 others sent in the same step (3.7) |
@@ -28,11 +26,9 @@ Reading today's code against the plan turned up eight points where the plan does
 ## 3. What has to change in the plan
 
 ### 3.1 The household gets its own list of changes to send
-SCHEMA.md adds `remoteId` to `sync_deletions` and writes a row there when a transaction is made private. But the Sheets sync reads every row of that table as "deleted". The transaction would still be on the phone and be marked as deleted in the Sheet. The Sheets sync would also clear rows the household has not sent yet.
+The plan remembered only which transactions have to be **withdrawn** from the cloud, in the deletion table of the Google Sheets sync. That table is gone. And nothing remembered which **new or changed** transactions still have to be sent, for example after a day without internet.
 
-There was a second gap: nothing remembered which **new or changed** transactions still have to be sent, for example after a day without internet.
-
-**Change:** `sync_deletions` stays as it is. A new table `household_outbox` holds one row per shared transaction that still has to be sent or withdrawn. It survives closing the app. Sending the same row twice is harmless, because the cloud id stays the same.
+**Change:** a new table `household_outbox` holds one row per shared transaction that still has to be sent or withdrawn. It survives closing the app. Sending the same row twice is harmless, because the cloud id stays the same.
 
 ### 3.2 Restoring a backup from before sharing
 The plan matches restored transactions with the cloud by cloud id. A backup made before a category was shared has no cloud ids, and neither does any backup made with today's app. Every shared transaction would then exist twice.
@@ -74,7 +70,7 @@ The plan says: open the app on an old database file. That is impossible, because
 
 ## 4. The new tables
 
-Existing tables: `categories` and `transactions` each get one new column, `remoteId` (empty = not shared, never used twice). Nothing else changes, and no Sheets column is touched.
+Existing tables: `categories` and `transactions` each get one new column, `remoteId` (empty = not shared, never used twice). Nothing else changes.
 
 | Table | One row per | Columns |
 |---|---|---|
@@ -142,7 +138,7 @@ The comparison between restored and cloud transactions is written and tested in 
 | Step | Content | Done when |
 |---|---|---|
 | 3.1 | SCHEMA.md and PLAN.md corrected (section 3), with the owner's answers | the documents agree with each other |
-| 3.2 | Shared transaction helper; new columns and tables | a database from every earlier version opens with all its data; a second start changes nothing; the Sheets columns are still there |
+| 3.2 | Shared transaction helper; new columns and tables | a database from every earlier version opens with all its data; a second start changes nothing |
 | 3.3 | Code that reads and writes the new tables | every rule of section 4 has a test |
 | 3.4 | Encryption, word list, secure storage | results equal the Phase 2 values; wrong key, wrong place and damaged data are refused |
 | 3.5 | Backup format 2 and the restore rules | the frozen file of version 1 still imports; a new frozen file for version 2; no secret in the file |
@@ -159,7 +155,6 @@ Suggested pull requests: 3.1 to 3.5 with 3.8 (the data on the phone), then 3.6 a
 |---|---|
 | The update damages existing data | Only additions, no existing row is rewritten; tests from every earlier version; the update test of step 3.8. **The owner makes a backup before installing the first build with Phase 3** |
 | A mistake shows only once a household exists | Nothing uses the new tables before Phase 4. The hand-calculated totals of Phase 0 stay the reference |
-| Google Sheets sync breaks unnoticed (it has no tests of its own) | Its code, its columns and `sync_deletions` are not touched |
 | The old app cannot be built on GitHub some day | Its result is kept in the cache and can be rebuilt from the fixed commit. If that stops working, the step becomes a manual check **(validate)** |
 
 ## 9. Questions for the owner
