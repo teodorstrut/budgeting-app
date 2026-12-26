@@ -1,6 +1,6 @@
 # v2 data schema: household sharing
 
-Status: draft 0.1, 2026-11-29. Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
+Status: draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
 
 ## 1. Today (v1) for comparison
 
@@ -134,7 +134,7 @@ erDiagram
         TEXT updatedAt
     }
     remote_transactions {
-        TEXT memberUid PK
+        TEXT memberUid PK "also my own uid: my shared transactions restored read-only on a new phone"
         TEXT remoteId PK
         TEXT remoteCategoryId FK
         REAL amount
@@ -181,7 +181,6 @@ erDiagram
         INTEGER monthStartDay "1 to 28"
         INTEGER keyEpoch
         TEXT keyCheck "encrypted constant, detects a wrong key"
-        TEXT purgedBefore "tombstone watermark"
     }
     MEMBERS {
         TEXT path "members/uid"
@@ -189,6 +188,8 @@ erDiagram
         TEXT displayName
         TEXT role "owner, manager or member"
         TEXT status "active, left or removed"
+        TEXT purgedBefore "NEW: tombstone watermark of this member's own entries, written only by that member"
+        TEXT dataPurgedAt "NEW, assumed: set by the owner when a non-active member's shared transactions are deleted"
         TIMESTAMP updatedAt
     }
     JOIN_REQUESTS {
@@ -218,12 +219,13 @@ How each cloud collection is read:
 | `members` | owner (role, status); each member (own display name only) | all members | read the whole list on every sync |
 | `join_requests` | the person asking | owner | read when the owner opens the household screen |
 | `categories` | owner and managers | all members | read the whole list on every sync, then diff. Deleted categories are removed outright, so absence means deleted |
-| `entries/{uid}/tx` | only that member | all members | one query per member: `updatedAt > cursor`. Deletions are tombstones, purged after 90 days. A phone whose cursor is older than `purgedBefore` re-reads that member's collection in full |
+| `entries/{uid}/tx` | only that member | all members | one query per member: `updatedAt > cursor`. Deletions are tombstones, purged after 90 days by that member, who records the cutoff in their own `members/{uid}.purgedBefore`. A phone whose cursor for that member is older than that member's `purgedBefore` re-reads that member's collection in full |
 
-Security rules (published once by the owner, drafted and tested in Phase 1) have to enforce:
+Security rules (published once by the owner, drafted and tested in Phase 2) have to enforce:
 - writes to `categories` and `config/household` only for owner or manager;
-- writes to `entries/{uid}/...` only when `request.auth.uid == uid` and the caller is an active member;
-- a member can never write their own `role` or `status`;
+- writes to `entries/{uid}/...` only when `request.auth.uid == uid` and the caller is an active member; the one exception is the owner deleting the entries of a member who is no longer active (assumed);
+- a join request can be written only with a verified email (`email_verified`);
+- a member can never write their own `role` or `status` (they can write their own `displayName` and `purgedBefore`);
 - every active member can read `config`, `members`, `categories` and all `entries`;
 - a removed member can read and write nothing.
 
@@ -262,6 +264,6 @@ Security rules (published once by the owner, drafted and tested in Phase 1) have
 | Mine / All toggle. | Mine / Household. |
 | Sync once a day after 2 AM. | Push on change, pull when the app opens, plus manual refresh. |
 
-### Migration (Phase 2)
+### Migration (Phase 3)
 
-All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the Sheets sync will be removed and replaced by a CSV export.
+All changes are additive and idempotent, in the same style as today's `createTables()` (`PRAGMA table_info` check, then `ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). No existing row is rewritten. A test opens a database built with the v1 schema and checks that it opens, that the existing data is intact, and that the new tables and columns exist. There is no data migration from Sheets (decided): the Sheets sync will be removed in a follow-up after the household release and replaced by a CSV export. The Phase 1 backup file is versioned and does not include `household*`, `remote_transactions` or `sync_cursors`; whether it includes `remoteId` links is decided in the Phase 3 analysis, and files from older versions must keep importing.

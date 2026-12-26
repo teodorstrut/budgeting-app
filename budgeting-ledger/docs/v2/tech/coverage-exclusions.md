@@ -13,11 +13,11 @@ Status values: **decided** (the owner decided it), **proposed** (made in step 0.
 | Path | Reason | Status |
 |---|---|---|
 | `services/syncService.ts`, `services/categorySyncService.ts`, `services/googleSheetsUtils.ts`, `services/autoSyncService.ts`, `services/sync/**`, `app/sync-settings.tsx`, `app/oauthredirect.tsx` | All Google Sheets code. It is replaced by the household sync and a CSV export, so tests written for it would be thrown away. | decided (owner, 2026-11-29) |
-| `components/ui/Card.tsx` | A `View` with the shared card style. No logic. | proposed |
-| `components/ui/AppInputLabel.tsx` | A `Text` with a fixed label style. No logic. | proposed |
-| `components/ui/AppSelectorField.tsx` | A `TouchableOpacity` with the shared input style, props passed through. No logic. | proposed |
-| `components/ui/AppTextInput.tsx` | A `TextInput` with the shared style; only a default placeholder and text colour from the theme. | proposed |
-| `components/ui/SummaryTile.tsx` | Two `Text` lines in a styled box; only a default colour. | proposed |
+| `components/ui/Card.tsx` | A `View` with the shared card style. No logic. | decided (owner, 2026-12-01) |
+| `components/ui/AppInputLabel.tsx` | A `Text` with a fixed label style. No logic. | decided (owner, 2026-12-01) |
+| `components/ui/AppSelectorField.tsx` | A `TouchableOpacity` with the shared input style, props passed through. No logic. | decided (owner, 2026-12-01) |
+| `components/ui/AppTextInput.tsx` | A `TextInput` with the shared style; only a default placeholder and text colour from the theme. | decided (owner, 2026-12-01) |
+| `components/ui/SummaryTile.tsx` | Two `Text` lines in a styled box; only a default colour. | decided (owner, 2026-12-01) |
 
 ## 2. Not measured because they are outside the in-scope folders
 
