@@ -547,7 +547,9 @@ Each of the 21 behaviours pinned by a "(current behaviour)" test was decided and
 
 **Coverage gate: on.** `jest.config.js` now has `coverageThreshold: { global: { lines: 90, branches: 90 } }`, so `npm run test:coverage` (and therefore the `ci` job) fails below it. Current: 99.6% lines (1498/1504), 96.7% branches (933/965), 997 tests. Statements and functions are reported, not gated. Proof it bites: the same run with a 100% threshold exits 1 and names both numbers.
 
-**Still to do in 0.9:**
-1. Branch protection on `main` (owner, section 22), and confirmation of the five proposed styling-wrapper exclusions in `coverage-exclusions.md` (they were "proposed, the owner confirms").
+**Phase 0 was declared closed by the owner on 2026-12-01.** The list below is what remained at that point; Claude did not verify the items (no `v1-baseline` tag existed locally, and the baseline documents were not updated by Claude).
+
+**Still to do in 0.9 (as of the closing):**
+1. Branch protection on `main` (owner, section 22). The five styling-wrapper exclusions in `coverage-exclusions.md` were **confirmed by the owner on 2026-12-01** (now "decided").
 2. Baseline documentation (section 10): the walk through `docs/MANUAL_TESTING.md` on a device is a manual check by the owner on their own device (no testing is done by me on a user device); record the differences in `docs/FUNCTIONAL.md`; record the fixture totals; the one-time manual check that database encryption works; mark in `MANUAL_TESTING.md` which items are now automated.
 3. Merge the pull request, then tag `v1-baseline` on the commit where the pipeline is green on `main`.
