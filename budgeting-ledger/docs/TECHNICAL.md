@@ -44,7 +44,7 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 | `settingsService.ts` | Generic get/set/number/boolean helpers over the `settings` table, plus the month start day |
 | `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` (both refuse while the phone is in a household) |
 | `resetService.ts` | `resetAllData`: the database (`resetAndReseed`), then the household secrets |
-| `household/` | `encryption.ts` (AES-GCM), `keys.ts` (six words, key pairs, check code), `records.ts` (encrypted transactions and categories, checked when opened), `secrets.ts` (secure storage). Unused before Phase 4; design in [phase-3-data-layer.md](./v2/tech/phase-3-data-layer.md) |
+| `household/` | `encryption.ts` (AES-GCM), `keys.ts` (six words, key pairs, check code), `records.ts` (encrypted transactions and categories, checked when opened), `secrets.ts` (secure storage), `syncTransport.ts` (what the connection can do) with `firestoreTransport.ts`, `matchAfterRestore.ts`. Reach them from a screen only with `import()`. Unused before Phase 4; design in [phase-3-data-layer.md](./v2/tech/phase-3-data-layer.md) |
 | `backupFiles.ts` | `saveBackupFile` (folder dialog, write, read back), `pickBackupFile` (file dialog, size limit, strict UTF-8) |
 
 **Models** (TypeScript interfaces):

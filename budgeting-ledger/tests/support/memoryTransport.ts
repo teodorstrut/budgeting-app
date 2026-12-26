@@ -13,6 +13,8 @@ export interface CloudSeed {
   status: CloudHouseholdStatus;
   members: CloudMember[];
   categories: CloudCategory[];
+  /** By person. */
+  transactions?: Record<string, CloudTransaction[]>;
 }
 
 export class MemoryCloud {
@@ -25,6 +27,9 @@ export class MemoryCloud {
   setUp(seed: CloudSeed): void {
     this.seed = structuredClone(seed);
     this.transactions.clear();
+    for (const [uid, list] of Object.entries(seed.transactions ?? {})) {
+      this.transactions.set(uid, new Map(list.map((t) => [t.remoteId, t])));
+    }
   }
 
   private now(): string {

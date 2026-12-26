@@ -25,7 +25,7 @@ A personal budgeting ledger — a React Native / Expo app (iOS + Android, with a
 | Web build | `react-native-web` (static output, degraded/demo mode) | `^0.21.4` |
 | State management | None — plain `useState`/`useContext` only. Redux/Zustand/Jotai/MobX are intentionally not used. | — |
 
-Tests: Jest with real SQL on an in-memory database (`tests/`, 90/90 coverage gate) and Maestro flows on an Android emulator (`.maestro/`), both run by `.github/workflows/pipeline.yml`. See [phase-0-testing.md](./v2/tech/phase-0-testing.md).
+Tests: Jest with real SQL on an in-memory database (`tests/`, 90/90 coverage gate) and Maestro flows on an Android emulator (`.maestro/`), both run by `.github/workflows/pipeline.yml`. The connection to Firestore and the security rules (`firebase/firestore.rules`) are tested on the local Firestore emulator: `npm run test:firestore`, needs Java 25. See [phase-0-testing.md](./v2/tech/phase-0-testing.md).
 
 ## Layered architecture
 

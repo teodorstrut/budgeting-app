@@ -3,10 +3,11 @@ name: pipeline
 # One workflow. `ci` and `e2e` are the two required checks on `main`
 # (docs/v2/tech/phase-0-testing.md, section 8):
 #   ci         runs on every pull request into main and on every push to main.
+#   firestore  next to ci: the security rules and the connection to them, on the local Firestore emulator.
 #   build-apk  builds the app for the emulator, next to ci. On main it only fills the Gradle cache,
 #              and does nothing when the cache already matches the libraries.
 #   flows      pull requests only, after ci and build-apk: the Maestro flows, in groups, one emulator each.
-#   e2e        pull requests only: one result for all the groups, so the required check keeps its name.
+#   e2e        pull requests only: one result for all the groups and firestore, so the required check keeps its name.
 on:
   pull_request:
     branches: [main]
@@ -73,6 +74,31 @@ jobs:
           path: budgeting-ledger/coverage
           if-no-files-found: ignore
           retention-days: 14
+
+  # Everything stays on the runner: a "demo-" project cannot reach a real one, and there is no secret.
+  firestore:
+    name: firestore
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: budgeting-ledger/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Security rules and transport on the Firestore emulator
+        run: npm run test:firestore
 
   # Test isolation (section 3.2): the APK built here is installed only on the CI emulators of this run. It
   # reaches the `flows` jobs through the Actions cache, never as an artifact: the repository is public and
@@ -241,7 +267,7 @@ jobs:
   # unless every group succeeded (a failed ci or build-apk skips the groups, which also ends up red here).
   e2e:
     name: e2e
-    needs: [ci, build-apk, flows]
+    needs: [ci, firestore, build-apk, flows]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -251,12 +277,13 @@ jobs:
       run:
         working-directory: .
     steps:
-      - name: Every group of flows passed
+      - name: Every group of flows and the Firestore tests passed
         env:
-          RESULT: ${{ needs.flows.result }}
+          FLOWS: ${{ needs.flows.result }}
+          FIRESTORE: ${{ needs.firestore.result }}
         run: |
-          echo "flows: $RESULT"
-          [ "$RESULT" = success ]
+          echo "flows: $FLOWS, firestore: $FIRESTORE"
+          [ "$FLOWS" = success ] && [ "$FIRESTORE" = success ]
 
       # Only after success: "Re-run failed jobs" needs the APK. Best effort: the token of a Dependabot or
       # fork pull request is read-only, and GitHub removes unused caches after 7 days anyway.

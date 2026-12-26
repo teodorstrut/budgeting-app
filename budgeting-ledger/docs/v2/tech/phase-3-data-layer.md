@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.6 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.7 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -20,7 +20,7 @@ Reading the code against the plan turned up eight points where the plan does not
 | Google Sheets sync was removed just before this phase, with its tables and columns. An updated phone and a new install have the same tables | `database/sheetsCleanup.ts`, GOTCHAS | The upgrade starts from one known set of tables. A phone that skips versions gets both changes in one start, so that is tested too (`tests/support/sheetsEraDb.ts`) |
 | The whole database is encrypted with a key that exists only on that phone | `database/connection.ts`, `app.config.js` | A database file cannot be copied into the app for a test (3.8) |
 | A test lists the exact columns of the exported tables | `tests/services/backupService.test.ts` | It fails as soon as the new columns exist. That is its purpose: the backup format is raised in the same phase |
-| Notes have no length limit in the app. The security rules allow 8,000 characters of encrypted text per transaction | `app/add.tsx`, `phase-2-firestore.rules` | A very long note would be refused, together with the up to 499 others sent in the same step (3.7) |
+| Notes have no length limit in the app. The security rules allow 8,000 characters of encrypted text per transaction | `app/add.tsx`, `firebase/firestore.rules` | A very long note would be refused, together with the up to 499 others sent in the same step (3.7) |
 | Manage categories writes to the database directly, without a service | `app/manage-categories.tsx` | Fine in Phase 3. Phase 5 has to route it through a service, or a change to a shared category is missed |
 
 ## 3. What has to change in the plan
@@ -208,3 +208,11 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 - The comparison sorts every own transaction into: change here, send, link, add, or "withdrawn in the cloud". What to do with the last kind is decided in Phase 6; the rows stay in any case.
 - Without a creation time a transaction is not recognised by its number. It would then appear twice, which is better than overwriting a different one. The app itself always stores a creation time.
 - One that this app cannot open is left alone on both sides.
+
+**3.7, the Firestore version (2026-12-26).** `services/household/firestoreTransport.ts`. The rules are now in `firebase/firestore.rules`, their 178 tests in `tests/firestore/`.
+- The same shared tests pass in memory and on the Firestore emulator. `npm run test:firestore` runs them together with the rule tests, about 40 seconds. It has its own job on GitHub, and the required check `e2e` waits for it.
+- **The bookmark of 3.7 works as planned**, also for many transactions with the same server time and for times that differ by a millionth of a second. (validated)
+- The tests were checked with deliberate mistakes in the Firestore version. Two went unnoticed at first; both now have a test.
+- Firebase writes every refused request to the phone's log, with the project's key and ids. The app switches that off.
+- `firebase-tools` is not a dependency. The script fetches a pinned version, because only these tests need it. The licence check therefore does not cover its own parts; nothing of it reaches the app.
+- A test makes sure that no screen reaches Firebase or the encryption libraries with a normal import. Only `import()` is allowed, so the start stays fast.

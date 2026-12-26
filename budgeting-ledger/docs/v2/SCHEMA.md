@@ -224,7 +224,7 @@ How each cloud collection is read:
 
 One name is only for the setup check: `setup/rules-v1` can be read by anyone and never exists.
 
-Security rules (published once by the owner; the tested draft is [tech/phase-2-firestore.rules](./tech/phase-2-firestore.rules)) have to enforce:
+Security rules (published once by the owner; the tested rules are in [firebase/firestore.rules](../../firebase/firestore.rules)) have to enforce:
 - writes to `categories` and `household/settings` only for owner or manager;
 - writes to `entries/{uid}/...` only when `request.auth.uid == uid` and the caller is an active member; the one exception is the owner deleting the entries of a member who is no longer active (assumed);
 - a join request can be written only with a verified email (`email_verified`), and its `publicKey` only by the person asking;

@@ -43,6 +43,7 @@ const readAll = async (transport: SyncTransport, memberUid: string, limit: numbe
   for (;;) {
     const last = all.at(-1);
     const page = await transport.getTransactions(memberUid, last ? { serverTime: last.serverTime, lastRemoteId: last.remoteId } : null, limit);
+    expect(page.length).toBeLessThanOrEqual(limit);
     all.push(...page);
     if (page.length < limit) return all;
   }
@@ -128,6 +129,13 @@ export const testTransport = (cloud: TestCloud) => {
       const all = await readAll(cloud.as('bob'), 'ann', limit);
       expect(all.map((t) => t.remoteId).sort()).toEqual([...ids, 'later'].sort());
       expect(all.at(-1)!.remoteId).toBe('later');
+    });
+
+    it('less than a thousandth of a second apart are told apart', async () => {
+      const list = ['b', 'a', 'c'].map((id, i) => ({ ...change(id), serverTime: `2026-12-02T10:00:00.12345${i}000Z` }));
+      await cloud.setUp({ ...SEED, transactions: { ann: list } });
+      expect(await readAll(cloud.as('bob'), 'ann', 1)).toEqual(list);
+      expect(await cloud.as('bob').getTransactions('ann', { serverTime: list[1].serverTime, lastRemoteId: 'a' }, 10)).toEqual([list[2]]);
     });
 
     it('go up to 500 in one step, and no further', async () => {

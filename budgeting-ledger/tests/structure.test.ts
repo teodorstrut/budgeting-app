@@ -37,3 +37,52 @@ describe('test layout', () => {
     expect(stray).toEqual([]);
   });
 });
+
+/**
+ * Firebase and the encryption libraries make the start slower (docs/v2/tech/phase-2-spike.md 3.5), and most
+ * people never need them. So no screen may reach them with a normal import, only with `import()`.
+ */
+describe('what the app loads at the start', () => {
+  const HEAVY = /^(firebase|@firebase|@noble)(\/|$)/;
+  // "import x from", "export x from" and "import 'x'". Types disappear when the app is built.
+  const IMPORT = /^\s*(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
+
+  const resolve = (from: string, name: string): string | null => {
+    const base = name.startsWith('@/') ? path.join(root, name.slice(2)) : name.startsWith('.') ? path.resolve(path.dirname(from), name) : null;
+    if (!base) return null;
+    return ['.ts', '.tsx', '/index.ts', '/index.tsx'].map((end) => base + end).find((file) => fs.existsSync(file)) ?? null;
+  };
+
+  /** Every library reached from these files, with the way there. */
+  const reach = (files: string[]): Map<string, string> => {
+    const found = new Map<string, string>();
+    const seen = new Set<string>();
+    const visit = (file: string, way: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const here = `${way} > ${path.relative(root, file)}`;
+      for (const [, name] of fs.readFileSync(file, 'utf8').matchAll(IMPORT)) {
+        const next = resolve(file, name);
+        if (next) visit(next, here);
+        else if (!name.startsWith('.')) found.set(name, here);
+      }
+    };
+    files.forEach((file) => visit(file, ''));
+    return found;
+  };
+
+  const screens = (fs.readdirSync(path.join(root, 'app'), { recursive: true }) as string[])
+    .filter((file) => /\.tsx?$/.test(file))
+    .map((file) => path.join(root, 'app', file));
+
+  it('is neither Firebase nor the encryption', () => {
+    const reached = reach(screens);
+    expect(reached.has('react-native')).toBe(true); // the search itself works
+    expect([...reached].filter(([name]) => HEAVY.test(name))).toEqual([]);
+  });
+
+  it('would be noticed', () => {
+    const names = [...reach([path.join(root, 'services/household/firestoreTransport.ts'), path.join(root, 'services/household/keys.ts')]).keys()];
+    expect(names).toEqual(expect.arrayContaining(['firebase/firestore/lite', '@noble/hashes/scrypt.js', '@noble/ciphers/aes.js']));
+  });
+});

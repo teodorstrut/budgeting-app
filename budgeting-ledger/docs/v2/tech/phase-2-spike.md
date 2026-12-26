@@ -90,7 +90,7 @@ Six tests cover this: different typing of the same words, other words or project
 
 ### 3.3 Security rules (step 2.5)
 
-The draft is in [phase-2-firestore.rules](./phase-2-firestore.rules). It covers every line of the list in SCHEMA.md section 3.
+The rules are in [firestore.rules](../../../firebase/firestore.rules) (moved in Phase 3). It covers every line of the list in SCHEMA.md section 3.
 
 - **178 tests, all passing** on the local Firestore emulator, for the owner, a manager, a member, people who left, were removed or deleted their account, a stranger, and someone not signed in.
 - **The tests were checked too.** Each condition and permission was weakened, one at a time, 186 times. 176 were noticed by a test. The other ten are double safeguards: another condition refuses the same thing. The first round found missing tests, among them "nobody becomes an active owner before the household exists".
@@ -257,9 +257,8 @@ Rejected: sending the app's traffic to the emulators outside the app (the CI emu
 
 ### Files kept for Phase 4
 
-- [phase-2-firestore.rules](./phase-2-firestore.rules): the rules.
-- [phase-2/rules.test.mjs](./phase-2/rules.test.mjs): 178 rule tests.
+- [firebase/firestore.rules](../../../firebase/firestore.rules): the rules. [tests/firestore/rules.test.mjs](../../../tests/firestore/rules.test.mjs): 178 rule tests. Both moved in Phase 3 and run with `npm run test:firestore`.
 - [phase-2/joining.test.mjs](./phase-2/joining.test.mjs) with [joining.rules](./phase-2/joining.rules): owner and member as two clients; it shows the way, it is not a test of the rules above.
-- [phase-2/householdKeys.mjs](./phase-2/householdKeys.mjs) and [its tests](./phase-2/householdKeys.test.mjs): words to keys, check code, encryption.
+- [phase-2/householdKeys.mjs](./phase-2/householdKeys.mjs) and [its tests](./phase-2/householdKeys.test.mjs): words to keys, check code, encryption. The app's version is in `services/household/`; its tests compare with values made by this file.
 
-They are not part of `npm test`, because the app does not have these libraries yet. To run them, copy them with the rules into an empty folder outside the repository, install `firebase@13.5.1`, `firebase-tools@16.0.1`, `@firebase/rules-unit-testing@6.0.0` and the three `@noble` packages (ciphers 2.5.0, curves 2.5.2, hashes 2.5.1), and run `npx firebase emulators:exec --only firestore --project demo-rules "node --test rules.test.mjs"` with `RULES_FILE` naming the rules file and a `firebase.json` that sets the Firestore emulator to port 8080. The joining test also needs `auth` on port 9099, the project `demo-household` and its own rules in `firebase.json`. All of it needs Java 25.
+The files in `phase-2/` are not part of `npm test`. To run them, copy them into an empty folder outside the repository, install `firebase@13.5.1`, `firebase-tools@16.0.1`, `@firebase/rules-unit-testing@6.0.0` and the three `@noble` packages (ciphers 2.5.0, curves 2.5.2, hashes 2.5.1). The joining test needs the emulators for `firestore` on port 8080 and `auth` on port 9099, the project `demo-household` and its own rules in `firebase.json`. All of it needs Java 25.

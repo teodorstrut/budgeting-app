@@ -1,4 +1,4 @@
-// Saved from the Phase 2 spike for Phase 4; how to run it: ../phase-2-spike.md section 8. Every allowed and refused case of the household rules. Local Firestore emulator only, made-up people.
+// Run with `npm run test:firestore`. Every allowed and refused case of the household rules. Local Firestore emulator only, made-up people.
 import fs from 'node:fs'; import test, { before, beforeEach, after, afterEach, describe } from 'node:test';
 import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp as now, deleteField as gone, Timestamp, query, where, setLogLevel } from 'firebase/firestore';
@@ -17,7 +17,7 @@ const seed = (f) => env.withSecurityRulesDisabled(async (c) => { const b = write
 const endIt = () => seed((put) => put('household/status', { keyVersion: 1, endedAt: ago(0) }));
 const asked = (...us) => seed((put) => us.forEach((u) => put('join_requests/' + u, { ...ask(u), createdAt: ago(0) })));
 
-before(async () => { env = await initializeTestEnvironment({ projectId: process.env.RULES_PROJECT || 'demo-rules', firestore: { host: '127.0.0.1', port: 8080, rules: fs.readFileSync(process.env.RULES_FILE || '../phase-2-firestore.rules', 'utf8') } }); });
+before(async () => { env = await initializeTestEnvironment({ projectId: process.env.RULES_PROJECT || 'demo-rules', firestore: { host: '127.0.0.1', port: 8080, rules: fs.readFileSync(process.env.RULES_FILE || new URL('../../firebase/firestore.rules', import.meta.url), 'utf8') } }); });
 after(() => env?.cleanup());
 const household = () => seed((put) => {
   put('household/settings', { ...HH, updatedAt: ago(1) }); put('household/status', { keyVersion: 1 });
