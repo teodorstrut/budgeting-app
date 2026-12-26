@@ -1,6 +1,6 @@
 # v2 data schema: household sharing
 
-Status: draft 0.4, 2026-12-26 (the household key reaches a new member through a key pair; the backup brings a person to a new phone). Draft 0.3, same day (after the owner's screen review: member status "deleted", ending a household, what is not encrypted, and the rules for leaving; all *assumed* until Phase 2 and Phase 4). Draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
+Status: draft 0.5, 2026-12-26 (after Phase 2: clearer names, the document `household/status`, how data is encrypted). Draft 0.4, same day (the household key reaches a new member through a key pair; the backup brings a person to a new phone). Draft 0.3, same day (after the owner's screen review: member status "deleted", ending a household, what is not encrypted, and the rules for leaving; all *assumed* until Phase 2 and Phase 4). Draft 0.2, 2026-12-01 (phase numbers follow PLAN.md 0.2: backup is Phase 1, the spike Phase 2, the data layer Phase 3; tombstone watermark moved to the member document; own transactions restored on a new phone). Companion to [PLAN.md](./PLAN.md). Describes the SQLite schema after the household feature, the cloud (Firestore) layout, and exactly what changes from the schema in `database/schema.ts` today.
 
 ## 1. Today (v1) for comparison
 
@@ -168,11 +168,12 @@ Never stored in SQLite: the household key, this phone's private key (used once t
 
 ## 3. Cloud (Firestore) layout
 
-Transactions, categories and budgets are encrypted on the phone with the household key (AES-GCM) before upload. Plain text: names, emails, roles and status, the month start day, the delete flag and the timestamps. The name is plain because a person who asks to join has no key yet, and the owner must be able to read who is asking (*assumed*).
+Transactions, categories and budgets are encrypted on the phone with the household key (AES-GCM) before upload. The path of the document is part of what is checked when opening it, so encrypted data cannot be moved to another place unnoticed (Phase 2). Plain text: names, emails, roles and status, the month start day, the delete flag and the timestamps. The name is plain because a person who asks to join has no key yet, and the owner must be able to read who is asking (*assumed*).
 
 ```mermaid
 erDiagram
     HOUSEHOLD_SETTINGS ||--o{ MEMBERS : "ownerUid"
+    HOUSEHOLD_SETTINGS ||--|| HOUSEHOLD_STATUS : "keyVersion"
     MEMBERS ||--o{ ENTRY_TRANSACTIONS : "uid"
     MEMBERS ||--o| JOIN_REQUESTS : "uid (before approval)"
     CATEGORIES ||--o{ ENTRY_TRANSACTIONS : "categoryId inside encryptedData"
@@ -183,8 +184,13 @@ erDiagram
         INTEGER monthStartDay "1 to 28"
         INTEGER keyVersion
         TEXT keyCheck "encrypted constant, detects a wrong key"
-        TEXT ownerPublicKey "NEW, assumed: lets a joining phone check that the key came from the owner"
-        TIMESTAMP endedAt "NEW, assumed: set when the owner ends the household"
+        TEXT ownerPublicKey "NEW: lets a joining phone check that the key came from the owner"
+        TIMESTAMP updatedAt
+    }
+    HOUSEHOLD_STATUS {
+        TEXT path "household/status"
+        INTEGER keyVersion "same number as in household/settings, changed in the same step"
+        TIMESTAMP endedAt "NEW: set when the owner ends the household"
     }
     MEMBERS {
         TEXT path "members/uid"
@@ -193,7 +199,7 @@ erDiagram
         TEXT role "owner, manager or member"
         TEXT status "active, left, removed or deleted"
         TEXT deletionsClearedBefore "NEW: tombstone watermark of this member's own entries, written only by that member"
-        TEXT encryptedKey "NEW, assumed: the household key, encrypted for this person's phone, written by the owner"
+        TEXT encryptedKey "NEW: the household key, encrypted for this person's phone, written by the owner"
         TEXT transactionsDeletedAt "NEW, assumed: set by the owner when a non-active member's shared transactions are deleted"
         TIMESTAMP updatedAt
     }
@@ -201,7 +207,7 @@ erDiagram
         TEXT path "join_requests/uid"
         TEXT email
         TEXT displayName
-        TEXT publicKey "NEW, assumed: public half of the key pair made by the asking phone"
+        TEXT publicKey "NEW: public half of the key pair made by the asking phone"
         TIMESTAMP createdAt
     }
     CATEGORIES {
@@ -222,12 +228,15 @@ How each cloud collection is read:
 | Collection | Written by | Read by | How it is pulled |
 |---|---|---|---|
 | `household/settings` | owner, managers (month start day) | all members | read on every sync |
+| `household/status` | owner | all members and former members | read when access is refused, so the phone can tell "removed", "key was reset" and "household ended" apart |
 | `members` | owner (role, status); each member (own display name and `deletionsClearedBefore`; own status only from active to left or deleted, assumed) | all members | read the whole list on every sync |
 | `join_requests` | the person asking; also an active member on a new phone, who needs the key again (assumed) | owner | read when the owner opens the household screen |
 | `categories` | owner and managers | all members | read the whole list on every sync, then diff. Deleted categories are removed outright, so absence means deleted |
 | `entries/{uid}/transactions` | only that member | all members | one query per member: `updatedAt > cursor`. Deletions are tombstones, purged after 90 days by that member, who records the cutoff in their own `members/{uid}.deletionsClearedBefore`. A phone whose cursor for that member is older than that member's `deletionsClearedBefore` re-reads that member's collection in full |
 
-Security rules (published once by the owner, drafted and tested in Phase 2) have to enforce:
+One name is only for the setup check: `setup/rules-v1` can be read by anyone and never exists.
+
+Security rules (published once by the owner; the tested draft is [tech/phase-2-firestore.rules](./tech/phase-2-firestore.rules)) have to enforce:
 - writes to `categories` and `household/settings` only for owner or manager;
 - writes to `entries/{uid}/...` only when `request.auth.uid == uid` and the caller is an active member; the one exception is the owner deleting the entries of a member who is no longer active (assumed);
 - a join request can be written only with a verified email (`email_verified`), and its `publicKey` only by the person asking;
@@ -236,9 +245,9 @@ Security rules (published once by the owner, drafted and tested in Phase 2) have
 - a member can never write their own `role`, and can change their own `status` only to `left` or `deleted`, never back to `active` (assumed; without this nobody could leave by themselves). They can write their own `displayName` and `deletionsClearedBefore`;
 - every active member can read `household`, `members`, `categories` and all `entries`;
 - a removed member can read and write nothing, except (assumed): read their own member document, so the phone can tell "removed" from a fault, and delete their own entries, name and email when they delete their account;
-- after the household has ended, a former member can still read `endedAt`, so their phone can say what happened (assumed).
+- after the household has ended, a former member can still read `household/status`, so their phone can say what happened (assumed).
 
-**How the key travels** (PLAN.md 2.8, decided 2026-12-26; the field names are *assumed* until Phase 2): the asking phone writes `publicKey`, the owner approves and writes `encryptedKey`, the phone opens it with its private key, and `keyCheck` confirms the result. The invite holds the project settings and possibly the owner's public key, never a secret.
+**How the key travels** (PLAN.md 2.8, decided 2026-12-26, proven in Phase 2): the asking phone writes `publicKey`, the owner approves and writes `encryptedKey`, the phone opens it with its private key, and `keyCheck` confirms the result. The invite holds the project settings and the owner's public key, never a secret. The six words give, through scrypt and HKDF, the household key and the owner's key pair (settings: `tech/phase-2-spike.md` 3.2).
 
 ## 4. What changes from the old schema
 

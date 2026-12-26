@@ -1,0 +1,24 @@
+rules_version = '2';
+// THROWAWAY first draft, only what the first try needs.
+service cloud.firestore { match /databases/{db}/documents {
+  function signedIn() { return request.auth != null; }
+  function me() { return get(/databases/$(db)/documents/members/$(request.auth.uid)).data; }
+  function isOwner() { return signedIn() && get(/databases/$(db)/documents/household/settings).data.ownerUid == request.auth.uid; }
+  function isActive() { return signedIn() && exists(/databases/$(db)/documents/members/$(request.auth.uid)) && me().status == 'active'; }
+  match /household/settings {
+    allow read: if isActive();
+    allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+  }
+  match /join_requests/{uid} {
+    allow create: if signedIn() && request.auth.uid == uid && request.auth.token.email_verified == true;
+    allow read, delete: if isOwner();
+  }
+  match /members/{uid} {
+    allow read: if isActive() || (signedIn() && request.auth.uid == uid);
+    allow write: if isOwner();
+  }
+  match /entries/{uid}/transactions/{id} {
+    allow read: if isActive();
+    allow write: if isActive() && request.auth.uid == uid;
+  }
+} }

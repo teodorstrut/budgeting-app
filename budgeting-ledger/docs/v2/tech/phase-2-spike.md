@@ -1,6 +1,6 @@
 # Phase 2 technical analysis: Firebase feasibility spike
 
-Status: draft 0.7, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 2. Steps 2.1 to 2.7 are done: **Firebase works in a release build on the Android emulator** (section 3.1). Claims marked **(validate)** have not been tried yet. The owner's answers are in section 7.
+Status: draft 1.0, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 2. All steps are done. **Result: go** (section 8), waiting for the owner to accept it. In short: **Firebase works in a release build on the Android emulator** (section 3.1). Claims marked **(validate)** have not been tried yet. The owner's answers are in section 7.
 
 ## 1. What this phase delivers
 
@@ -152,6 +152,21 @@ A removed member was refused at the next request. The made-up members have no in
 
 **A real verification email works.** Firebase sent it without any extra setup, and the owner had opened it and clicked the link 13 seconds after sending. Asking to join under the complete rules was refused before the click, still refused after it with the old sign-in, and accepted once the sign-in was renewed. So **the app has to renew the sign-in after the person has clicked the link**, or it looks as if the link did nothing. The test account deleted itself afterwards.
 
+### 3.5 Size, start-up and licences (step 2.8)
+
+Measured in a throwaway copy of Budgeting Ledger itself: the same release build for the Android emulator with only the app code exchanged. The added code is everything the household feature needs from Firebase (sign-in, Firestore lite) and the `@noble` libraries. 66 cold starts in changing order, 22 each, from Android's start request until the splash screen goes.
+
+| Version | App file | Start-up, median (middle half) |
+|---|---|---|
+| Today | 50.1 MB | 434 ms (420 to 443) |
+| Household code loaded at start | 51.1 MB | 457 ms (448 to 467) |
+| Household code loaded only when needed | 51.1 MB | 435 ms (425 to 455) |
+
+- **About 1 MB more** in the installed app, about 0.45 MB when compressed. No new Android code.
+- **Start-up is not affected if the code is loaded only when a household exists.** Phase 4 does it that way. A real phone is slower, so the 23 ms would be more there.
+- **Licences:** `npm run licenses` passes with no new exception: 107 packages are added (Apache-2.0, MIT, BSD-3-Clause, ISC, 0BSD), and no existing package changes its version. Most of them are parts of Firebase that never reach the app. The notices file of Phase 8 has to list the ones that do.
+- **Known security warnings** (`npm audit`): the same list with and without the new libraries.
+
 ## 4. What the local emulators cannot answer
 
 From the [Auth emulator](https://firebase.google.com/docs/emulator-suite/connect_auth) and [Firestore emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) documentation and step 2.1:
@@ -192,7 +207,7 @@ Rejected: sending the app's traffic to the emulators outside the app (the CI emu
 | **2.5** | Security rules draft with a test for every line of the list in SCHEMA.md section 3, allowed and refused | **Done 2026-12-26** (3.3) | no |
 | **2.6** | How the end-to-end tests reach Firebase (section 5) | **Done 2026-12-26**: a test-only project, shown with a release build | **yes** |
 | **2.7** | A real, throwaway project: the five "incomplete project" checks, a real verification email, the rules from 2.5 published by hand, a batch of 500 transactions and a removal of ten members under them | **Done 2026-12-26** (3.4). "Wrong project" and "no database" look the same | **yes** |
-| 2.8 | Size and start-up time with and without Firebase; licences of all dependencies; go or no-go note; PLAN and SCHEMA updated; the rule tests moved to where Phase 4 can use them; `D:\firebase-spike` deleted after the owner agrees | the owner has the note | no |
+| **2.8** | Size and start-up time with and without Firebase; licences; go or no-go note; PLAN and SCHEMA updated; the tests moved to where Phase 4 can use them | **Done 2026-12-26** (3.5, 8). The throwaway folder is deleted after the owner agrees | no |
 
 **No-go** means: neither the SDK nor the REST calls can keep a session and exchange data in a release build, or the key pair cannot be done safely on the phone.
 
@@ -202,4 +217,49 @@ Rejected: sending the app's traffic to the emulators outside the app (the CI emu
 |---|---|---|
 | Q1 | Java 25 on this PC? | Yes, installed in Windows |
 | Q2 | May step 2.7 use a real, throwaway Firebase project with made-up data? | Yes. The owner creates it when step 2.7 starts and deletes it afterwards |
-| Q3 | PLAN asks for the encryption speed **on a real phone**, which conflicts with keeping the owner's phone out of this phase | Measure on the emulator now, on real phones in Phase 4. PLAN section 4 has to be changed to say so (step 2.8) |
+| Q3 | PLAN asks for the encryption speed **on a real phone**, which conflicts with keeping the owner's phone out of this phase | Measure on the emulator now, on real phones in Phase 4. PLAN section 4 says so |
+| Q4 | How do the end-to-end tests reach Firebase? | A test-only Firebase project (section 5) |
+
+## 8. Go or no-go (2026-12-26)
+
+**Recommendation: go.** The chosen design works on this app's stack, and nothing was found that would need a different one. The fallback ladder was not needed.
+
+| Question | Answer |
+|---|---|
+| Does a sign-in survive closing the app, in a release build? | Yes, also without a connection |
+| Which Firebase library? | The Auth SDK with SecureStore, and **Firestore lite**. The full Firestore did not deliver live updates in the trial (cause not investigated) and is not needed |
+| Can the household key reach a new member safely? | Yes, end to end with two clients; a swapped or wrong key is noticed |
+| Do the security rules hold? | 178 tests, and the main steps on a real project |
+| Can the app tell what is missing in a project? | Yes, except that "wrong project" and "no database" look the same |
+| What does it cost the app? | About 1 MB, and no start-up time if loaded only when needed |
+
+**Not proven, and where it is proven:**
+
+| Open | When |
+|---|---|
+| Encryption speed and start-up on real phones, a cheap one included | Phase 4 |
+| The key that empties the test project, and a run on GitHub | Phase 4 |
+| A session after weeks without use, and a password changed on another phone | Phase 4 |
+| 17 or more people in one step on the real project; the app stays at ten | not needed |
+
+**What changes in the design** (PLAN.md and SCHEMA.md are updated):
+
+1. A new cloud document `household/status`, so that former members can learn what happened.
+2. The owner's key pair comes from the six words, so old invites keep working after a change of phone. The invite carries the owner's public key.
+3. The check code has twelve digits and is slow to compute.
+4. Encrypted data is tied to its place in the database.
+5. After the click on the verification link, the app renews the sign-in by itself.
+6. The setup check looks at sign-in first, repeats for some minutes and wants several right answers in a row.
+7. Approving and removing happen in groups of at most ten.
+8. The guide has the owner choose the database location and turn off Gemini and Google Analytics.
+
+**One question for Phase 4:** the owner's email address is not verified during the setup. A typing mistake would only show when the owner needs a password reset.
+
+### Files kept for Phase 4
+
+- [phase-2-firestore.rules](./phase-2-firestore.rules): the rules.
+- [phase-2/rules.test.mjs](./phase-2/rules.test.mjs): 178 rule tests.
+- [phase-2/joining.test.mjs](./phase-2/joining.test.mjs) with [joining.rules](./phase-2/joining.rules): owner and member as two clients; it shows the way, it is not a test of the rules above.
+- [phase-2/householdKeys.mjs](./phase-2/householdKeys.mjs) and [its tests](./phase-2/householdKeys.test.mjs): words to keys, check code, encryption.
+
+They are not part of `npm test`, because the app does not have these libraries yet. To run them, copy them with the rules into an empty folder outside the repository, install `firebase@13.5.1`, `firebase-tools@16.0.1`, `@firebase/rules-unit-testing@6.0.0` and the three `@noble` packages (ciphers 2.5.0, curves 2.5.2, hashes 2.5.1), and run `npx firebase emulators:exec --only firestore --project demo-rules "node --test rules.test.mjs"` with `RULES_FILE` naming the rules file and a `firebase.json` that sets the Firestore emulator to port 8080. The joining test also needs `auth` on port 9099, the project `demo-household` and its own rules in `firebase.json`. All of it needs Java 25.
