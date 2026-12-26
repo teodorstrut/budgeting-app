@@ -211,3 +211,8 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 - The phone keeps the project's settings and the sign-in after the end, because the person may still want to delete their account. "Set up my own household" clears them.
 - A project that can't be found changes nothing by itself. Only the person ends the sharing then, because the reason could also be a mistake that the owner repairs.
 - Two banners that the boards do not have: somebody is waiting for the owner's answer, and "You're signed out".
+
+**Step 4.8, done 2026-12-26.** Signing in again, a phone restored from a backup, and a phone whose key is missing or wrong (`signInAgainFlow.ts`). The owner types the six words, everybody else asks the owner once more.
+- Only the account that the links on the phone belong to can sign in. With another one, everything linked would be shared a second time.
+- A phone notes that it is waiting only after the cloud has the request. Before, a lost connection also lost the message about it.
+- Somebody who was removed in the meantime asks to join under their email, because only members may read the names.

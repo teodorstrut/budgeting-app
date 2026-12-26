@@ -17,6 +17,7 @@ const PROBLEMS: Record<SignInFailure | TransportFailure, Problem> = {
   'signed-out': { title: "You're signed out", text: 'Sign in again to go on.' },
   project: { title: "The Firebase project doesn't allow this", text: 'Email sign-in may be off, or the project was deleted.' },
   'no-invite': { title: 'You need the invite', text: 'The project settings alone are only enough for the owner. Ask the owner for the invite link.' },
+  'other-account': { title: 'This is another account', text: 'This phone knows its household under a different account. Sign in with that one.' },
   refused: { title: 'The household refused this', text: 'Something may have changed in the meantime. Go back and look again.' },
   failed: { title: "That didn't work", text: 'Try again in a moment.' },
 };

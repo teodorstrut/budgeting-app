@@ -13,9 +13,11 @@ const pause = (ms: number) => act(() => new Promise<void>((resolve) => void real
 const isBusy = () => screen.queryAllByText(/…$/).length > 0;
 
 const wait = async (isThere: () => boolean, what: string): Promise<void> => {
-  // Calculating a key takes a while, and many tests run side by side.
-  for (let tries = 0; tries < 400; tries += 1) {
-    await pause(tries === 0 ? 0 : 10);
+  // Calculating a key takes a while, and many tests run side by side. But less than Jest's own 5 seconds, so that
+  // the message below is seen.
+  const start = performance.now();
+  for (let ms = 0; performance.now() - start < 4000; ms = 10) {
+    await pause(ms);
     if (isThere() && !isBusy()) return;
   }
   throw new Error(`Did not appear: ${what}\n${JSON.stringify(screen.toJSON())?.match(/"(?:testID":"[^"]+|[^":]{12,})"/g)?.join(' ')}`);

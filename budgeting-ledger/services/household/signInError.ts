@@ -2,10 +2,11 @@
  * `wrong-password`: also when there is no such account, Firebase does not say which. `signed-out`: the sign-in
  * is no longer valid, for example because the password was changed on another phone. `project`: the settings
  * are wrong or email sign-in is off. `no-invite`: a member needs the invite, not only the project settings.
+ * `other-account`: this phone's household belongs to somebody else's account.
  */
 export type SignInFailure =
   | 'offline' | 'wrong-password' | 'email-taken' | 'bad-email' | 'weak-password' | 'too-many-tries' | 'signed-out' | 'project'
-  | 'no-invite' | 'failed';
+  | 'no-invite' | 'other-account' | 'failed';
 
 export class SignInError extends Error {
   constructor(

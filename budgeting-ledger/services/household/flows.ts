@@ -5,3 +5,4 @@ export * from './manageFlow';
 export { forgetHousehold } from './session';
 export { checkProject } from './setupCheck';
 export * from './setupFlow';
+export { getTheKey, signInAgain } from './signInAgainFlow';

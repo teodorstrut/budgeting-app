@@ -1,21 +1,24 @@
 import { checkCode, decryptHouseholdKey, isRightKey, keysFromWords, makeKeyPair, type KeyPair } from './keys';
 import { householdSecrets } from './secrets';
 import { currentProject, openConnection, saveHousehold, signedInPerson } from './session';
-import { setupProgress } from './setupProgress';
+import { setupProgress, type SetupProgress } from './setupProgress';
 import { SignInError } from './signInError';
 
-/** Asks the owner for the key of the household, with a new key pair for this phone. */
-export const askToJoin = async (): Promise<void> => {
+/**
+ * Asks the owner for the key of the household, with a new key pair for this phone. The progress changes only
+ * once the cloud has the request, so a problem leaves the person on the screen that can show it.
+ */
+export const askToJoin = async (progress = setupProgress.get() as SetupProgress): Promise<void> => {
   const connection = await openConnection();
   const { uid, email } = signedInPerson(connection);
-  const { ownerPublicKey, name } = setupProgress.get()!;
+  const { ownerPublicKey, name } = progress;
   // Only the owner can go on with the project settings alone.
   if (!ownerPublicKey) throw new SignInError('no-invite', 'the owner key is missing');
   const pair = makeKeyPair();
   await householdSecrets.set('joiningKey', JSON.stringify(pair));
   await connection.cloud().askToJoin({ displayName: name ?? email, publicKey: pair.publicKey });
   const code = await checkCode(currentProject().projectId, uid, ownerPublicKey, pair.publicKey);
-  setupProgress.update({ step: 'waiting', email, checkCode: code });
+  setupProgress.start({ ...progress, step: 'waiting', email, checkCode: code });
 };
 
 /** `lost`: approved, but this phone cannot open the key it got, for example after an old invite. */

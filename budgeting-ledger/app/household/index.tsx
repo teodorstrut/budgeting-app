@@ -5,6 +5,7 @@ import { FormerHousehold, LostHousehold } from '../../components/household/Forme
 import { HouseholdView } from '../../components/household/HouseholdView';
 import { MemberSteps } from '../../components/household/MemberSteps';
 import { HouseholdScreen, Intro, Lead, Line, LinkButton, Section } from '../../components/household/parts';
+import { NeedsKey, SignInAgain } from '../../components/household/SignInAgain';
 import { Banner, Button, Hero } from '../../components/ui/screenParts';
 import { useHousehold } from '../../hooks/useHousehold';
 import { setupProgress } from '../../services/household/setupProgress';
@@ -67,14 +68,25 @@ export default function HouseholdHome() {
       </HouseholdScreen>
     );
   }
-  if (household?.status === 'connected') {
+  if (household?.status === 'restored' || (household?.status === 'connected' && household.lastError === 'signed-out')) {
     return (
       <HouseholdScreen>
-        {household.lastError === 'not-found' ? <LostHousehold /> : <HouseholdView household={household} members={members} />}
+        <SignInAgain household={household} />
       </HouseholdScreen>
     );
   }
-  if (household && household.status !== 'restored') {
+  if (household?.status === 'connected') {
+    const view = {
+      'not-found': <LostHousehold />,
+      key: <NeedsKey household={household} />,
+    }[household.lastError ?? ''];
+    return (
+      <HouseholdScreen>
+        {view ?? <HouseholdView household={household} members={members} />}
+      </HouseholdScreen>
+    );
+  }
+  if (household) {
     return (
       <HouseholdScreen>
         <FormerHousehold household={household} />
