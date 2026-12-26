@@ -1,6 +1,10 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.7, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); the household code of Phase 3 is not used by any screen yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Google Sheets sync is removed before Phase 3 (owner, 2026-12-26). Phase 3 is built and tested on the PC; it closes when GitHub is green and the owner has updated their own phone (`tech/phase-3-data-layer.md` 10).
+Status: draft 0.8, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); the household code of Phase 3 is not used by any screen yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Google Sheets sync is removed before Phase 3 (owner, 2026-12-26). Phase 3 is on `main` with all checks green (pull request #30, 2026-12-26); it closes when the owner has updated their own phone and compared the totals (`tech/phase-3-data-layer.md` 10). The Phase 4 analysis is written and waits for the owner's answers (`tech/phase-4-membership.md` 9).
+
+Changes since draft 0.7, 2026-12-26:
+- After a key reset, everyone needs a **new invite** (section 2.8). Found in the Phase 4 analysis ([tech/phase-4-membership.md](./tech/phase-4-membership.md), section 3), which also proposes how the invite travels.
+- The update test from the old app is **removed once v2 is on both phones of the owner's household** (owner; Phase 8).
 
 Changes since draft 0.6, decided by the owner on 2026-12-26 (the simplest way that works):
 - On a new phone, the person's **own shared transactions come back editable**, with or without a backup (section 2.5). This replaces "read-only" from 2026-12-01.
@@ -149,7 +153,7 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
   - **Phase 2 has proven this way** with two clients (2026-12-26).
 - **Only the owner can show the key**, on the household screen, behind the phone's screen lock. Members have no such button. (decided 2026-12-26) If the owner loses both the phone and the six words, the household must be reset. What happens on a phone without a screen lock is settled in Phase 4.
 - **Getting the key on a new phone:** the owner types the six words. A member makes a new key pair, and the owner approves the new phone once, with the same check code. (follows from the decisions above; the details are *assumed*)
-- There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again (accepted by the owner, 2026-12-26). Every household category becomes private on each phone.
+- There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again (accepted by the owner, 2026-12-26). They need a **new invite**, because the invite carries the owner's public key, which is made from the six words. (Phase 4 analysis, 2026-12-26) Every household category becomes private on each phone.
 - The reset sits behind a two-step warning: first a full explanation of what is lost, then the owner must type RESET. Each phone keeps its own transactions; only data that exists only in the cloud, such as a lost phone's transactions, is gone for good.
 
 ### 2.9 Backup and restore (Phase 1)
@@ -409,6 +413,8 @@ Technical analysis: `docs/v2/tech/phase-7-budget-screens.md`.
 
 ### Phase 8: hardening, release and documentation
 Scope: a final run on two real Android devices; a security review, rules finalised and republished in the owner guide with screenshots; upgrade test from a real v1 install; performance check; the complete documentation (functional, technical, gotchas, manual testing, owner guide); and a third-party notices file generated from the dependency tree (including the EFF word list attribution) plus an open-source licences screen in the app, so that the copyright and licence notices of the bundled libraries (MIT, BSD and Apache-2.0 all require them) ship with the app. The household end-to-end flows already run in CI since Phase 4; this phase reviews and extends them.
+
+After the release, when v2 is on both phones of the owner's household: remove the update test (job `old-apk`, flow group `flows (update)`, `scripts/run-update-test.sh`, `.maestro/update/`). Until then it stays unchanged. (owner, 2026-12-26)
 
 Follow-up, separate: add the CSV export.
 

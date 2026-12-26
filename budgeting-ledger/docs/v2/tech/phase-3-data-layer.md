@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.8 are built and pass on the PC; the GitHub part of 3.7 and 3.8 has not run yet. See section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.8 are built, pass on the PC and on GitHub, and are on `main`. See section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -228,9 +228,8 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 
 ### Closing note (2026-12-26)
 
-Built and tested on the PC: everything in section 8 up to 3.8, and the documents of 3.9. **Phase 3 is not closed yet.** Left:
-1. The first run on GitHub: the jobs `firestore` and `old-apk` and the group `flows (update)`.
-2. The owner makes a backup, updates their own phone and compares the totals (balance, income, expenses, budgets, number of transactions).
+Built and tested: everything in section 8 up to 3.8, and the documents of 3.9. On `main` since 2026-12-26 (pull request #30), with all checks green on GitHub, the jobs `firestore` and `old-apk` and the group `flows (update)` included. **Phase 3 is not closed yet.** Left:
+1. The owner makes a backup, updates their own phone and compares the totals (balance, income, expenses, budgets, number of transactions).
 
 What Phase 4 has to know:
 - The whole sign-in is one value in secure storage, `household_session`, so that the reset finds it.
