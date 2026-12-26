@@ -13,6 +13,12 @@ const DOCUMENTS_URI = 'content://com.android.externalstorage.documents/document/
 // The error code is shortened to something meaningless in release builds; only the message is stable.
 const isCancel = (error: unknown): boolean => /cancell?ed by the user/i.test((error as Error).message);
 
+/**
+ * The name to show. expo-file-system takes it from the end of the file's address, and some providers put
+ * an internal id there (Downloads: "msf:1000000018"). A real name has an extension.
+ */
+const shownName = ({ name }: File): string => (/\.\w+$/.test(name) ? name : 'Backup file');
+
 export type SaveResult = { status: 'saved'; name: string } | { status: 'cancelled' };
 
 export type PickResult =
@@ -45,7 +51,7 @@ export const saveBackupFile = async (name: string, text: string): Promise<SaveRe
     }
     throw error;
   }
-  return { status: 'saved', name: file.name };
+  return { status: 'saved', name: shownName(file) };
 };
 
 /** Asks for a file of any type (Android names JSON files inconsistently) and reads it as strict UTF-8. */
@@ -59,7 +65,7 @@ export const pickBackupFile = async (): Promise<PickResult> => {
     throw error;
   }
 
-  const { name } = file;
+  const name = shownName(file);
   const reject = (reason: BackupRejectionReason, detail: string): PickResult => ({
     status: 'rejected',
     name,

@@ -52,6 +52,11 @@ describe('saveBackupFile', () => {
     expect(file.delete).not.toHaveBeenCalled();
   });
 
+  it('does not show an internal id as the name', async () => {
+    folderWith(fakeFile({ name: 'msf:1000000018' }));
+    expect(await saveBackupFile('b.json', 'x')).toEqual({ status: 'saved', name: 'Backup file' });
+  });
+
   it('opens in Documents on Android, because Android refuses the storage root and Downloads', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     folderWith(fakeFile());
@@ -119,6 +124,17 @@ describe('pickBackupFile', () => {
   it('does not mistake another picker error for a cancel', async () => {
     pickFile.mockRejectedValue(new Error('No app can open this'));
     await expect(pickBackupFile()).rejects.toThrow('No app can open this');
+  });
+
+  it.each([
+    ['msf:1000000018', 'Backup file'],
+    ['document:42', 'Backup file'],
+    ['', 'Backup file'],
+    ['budgeting-ledger-backup-2026-12-26 (1).json', 'budgeting-ledger-backup-2026-12-26 (1).json'],
+    ['notes.TXT', 'notes.TXT'],
+  ])('shows "%s" as "%s"', async (name, shown) => {
+    pickedFile('{}', { name });
+    expect(await pickBackupFile()).toMatchObject({ name: shown });
   });
 
   it('drops a byte-order mark', async () => {

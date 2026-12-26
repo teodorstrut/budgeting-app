@@ -110,7 +110,7 @@ The new route needs the typed-routes types regenerated (`expo customize` / dev s
 3. `COMMIT`.
 4. Build the object with explicit keys in a fixed order, convert `monthStartDay` to a number, apply D7 ordering, serialise. Before anything is saved, the new text goes through the import validator. A file that could not be imported again is refused with the first problem, so nobody finds out on the day they need it. A missing or impossible month start day or theme in the database is written as the app's default.
 5. Ask the person for a folder (`Directory.pickDirectoryAsync`, starting in Documents because Android refuses the storage root and Downloads, see 12.2), create the file (`createFile(name, 'application/json')`), write the text, then read it back and compare it with what was written; report success only if they match.
-6. Show the "Saved" state: file name as reported by `file.name` (Android adds " (1)" when the name is taken), the counts, the date, and the warning that the file holds the whole financial history unprotected and where to keep it.
+6. Show the "Saved" state: file name as reported by `file.name` (Android adds " (1)" when the name is taken; "Backup file" when it is an internal id, 12.3), the counts, the date, and the warning that the file holds the whole financial history unprotected and where to keep it.
 7. The summary also states what was **not** included when it is more than zero: "N transactions from other people (Google Sheets) are not included." Nothing disappears silently. (See Q1.)
 
 If the person cancels the folder picker, nothing is written and no error is shown. A cancel is recognised by the error **message**: the error code is shortened to something meaningless in release builds (12.2). Any other failure is shown. If writing fails (no space, folder gone) the person sees the reason and no partial file is left behind where the app can delete it (validate on the emulator).
@@ -358,6 +358,7 @@ Run on the Android 14 emulator (API 34, the same version as CI) in a release bui
 | Two repository functions | Also `getCurrent()` | The confirmation compares the file with **everything** on the phone, other people's rows included, because the import removes those too |
 | `busy` only for a lock held by someone else | Also when a transaction is already open | SQLite reports it as another error, but it means the same to the person |
 | Reading problems have no place in 7.3 | Shown as "The file could not be read" with the system's reason | They are not a verdict about the file |
+| The name shown is `file.name` | "Backup file" when `file.name` has no extension | `expo-file-system` takes the name from the end of the file's address. For a file chosen in Downloads that is an internal id (`msf:1000000018`), found in the two-phone test below |
 
 **Differences from the artboards B1 to B4:** no "Share the file again" button (there is no share sheet, D1), no list of "other messages you may see", and a rejected file shows the reason and the first problem, as 7.3 says, instead of counts of damaged records.
 
@@ -373,6 +374,7 @@ Run on the Android 14 emulator (API 34, the same version as CI) in a release bui
 | `typecheck`, `lint`, `check:bundle`, `check:e2e`, `licenses` | pass; no new licence |
 | `check:e2e` | No longer accepts any id with a hyphen (12.1, finding 4): each prefix in use gives its own pattern, and an id that starts with a variable is an error. Four planted typos were all caught |
 | Maestro | All 12 flows passed on an Android 14 emulator with a fresh release build. In the full run 11 of 12 passed; in `05-history` the app was gone right after its launch (the screenshot shows Android's home screen), and the flow passed when run again. This fits the launch race that pull request #23 describes and fixes; no system log was kept to prove it. The new flow `12-backup-restore` passed both times. In CI it runs in group 1 of the `flows` matrix in `pipeline.yml`, which was the shortest group |
+| Two phones (emulators) | Source data written without app code (2,054 transactions, awkward text, amounts and dates) loaded on A, 3 more typed by hand, exported, restored on B over different data, exported again from B: no difference in any value, and the two files differ only in the export time. Totals on Reports match the hand-calculated ones; "Total Spent" there leaves out transactions without a category, on both phones. Rows of other people were not part of this test |
 
 **Not covered by a machine:** a real phone and its own file app, Google Drive, other Android versions, and the owner's real data (step 1.8). The list is in `MANUAL_TESTING.md`.
 
