@@ -1,6 +1,12 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.4, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Next is Phase 2.
+Status: draft 0.5, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Next is Phase 3.
+
+Changes since draft 0.4, from Phase 2 on 2026-12-26:
+- The end-to-end tests of the household features use a **test-only Firebase project**, not the emulators (section 4, test isolation).
+- What the spike changed: the check code and key settings (2.8), the setup check with real answers (2.12), and new points for Phase 4 (section 4).
+- Clearer names in the cloud and on the phone, such as `transactions` instead of `tx` ([SCHEMA.md](./SCHEMA.md)).
+- The confirmation for removing someone also says when the person will see it (section 2.7).
 
 Changes since draft 0.3, from the owner's answers later on 2026-12-26:
 - The key reaches a new member through a **key pair**; the invite holds no secret (section 2.8). Phase 2 must prove it.
@@ -101,13 +107,13 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 ### 2.6 Sync
 - Push when something changes (debounced), pull when the app opens, plus manual refresh. This replaces the once-a-day sync. Free quotas are not a concern at this volume; Phase 6 measures it, in particular the backfill when a category with years of history is linked.
 - Per-member pull by server timestamp. Categories and members are read in full on every sync.
-- Deleted transactions are tombstones kept for 90 days. **Each member purges their own old tombstones and records their own watermark** (`purgedBefore`) in their own member document, which only they can write. A phone whose cursor for that member is older than that member's watermark re-reads that member's collection in full. This replaces the single household-wide watermark of draft 0.1, which nobody could have written under the "write only under your own uid" rule. (decided 2026-12-01)
+- Deleted transactions are tombstones kept for 90 days. **Each member purges their own old tombstones and records their own watermark** (`deletionsClearedBefore`) in their own member document, which only they can write. A phone whose cursor for that member is older than that member's watermark re-reads that member's collection in full. This replaces the single household-wide watermark of draft 0.1, which nobody could have written under the "write only under your own uid" rule. (decided 2026-12-01)
 - One banner covers sync problems (offline, household unreachable, key reset, removed). After a key reset the banner leads to **joining again**, not to typing a new key: each person brings their own local transactions, and the shared ones are only a copy of them. (decided 2026-12-26)
 - **One list of messages for the whole app** (board `N2`), with one text per problem and where it appears. The second list (`L4`) is gone. (decided 2026-12-26) It has ten messages: wrong email or password; not approved yet; offline; household unreachable; storage busy; this phone needs the key; key reset; removed; household ended; household not found.
 
 ### 2.7 Members leaving or removed
 - Their linked categories on their own phone become private. Other members' transactions are deleted from their phone and nothing of the household's stays there. **They keep their own transactions and that is all.** (reconfirmed by the owner, 2026-12-26) A removed person's phone does this the next time the app opens and learns of the removal.
-- Leaving and removing someone each sit behind a confirmation that says what changes. (screens asked for by the owner, 2026-12-26)
+- Leaving and removing someone each sit behind a confirmation that says what changes. (screens asked for by the owner, 2026-12-26) The confirmation for removing someone also tells the owner that the person will only see it the next time they open the app, and that the owner may want to tell them personally: there are no notifications in release one. (decided 2026-12-26)
 - The people who remain keep their past transactions, so past months stay accurate, and the leaver's transactions **stay in the cloud by default**, so someone who joins later sees them too.
 - **The owner can delete a leaver's shared transactions** from a member who has left or been removed, behind a confirmation modal that says the data cannot be brought back. Remaining phones then drop that member's transactions on their next sync. (decided 2026-12-01; limiting it to members who are no longer active, and the way other phones learn about it, are *assumed* and settled in Phase 2 and Phase 4)
 - A removed member cannot read or write anything new. A removed or demoted manager only loses edit rights, and a demoted manager keeps their links.
@@ -128,9 +134,9 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - **The key reaches a new member through a key pair.** The joining phone makes a key pair and puts the public half in its join request. When the owner approves, the owner's phone encrypts the household key to that public half, and only the joining phone can open it. (decided 2026-12-26, over a link that carries the encrypted key with the other half in Firebase: a link sent through a Google service would leave both halves with one company, and the halves need expiry and cleaning up)
   - Members never see or type the six words. The words are the owner's own recovery.
   - Limits: the owner must be sure who they approve, and Firebase must not swap the public half on the way.
-  - **A check code on both phones** makes a swap visible. The owner's screen and the waiting screen show the same code, and the owner is asked to compare it, not forced to. (*assumed*) It must be long or slow to compute: with a short code of about six digits, whoever swaps the key could simply try key pairs until the code matches. The twelve digits on the boards are an example; Phase 2 sets the length.
-  - The opposite direction needs protection too: the joining phone must be able to tell that the key came from the owner, or a swapped key would make it encrypt data for someone else. Idea to prove in Phase 2: the invite also carries the owner's public key, which is not secret.
-  - **Phase 2 must prove this way** before any screen is built on it. If it fails, the design comes back to the owner.
+  - **A check code on both phones** makes a swap visible. The owner's screen and the waiting screen show the same code, and the owner is asked to compare it, not forced to. (*assumed*) It has **twelve digits in three groups**, as on the boards, and is slow to compute, because whoever swaps the key could otherwise try key pairs until the code matches. (Phase 2, 2026-12-26: about 4.5 years of work for one graphics card)
+  - The opposite direction needs protection too: the joining phone must be able to tell that the key came from the owner, or a swapped key would make it encrypt data for someone else. So the invite also carries the owner's public key, which is not secret. The owner's key pair is made from the six words, so it survives a change of phone. (proven in Phase 2)
+  - **Phase 2 has proven this way** with two clients (2026-12-26).
 - **Only the owner can show the key**, on the household screen, behind the phone's screen lock. Members have no such button. (decided 2026-12-26) If the owner loses both the phone and the six words, the household must be reset. What happens on a phone without a screen lock is settled in Phase 4.
 - **Getting the key on a new phone:** the owner types the six words. A member makes a new key pair, and the owner approves the new phone once, with the same check code. (follows from the decisions above; the details are *assumed*)
 - There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again (accepted by the owner, 2026-12-26). Every household category becomes private on each phone.
@@ -181,15 +187,17 @@ The setup sends the owner to the Firebase website and takes about 15 minutes, so
 - **A member** who stops halfway comes back to the exact screen: create account, check your email, waiting for approval, or match your categories. No extra screen is needed.
 - **A gap this exposed:** between publishing the rules and creating the household there is no owner yet, so the rules must decide who may create the household document. Anyone who knows the project settings could be first. The settings leave the phone only with the invite, after the household exists, so the risk is small, but the Phase 2 rules must cover it.
 
-**What is missing in the project** (boards `O3` and `O11`, decided 2026-12-26: a checklist that says what is missing and how to fix it). What the documentation says about each check, read on 2026-12-26; Phase 2 has to try all of them on a real project:
+**What is missing in the project** (boards `O3` and `O11`, decided 2026-12-26: a checklist that says what is missing and how to fix it). Tried on a real project in Phase 2 (2026-12-26, details in `tech/phase-2-spike.md` 3.4). The app checks sign-in first, then the database:
 
-| Check | What is known |
+| Check | What the app sees |
 |---|---|
-| Wrong settings | The Auth documentation mentions "API key not valid". How the SDK reports it is not checked. |
-| Email sign-in off | Documented: `OPERATION_NOT_ALLOWED`. Authentication never opened at all has no documented code. |
-| No database | Not documented for a client. To be tried. |
-| Rules not published | A new database in production mode refuses everything, which looks the same as our own rules refusing. Idea: our rules let anyone read one harmless marker, so a refusal there means the rules are missing. |
-| Database left open | Test mode lets anyone read and write. Idea: try a path our rules always refuse; if it works, the project is unsafe and the check must fail. |
+| Wrong settings | A wrong key: sign-in says that the key is not valid. The database does not notice it. A wrong project id looks the same as "no database". |
+| Email sign-in off | `operation-not-allowed`; Authentication never opened: `configuration-not-found`. |
+| No database | "Permission denied on the service": the same code as a refusal by the rules, only the text differs. If the text is not recognised, the app names both causes. |
+| Rules not published | A new database in production mode refuses everything, so our rules let anyone read one harmless marker (`setup/rules-v1`, never stored). A refusal there means that the rules are missing. |
+| Database left open | Test mode lets anyone read and write. The app also tries a name our rules always refuse. If it can be read, the project is unsafe and the check fails. |
+
+**New rules take up to a few minutes, and old and new answers alternate meanwhile.** The check repeats for some minutes before it reports a problem, and wants the right answers several times in a row before it reports success. The guide tells the owner to choose the database location, which is preset to the United States and cannot be changed later, and to turn off Gemini and Google Analytics.
 
 ## 3. Screens (mockups)
 
@@ -235,9 +243,9 @@ The setup is still six steps. "Import" is now "Add" in Manage categories. The ba
 
 ## 4. Phases
 
-Rule for every phase: all automated tests from Phase 0 stay green, coverage of the in-scope code stays at or above 90% line and 90% branch (new code included), every new library passes the licence check, no code change that alters existing behaviour is merged while the required checks are red, and the phase ends with an **end-to-end slice** that runs in CI on the emulator (Maestro, and from Phase 4 against the Firebase emulators) or, where a flow cannot be automated, a written manual check on a preview build.
+Rule for every phase: all automated tests from Phase 0 stay green, coverage of the in-scope code stays at or above 90% line and 90% branch (new code included), every new library passes the licence check, no code change that alters existing behaviour is merged while the required checks are red, and the phase ends with an **end-to-end slice** that runs in CI on the emulator (Maestro, and from Phase 4 against the test-only Firebase project) or, where a flow cannot be automated, a written manual check on a preview build.
 
-**Test isolation (applies to every phase, including Phase 8 releases):** all testing runs on test-only environments (the developer's machine, GitHub Actions runners, the CI Android emulator, and from Phase 2 the Firebase emulators). No test is ever run on a user's device. No testing library, test helper, test file or end-to-end flow is bundled into any build that leaves CI, `preview` builds included. This is enforced, not assumed: a lint rule forbids app code from importing testing libraries or `tests/`; all tests live under `tests/`, never in `app/` (expo-router would bundle them as routes); `npm run check:bundle` exports the Android bundle and fails if any test-only module is in it; the end-to-end build exists only inside the CI run, is never uploaded as a release artefact and is never installed anywhere but the CI emulator. Test-only behaviour switches in app code (a flag that loads test data, a hidden screen) are not allowed. Details: `docs/v2/tech/phase-0-testing.md` section 3.2.
+**Test isolation (applies to every phase, including Phase 8 releases):** all testing runs on test-only environments (the developer's machine, GitHub Actions runners, the CI Android emulator, from Phase 2 the Firebase emulators, and **one or more Firebase projects used only for tests** (owner, 2026-12-26)). A test project holds made-up people and amounts, never a real household, and is emptied before each run. The app gets its settings the way an owner enters them, so the tested app has no switch and no test code. The key that empties the project and confirms made-up email addresses is a GitHub secret created by the owner; only test scripts under `tests/` use it. No test is ever run on a user's device. No testing library, test helper, test file or end-to-end flow is bundled into any build that leaves CI, `preview` builds included. This is enforced, not assumed: a lint rule forbids app code from importing testing libraries or `tests/`; all tests live under `tests/`, never in `app/` (expo-router would bundle them as routes); `npm run check:bundle` exports the Android bundle and fails if any test-only module is in it; the end-to-end build exists only inside the CI run, is never uploaded as a release artefact and is never installed anywhere but the CI emulator. Test-only behaviour switches in app code (a flag that loads test data, a hidden screen) are not allowed. Details: `docs/v2/tech/phase-0-testing.md` section 3.2.
 
 ### Phase 0: safety net and baseline (before any feature code)
 Goal: be able to prove that what works today still works.
@@ -300,20 +308,22 @@ Technical analysis: `docs/v2/tech/phase-1-backup.md`.
 ### Phase 2: Firebase feasibility spike
 Goal: decide whether the chosen design works on this app's stack, before anything is built on it.
 
+**Status, 2026-12-26: done, result go,** accepted by the owner the same day. The Firebase Auth SDK and Firestore lite work in a release build; the fallback ladder was not needed. The note is in `docs/v2/tech/phase-2-spike.md` section 8.
+
 Scope (throwaway branch):
 - Add the Firebase JS SDK and check `initializeAuth` with persistence on Expo 58 and React Native 0.88, which is a known problem area. Choose the full SDK or the lite one for Firestore.
 - **Fallback ladder if it does not work:** first the full Firebase JS SDK with persistence; then the Firebase Auth and Firestore REST APIs called directly with `fetch`; if both fail, stop and bring the design back to the owner for a decision.
 - Email and password sign-up, sign-in, sign-out, email verification and token refresh, with the project settings entered at runtime (no rebuild).
 - A round trip of encrypted data: six words from the EFF list to a key, AES-GCM with a maintained pure-JS library, random values from `expo-crypto`; wrong-key detection.
-- **How the household key reaches a new member** (section 2.8): prove the key pair end to end with two clients: a maintained, permissively licensed pure-JS library for the key exchange, its speed on a real phone, the check code and its length, proof that the key came from the owner, a member's new phone, and rules that let only the person write their public key and only the owner write the encrypted key.
+- **How the household key reaches a new member** (section 2.8): prove the key pair end to end with two clients: a maintained, permissively licensed pure-JS library for the key exchange, its speed (on the emulator; on real phones in Phase 4, agreed with the owner 2026-12-26), the check code and its length, proof that the key came from the owner, a member's new phone, and rules that let only the person write their public key and only the owner write the encrypted key.
 - **What the app can detect about an incomplete project** (section 2.12): wrong settings, email sign-in off, no database, rules not published, database left open to everyone. Each needs its own recognisable result, before and after the owner has an account.
 - Who may create the household document while there is no owner yet (section 2.12).
 - Deleting the person's own sign-in account from the app. The documentation says it needs a recent sign-in (read 2026-12-26), which fits asking for the password again.
 - A first version of the security rules, tested without a device using the Firebase emulator and `@firebase/rules-unit-testing`: owner and manager rights, own-uid writes only, verified email required for join requests, no self-promotion, per-member tombstone watermark, the owner deleting a non-active member's entries, a member leaving by themselves, a removed member locked out except for deleting their own data.
-- **Open and to be solved here:** how the app reaches the Firebase emulators in CI (and the local emulator on the developer machine) **without a test-only switch in app code**. The runtime project settings are the natural place, so the spike must show whether the SDK or the REST calls can be pointed at an emulator through settings the product already has. If not, this is brought to the owner, because it touches the test isolation rule.
+- How the end-to-end tests reach Firebase **without a test-only switch in app code**. **Decided by the owner, 2026-12-26: a test-only Firebase project**, reached through the settings every owner enters anyway. The security rules are still tested on the local Firestore emulator.
 - Measure startup and bundle impact on a development build.
 
-Exit criteria: go or no-go note, the SDK variant chosen, a rules draft that passes its tests, the answer on emulator access in CI, and a list of anything that changes the design.
+Exit criteria: go or no-go note, the SDK variant chosen, a rules draft that passes its tests, the answer on how the end-to-end tests reach Firebase, and a list of anything that changes the design.
 
 Technical analysis: `docs/v2/tech/phase-2-spike.md`.
 
@@ -322,7 +332,7 @@ Goal: the new schema and the building blocks, with no visible change.
 
 Scope:
 - Additive migration from [SCHEMA.md](./SCHEMA.md): new columns, new tables, indexes.
-- Repositories and services for household, members, household categories, remote transactions, cursors.
+- Repositories and services for household, members, household categories, household transactions, cursors.
 - The crypto module and a `SyncTransport` abstraction with a Firestore implementation and an in-memory fake used by tests.
 - Settings keys and secure storage wrappers for the key and the session.
 - The backup format raised to the next version, with the household decision from section 2.9, including the rules for restoring next to cloud data.
@@ -338,7 +348,15 @@ Goal: a household exists and people are in it.
 
 Scope: owner setup (project settings with the check for what is missing, account, key generation and storage, the invite as link and QR, rules guide), stopping and continuing the setup (section 2.12), join request with email verification, check code and approval, sending the key to the approved phone, showing the key to the owner behind the screen lock, roles, sign-in and the new-phone screens, removing a member, leaving, deleting an account (section 2.7), ending the household with the steps to delete the Firebase project (section 2.2), the household screen for members, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
 
-End-to-end slice: against the Firebase emulators in CI, the app on the emulator creates a household as owner; a scripted second member (a test script using the Firebase client, never shipped) joins, is approved, removed and locked out; reset works. Rules tests cover every role path.
+From Phase 2:
+- The household code is loaded only when a household exists or is being set up, so it does not slow down the start.
+- After the person has clicked the link in the verification email, the app renews the sign-in by itself. Without that, joining stays refused.
+- Approving and removing happen in groups of at most ten people, because the rules allow only 20 lookups in one step.
+- Making the key from the six words shows progress and is measured on real phones, a cheap one included. More than about ten seconds comes back for a decision.
+- To decide: whether the owner's email address is verified during the setup.
+- The rules and their tests start from the files kept in `docs/v2/tech/phase-2/`.
+
+End-to-end slice: against the test-only Firebase project in CI, the app on the emulator creates a household as owner; a scripted second member (a test script using the Firebase client, never shipped) joins, is approved, removed and locked out; reset works. Rules tests cover every role path.
 
 Exit criteria: the slice above is green in CI; two real phones can create and join a household (manual check by the owner on their own devices); rules tests cover every role path.
 
@@ -358,9 +376,9 @@ Technical analysis: `docs/v2/tech/phase-5-categories-linking.md`.
 ### Phase 6: transaction sync
 Goal: shared spending flows both ways.
 
-Scope: push on change with debouncing; withdraw on delete, recategorise and unlink; backfill when linking, in chunks; pull by member and cursor; per-member tombstones, watermarks and full re-read; the `remote_transactions` cache; restoring a member's own shared transactions on a new phone as read-only; what leaves and what stays when a member leaves, and the owner's deletion of a leaver's data on other phones; one banner for sync problems; retry with back-off.
+Scope: push on change with debouncing; withdraw on delete, recategorise and unlink; backfill when linking, in chunks; pull by member and cursor; per-member tombstones, watermarks and full re-read; the `household_transactions` cache; restoring a member's own shared transactions on a new phone as read-only; what leaves and what stays when a member leaves, and the owner's deletion of a leaver's data on other phones; one banner for sync problems; retry with back-off.
 
-End-to-end slice: two-party scenarios against the emulators (the app plus the scripted member): add, edit, delete, link, unlink, remove, offline and back, new phone.
+End-to-end slice: two-party scenarios against the test-only Firebase project (the app plus the scripted member): add, edit, delete, link, unlink, remove, offline and back, new phone.
 
 Exit criteria: scenarios converge; going offline and back works; free-quota use measured, including a large backfill.
 
@@ -402,12 +420,10 @@ Technical analysis: `docs/v2/tech/phase-9-notifications.md`.
 
 **Answered on 2026-12-26 and moved into section 2:** the way to a new phone, how the key reaches a new member, who can show the key, "Import" or "Add", one list of messages, the check of an incomplete project, and what "All" includes.
 
-The owner looked at the redrawn and new screens on 2026-12-26 and found them in order. Nothing is waiting for the owner before Phase 2. Points marked *assumed* are still confirmed in their own phase.
+The owner looked at the redrawn and new screens on 2026-12-26 and found them in order. Nothing is waiting for the owner before Phase 3. Points marked *assumed* are still confirmed in their own phase.
 
 Needing a decision or a drawing, to be settled in the matching technical analysis:
-- **Phase 2:** how the app reaches the Firebase emulators in CI without a test-only switch (section 4, Phase 2). This may need an owner decision.
-- **Phase 2:** exact security rules, including how rules identify the owner and role, the owner's deletion of a non-active member's entries, and the per-member watermark.
-- **Phase 2:** key derivation parameters and the encrypted constant that detects a wrong key. (The word list is decided.)
+- **Phase 4:** the test-only Firebase project in CI (decided 2026-12-26, section 4): one run at a time per project, the secret for pull requests that do not receive secrets (forks, Dependabot), and what happens when Google is unreachable.
 - **Phase 4:** deleting an account (section 2.7): the details marked assumed, and the security rules it needs. (The screens were drawn on 2026-12-26.) Other phones must be able to tell "account deleted" (keep the copies, clear the name and email) from "the owner deleted a leaver's data" (drop the copies), so [SCHEMA.md](./SCHEMA.md) proposes a member status "deleted" (*assumed*). Members' phones must also learn that the household has ended, and say so in their own words, because "The owner removed you" would be wrong. The developer has no access to a household's Firebase project, so the web page can only explain the way in the app and point to the household's owner; check that this satisfies Google Play before a public release.
 - **Phase 4:** how other phones learn that the owner deleted a leaver's shared data (assumed: a marker on the member document, and the phones drop that member's cached transactions).
 - **Phase 1 and 3:** the backup file details: which legacy Sheets rows are left out (decided 2026-12-26: only the person's own rows, as in 2.9; the technical analysis checks how rows moved to a new phone through Sheets are marked), where the file goes on Android, and whether a Maestro flow can drive the system file dialogs.
