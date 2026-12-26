@@ -1,0 +1,82 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Update test, part 2 of 2, run by scripts/run-update-test.sh in the NEW app, installed over the old one
+# without clearing anything: all data and settings are there, the app goes on working, and it can import the
+# backup that the old app made. The database is encrypted for each phone, so only a real update shows this.
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+- assertVisible:
+    id: income-value
+    text: '\$100\.00'
+- assertVisible:
+    id: expenses-value
+    text: '\$12\.50'
+- assertVisible: Weekly shop
+- assertVisible: Paycheck
+- tapOn:
+    id: header-right
+- assertVisible:
+    id: theme-toggle-light
+    selected: true
+- assertVisible:
+    id: month-start-15
+    selected: true
+- tapOn:
+    id: header-back
+
+# ---- a new transaction, still there after a second start ----
+- runFlow:
+    file: ../subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "7.50"
+      CATEGORY: Groceries
+      NOTE: After update
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+- assertVisible:
+    id: expenses-value
+    text: '\$20\.00'
+- assertVisible: After update
+
+# ---- the old app's backup replaces everything ----
+- tapOn:
+    id: header-right
+- scrollUntilVisible:
+    element:
+      id: settings-backup
+- tapOn:
+    id: settings-backup
+- tapOn:
+    id: backup-import
+- tapOn: 'budgeting-ledger-backup-.*'
+- scrollUntilVisible:
+    element:
+      id: backup-confirm
+- tapOn:
+    id: backup-confirm
+- extendedWaitUntil:
+    visible: 'Restored: 2 transactions, 6 categories, 0 budgets\.'
+    timeout: 20000
+- tapOn: '(?i)ok'
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 30000
+- assertVisible:
+    id: income-value
+    text: '\$100\.00'
+- assertVisible:
+    id: expenses-value
+    text: '\$12\.50'
+- assertVisible: Weekly shop
+- assertNotVisible: After update

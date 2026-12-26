@@ -6,7 +6,9 @@ name: pipeline
 #   firestore  next to ci: the security rules and the connection to them, on the local Firestore emulator.
 #   build-apk  builds the app for the emulator, next to ci. On main it only fills the Gradle cache,
 #              and does nothing when the cache already matches the libraries.
-#   flows      pull requests only, after ci and build-apk: the Maestro flows, in groups, one emulator each.
+#   old-apk    builds the app as it was before Phase 3, for the update test, and keeps it in the cache.
+#   flows      pull requests only, after ci and the builds: the Maestro flows, in groups, one emulator each,
+#              and as a group of its own the update from the old app to the new one.
 #   e2e        pull requests only: one result for all the groups and firestore, so the required check keeps its name.
 on:
   pull_request:
@@ -23,6 +25,8 @@ permissions:
 
 env:
   MAESTRO_VERSION: 2.13.0
+  # The old app of the update test: main just before Google Sheets sync was removed and Phase 3 began.
+  OLD_APP_COMMIT: 064119872b4f67ecbfc7fd6ca97ae0d7d4293bf1
 
 defaults:
   run:
@@ -183,11 +187,76 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
+  # Built once and then taken from the cache. GitHub drops a cache that was not used for 7 days; the next run
+  # then builds it again. If that fails one day because its old libraries are gone, the update test has to be
+  # done by hand or start from a newer commit. Like the other APK it is never an artifact.
+  old-apk:
+    name: old-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Is it in the cache already?
+        id: old-apk
+        uses: actions/cache/restore@v6
+        with:
+          lookup-only: true
+          path: old-app.apk
+          key: old-apk-${{ env.OLD_APP_COMMIT }}
+
+      - uses: actions/checkout@v7
+        if: steps.old-apk.outputs.cache-hit != 'true'
+        with:
+          ref: ${{ env.OLD_APP_COMMIT }}
+
+      # Read only: whatever main saved last speeds this build up.
+      - name: Restore the Gradle cache
+        if: steps.old-apk.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-build-${{ runner.os }}-old-apk
+          restore-keys: |
+            gradle-build-${{ runner.os }}-
+
+      - uses: actions/setup-node@v7
+        if: steps.old-apk.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v6
+        if: steps.old-apk.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build the old app (x86_64 only)
+        if: steps.old-apk.outputs.cache-hit != 'true'
+        env:
+          CI: '1'
+          NODE_ENV: production
+        run: |
+          npm ci --ignore-scripts
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          npx expo prebuild --platform android --no-install
+          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --build-cache)
+          cp android/app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/old-app.apk"
+
+      - name: Keep it
+        if: steps.old-apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: old-app.apk
+          key: old-apk-${{ env.OLD_APP_COMMIT }}
+
   # Every flow must be in exactly one group (`npm run check:e2e` checks it). The groups are balanced by the
   # times measured on 2026-12-26: about 3 minutes of flows each.
   flows:
     name: flows (${{ matrix.group }})
-    needs: [ci, build-apk]
+    needs: [ci, build-apk, old-apk]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -203,6 +272,8 @@ jobs:
             flows: 01-first-launch 03-edit-delete 06-reports
           - group: 4
             flows: 02-add-transactions 08-categories 11-theme
+          - group: update
+            script: scripts/run-update-test.sh ../old-app.apk android/app/build/outputs/apk/release/app-release.apk
     steps:
       - uses: actions/checkout@v7
 
@@ -211,6 +282,14 @@ jobs:
         with:
           path: budgeting-ledger/android/app/build/outputs/apk/release/app-release.apk
           key: e2e-apk-${{ github.run_id }}
+          fail-on-cache-miss: true
+
+      - name: Get the old app
+        if: matrix.group == 'update'
+        uses: actions/cache/restore@v6
+        with:
+          path: old-app.apk
+          key: old-apk-${{ env.OLD_APP_COMMIT }}
           fail-on-cache-miss: true
 
       # Runs Maestro only; the app build stays on Java 17. Pinned, so a new runner default cannot change it.
@@ -252,7 +331,7 @@ jobs:
           working-directory: budgeting-ledger
           script: |
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            bash scripts/run-e2e-ci.sh ${{ matrix.flows }}
+            bash ${{ matrix.script || format('scripts/run-e2e-ci.sh {0}', matrix.flows) }}
 
       - name: Upload screenshots and report
         if: failure()
