@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.3 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.4 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -96,7 +96,7 @@ Moved from the Phase 2 trial, whose settings stay as they are (`phase-2-spike.md
 | Shape | the text starts with a format number, so the app can recognise a newer format later. A transaction holds `amount`, `type`, `categoryId`, `note`, `date`, `localId`, `createdAt`, `changedAt`; a category holds `emoji`, `name`, `type`, `budget` |
 | After decrypting | every value is checked as strictly as in a backup, because it comes from another phone. One damaged record is skipped and reported, and never stops the sync |
 
-New libraries: the three `@noble` packages (licences checked in Phase 2). Known results from Phase 2 are kept as fixed test values, so a library update that changes a key makes a test fail. The word list needs its licence entry (PLAN.md 2.8).
+New libraries: the three `@noble` packages (licences checked in Phase 2). Known results from Phase 2 are kept as fixed test values, so a library update that changes a key makes a test fail. The word list carries its licence and source in its file (PLAN.md 2.8).
 
 ## 6. Backup format 2
 
@@ -185,3 +185,11 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 **3.3, code for the new tables (2026-12-26).** One file per table in `database/repositories/`.
 - An outbox entry is removed only if it is still the same one that was sent (`remoteId` and `queuedAt`). A change made while the first was being sent stays in the list. The time always moves forward, also when the clock of the phone is set back.
 - `householdRepository.forget()` is what "Reset all data" and leaving need: it empties the six tables and every `remoteId`, and leaves the person's own rows as they were.
+
+**3.4, encryption and secure storage (2026-12-26).** `services/household/`: `encryption.ts`, `keys.ts`, `wordList.ts`, `records.ts`, `secrets.ts`.
+- Keys, check code and an encrypted text are the same as those made with the Phase 2 file. These values are fixed in the tests.
+- Two texts that cannot be read are told apart: written by a **newer** version of the app, or **damaged**. A text is refused if a single byte, the key, the person or the id is different.
+- A transaction or category that is too long for the security rules is refused before sending (`RecordTooLongError`). A note may have about 5,700 plain characters.
+- **Known limit:** Firebase could hand out an older version of the same transaction, because an old text is still genuine. Encryption alone cannot notice that.
+- Secure storage has four fixed names, so that "Reset all data" can delete all of them. Phase 4 has to keep the whole sign-in under `household_session`.
+- Jest translates the `@noble` libraries, because they come only as ES modules.

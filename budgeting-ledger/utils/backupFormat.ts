@@ -6,11 +6,11 @@
  * file in tests/support/fixtures. Files of every released version must import for ever.
  */
 
+import { isAmount, isDate, isEntryType, isId, isObject, isTextOrNull, type EntryType, type Json } from './validators';
+
 export const BACKUP_APP = 'budgeting-ledger';
 export const CURRENT_FORMAT_VERSION = 1;
 export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
-
-type EntryType = 'income' | 'expense';
 
 export interface BackupCategory {
   id: number;
@@ -101,34 +101,6 @@ class Rejected extends Error {
 }
 
 const invalid = (detail: string) => new Rejected('invalid-data', detail);
-
-type Json = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Json =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
-
-const isAmount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0;
-
-const isEntryType = (value: unknown): value is EntryType => value === 'income' || value === 'expense';
-
-const isTextOrNull = (value: unknown): value is string | null => value === null || typeof value === 'string';
-
-const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2})))?$/;
-
-/** 'YYYY-MM-DD' or a full ISO date-time with Z or an offset, and a day and time that exist. */
-const isDate = (value: unknown): value is string => {
-  const match = typeof value === 'string' ? DATE.exec(value) : null;
-  if (!match) return false;
-  const [year, month, day, hour, minute, second, offsetHour, offsetMinute] = match
-    .slice(1)
-    .map((part) => Number(part ?? 0));
-  // Date.UTC rolls an impossible day over into the next month, so the day of the month changes.
-  const real = month >= 1 && month <= 12 && new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day;
-  return real && hour < 24 && minute < 60 && second < 60 && offsetHour < 24 && offsetMinute < 60;
-};
 
 type Upgrade = (file: Json) => Json;
 

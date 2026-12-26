@@ -7,7 +7,8 @@
 // jest-expo's own Babel transform, plus a test-only plugin that makes dynamic import() work
 // (see tests/support/dynamicImportToRequire.js for why).
 const TRANSFORM_PATTERN = '\\.[jt]sx?$';
-const [babelJestPath, babelOptions] = require('jest-expo/jest-preset').transform[TRANSFORM_PATTERN];
+const { transform, transformIgnorePatterns } = require('jest-expo/jest-preset');
+const [babelJestPath, babelOptions] = transform[TRANSFORM_PATTERN];
 
 module.exports = {
   preset: 'jest-expo',
@@ -20,6 +21,8 @@ module.exports = {
       },
     ],
   },
+  // The encryption libraries come only as ES modules, which Jest cannot load untranslated.
+  transformIgnorePatterns: transformIgnorePatterns.map((pattern) => pattern.replace('(?!', '(?!@noble/|')),
   // Only files under tests/ are tests. tests/structure.test.ts fails if a test file sits anywhere else.
   testMatch: ['<rootDir>/tests/**/*.test.{ts,tsx}'],
   // Gesture Handler's own Jest mocks (native module, gesture components).

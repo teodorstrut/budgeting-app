@@ -63,6 +63,7 @@ budgeting-ledger/
 │   ├── sheetsCleanup.ts       One-time clean-up on phones that had Google Sheets sync
 │   └── repositories/          One raw-SQL file per table
 ├── services/                  Business logic layer — screens call these, never repositories
+│   └── household/             Sharing with a household: encryption, keys, secrets. No screen uses it before Phase 4
 ├── providers/ThemeProvider.tsx   React Context for light/dark theme, persisted to the settings table
 ├── theme/                      themes.ts (design tokens) + styles.ts (useSharedStyles hook)
 ├── types/                      theme.ts — shared TS interfaces
