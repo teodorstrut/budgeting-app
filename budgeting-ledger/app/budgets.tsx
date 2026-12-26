@@ -19,6 +19,7 @@ import { CalculatorKeypad } from '../components/ui/CalculatorKeypad';
 import { CategoryPickerModal } from '../components/ui/CategoryPickerModal';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
+import { HouseholdBanner } from '../components/household/HouseholdBanner';
 import { Header } from '../components/layout/Header';
 import { NavBar } from '../components/layout/NavBar';
 import { getCategoryAccentColor, getCategoryAccentBg } from '../utils/categoryColors';
@@ -156,6 +157,7 @@ export default function Budgets() {
           rightIconName="cog"
           onRightPress={() => router.push('/settings')}
         />
+        <HouseholdBanner />
 
         {/* Hero: Monthly Cap */}
         <View style={styles.heroSection}>

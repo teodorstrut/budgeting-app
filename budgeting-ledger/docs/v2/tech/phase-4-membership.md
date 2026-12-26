@@ -205,3 +205,9 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 **Step 4.6, done 2026-12-26.** The household screen (`HouseholdView.tsx`): requests with the check code, approve and decline, manager rights, showing the key, inviting again, and the view of a member. `lookFlow.ts` asks the cloud how things stand, each time the screen opens.
 - Somebody with a new phone keeps their role when approved again. Somebody who was removed comes back as an ordinary member.
 - The boards show "Joined 3 weeks ago". The cloud keeps only the time of the last change, so the screen shows the role alone for members, and the time only for people who left.
+
+**Step 4.7, done 2026-12-26.** Removing somebody, leaving, and what a phone does when it learns that sharing is over: removed, key reset, household ended, project gone. The app looks once after its start and shows one banner on Ledger, History, Reports and Budget.
+- The tests compare the person's own categories, budgets and transactions before and after, row for row.
+- The phone keeps the project's settings and the sign-in after the end, because the person may still want to delete their account. "Set up my own household" clears them.
+- A project that can't be found changes nothing by itself. Only the person ends the sharing then, because the reason could also be a mistake that the owner repairs.
+- Two banners that the boards do not have: somebody is waiting for the owner's answer, and "You're signed out".

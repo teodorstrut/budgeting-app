@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { ContinueSetup } from '../../components/household/OwnerSetup';
+import { FormerHousehold, LostHousehold } from '../../components/household/FormerHousehold';
 import { HouseholdView } from '../../components/household/HouseholdView';
 import { MemberSteps } from '../../components/household/MemberSteps';
 import { HouseholdScreen, Intro, Lead, Line, LinkButton, Section } from '../../components/household/parts';
@@ -69,7 +70,14 @@ export default function HouseholdHome() {
   if (household?.status === 'connected') {
     return (
       <HouseholdScreen>
-        <HouseholdView household={household} members={members} />
+        {household.lastError === 'not-found' ? <LostHousehold /> : <HouseholdView household={household} members={members} />}
+      </HouseholdScreen>
+    );
+  }
+  if (household && household.status !== 'restored') {
+    return (
+      <HouseholdScreen>
+        <FormerHousehold household={household} />
       </HouseholdScreen>
     );
   }

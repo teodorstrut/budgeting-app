@@ -74,3 +74,16 @@ export const stopSharing = async (
   householdChanges.setRequests(0);
   for (const secret of ['key', 'words', 'joiningKey'] as const) await householdSecrets.delete(secret);
 };
+
+/** Nothing about a household stays on this phone, the sign-in included. Nothing in the cloud changes. */
+export const forgetHousehold = async (): Promise<void> => {
+  // Without the internet, or if the project is gone, there is nothing to sign out from.
+  await openConnection().then((connection) => connection.signOut()).catch(() => {});
+  inTransaction(() => {
+    householdRepository.forget();
+    const { HOUSEHOLD_SETUP, HOUSEHOLD_UNFINISHED, HOUSEHOLD_NEWS } = SETTING_KEYS;
+    [HOUSEHOLD_SETUP, HOUSEHOLD_UNFINISHED, HOUSEHOLD_NEWS].forEach(settingsService.deleteSetting);
+  });
+  householdChanges.setRequests(0);
+  await householdSecrets.clear();
+};

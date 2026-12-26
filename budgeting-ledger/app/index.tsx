@@ -7,6 +7,7 @@ import { SummaryTile } from '../components/ui/SummaryTile';
 import { BudgetHealthWidget } from '../components/ui/BudgetHealthWidget';
 import { TransactionList } from '../components/data/TransactionList';
 import { Transaction } from '../database/repositories/transactionRepository';
+import { HouseholdBanner } from '../components/household/HouseholdBanner';
 import { Header } from '../components/layout/Header';
 import { NavBar } from '../components/layout/NavBar';
 import { AddTransactionButton } from '../components/layout/AddTransactionButton';
@@ -53,6 +54,7 @@ export default function Index() {
     <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Header title="Ledger" rightIconName="cog" onRightPress={() => router.push('/settings')} />
+        <HouseholdBanner />
 
         <Text style={[styles.currentBalanceLabel, { color: theme.colors.outline }]}>{monthLabel} Balance</Text>
 

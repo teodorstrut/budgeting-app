@@ -63,6 +63,18 @@ export default function RootLayout() {
       });
   }, []);
 
+  useEffect(() => {
+    if (!dbReady || Platform.OS === 'web') return;
+    // After the first screen is there. Without the internet, the next start or the household screen asks again.
+    const look = async () => {
+      const { householdRepository } = await import('../database/repositories/householdRepository');
+      if (householdRepository.get()?.status !== 'connected') return;
+      const { lookAtHousehold } = await import('../services/household/flows');
+      await lookAtHousehold();
+    };
+    look().catch(() => {});
+  }, [dbReady]);
+
   if (dbError) {
     return (
       <View style={{ flex: 1, backgroundColor: "#fff", paddingTop: 48 }}>

@@ -2,5 +2,6 @@
 export * from './joinFlow';
 export * from './lookFlow';
 export * from './manageFlow';
+export { forgetHousehold } from './session';
 export { checkProject } from './setupCheck';
 export * from './setupFlow';
