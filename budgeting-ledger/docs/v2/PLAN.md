@@ -1,6 +1,11 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.6, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Next is Phase 3. Google Sheets sync is removed before it starts (owner, 2026-12-26).
+Status: draft 0.7, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Next is Phase 3. Google Sheets sync is removed before it starts (owner, 2026-12-26).
+
+Changes since draft 0.6, decided by the owner on 2026-12-26 (the simplest way that works):
+- On a new phone, the person's **own shared transactions come back editable**, with or without a backup (section 2.5). This replaces "read-only" from 2026-12-01.
+- **No import while the phone is in a household.** The person presses "Reset all data", imports, and signs in again as on a new phone (section 2.9). The reset clears the phone only, never the cloud.
+- Corrections from the Phase 3 analysis ([tech/phase-3-data-layer.md](./tech/phase-3-data-layer.md), section 3): how restored transactions are recognised, which clock decides, and how the update is tested.
 
 Changes since draft 0.5:
 - **Google Sheets sync is removed now, before Phase 3**, instead of after the household release (owner, 2026-12-26; section 2.11). The CSV export stays a follow-up.
@@ -31,7 +36,7 @@ Changes since draft 0.1 (2026-11-29), all decided by the owner on 2026-12-01:
 - New **Phase 1: backup and restore** (full export and import of the app's data). The Firebase spike is now Phase 2, and every later phase moves up by one (Phases 0 to 8).
 - Household screens are ordinary features, merged to `main` phase by phase, with no gate. Every phase ends with something that can be tested end to end (section 4).
 - The owner can delete a leaver's shared transactions from the cloud, with a confirmation modal. They stay by default.
-- On a new phone, a member's own shared transactions come back from the cloud as read-only.
+- On a new phone, a member's own shared transactions come back from the cloud as read-only (replaced on 2026-12-26: they come back editable).
 - Tombstones are purged by each member, with a per-member watermark.
 - Key word list: EFF large list. Join requests require a verified email. One invite code carries the project settings and the key (replaced on 2026-12-26). The Household view includes income. One household per phone. Android only for release one.
 - Google Sheets stays through the household release and is removed in the follow-up, together with "From Other Users".
@@ -98,13 +103,15 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - Adding a transaction is unchanged. There is no Private or Shared label on the add screen. Sharing follows from whether the category is linked.
 - A transaction in a linked category is uploaded when it is added or changed, and withdrawn when it is deleted, moved to an unlinked category, or its category is unlinked.
 - Other members' transactions are stored in their own table, never in the person's own table, and shown with the author's name (email as fallback).
-- **New phone or reinstall without a backup** (with one, see section 2.9): after signing in and getting the key, the person's own shared transactions come back from the cloud as **read-only** "my shared transactions" (stored with the other members' transactions, under the person's own uid). They count under All and show in Mine, labelled, but cannot be edited or deleted. Private transactions were never in the cloud and are lost. The full file export of Phase 1 is how a person protects those. (decided 2026-12-01; showing them in Mine is *assumed*)
+- **New phone or reinstall without a backup** (with one, see section 2.9): after signing in and getting the key, the person's own shared transactions come back from the cloud as **ordinary, editable transactions**, in the person's own table. (decided 2026-12-26, replaces "read-only" of 2026-12-01: the way back into the own table is needed after a backup anyway, so this is less to build, and the next backup contains them) Private transactions were never in the cloud and are lost. A backup is how a person protects those.
+  - The categories they belong to come back too, already linked. After restoring a backup made before sharing, the matching screen comes first, and only what is still missing is created. (*assumed*, settled in Phase 6)
+  - The old phone should not be used any more: two phones that edit the same person's transactions can drift apart. How the app says so is settled in Phase 4.
 - Views are **Mine** (everything of mine, shared or private) and **All**, also called the Household view in this plan: everyone's transactions in linked categories, plus the person's own private ones. The switch is the app's existing small pill group (as the Mine / All one on History today), not a wide tab bar. **Ledger and Reports open on All** when the person is in a household, with the pill in the header to switch to Mine (only their own contribution); the pill replaces the Mine / All toggle that sits above Recent Transactions on Ledger today. History keeps its existing Mine / All pill where it is. (decided 2026-12-01) The label is **"Mine / All" on every screen**, not "Household". (decided 2026-12-26) **All means the same on Ledger, Reports and History: it includes the person's own private transactions.** (decided 2026-12-26; replaces "private transactions are left out on Ledger and Reports")
   - Private transactions still never leave the phone. Nobody else sees them or their effect.
   - Consequence: the balance, income, expense and report totals under All can differ between two members, because each one adds their own private transactions. The numbers of a household category (spending, cap, who spent what) are the same for everyone.
   - A private category that has its own budget also shows in Budget Health under All, marked as private. (*assumed*)
   - With nothing linked yet, All shows the person's own money and offers to link categories, instead of an empty screen.
-- **Other people's transactions are visibly read-only.** Each one shows a lock next to the author's name, and the lists carry a one-line legend. Tapping one opens the normal transaction details screen in a read-only form: same fields, nothing editable, no Save or Delete, a "Read-only" mark and "Added by <name>". The same applies to the person's own restored transactions after a new phone. (decided 2026-12-01)
+- **Other people's transactions are visibly read-only.** Each one shows a lock next to the author's name, and the lists carry a one-line legend. Tapping one opens the normal transaction details screen in a read-only form: same fields, nothing editable, no Save or Delete, a "Read-only" mark and "Added by <name>". (decided 2026-12-01) The person's own transactions are never read-only. (decided 2026-12-26)
 - The Household view shows **both expense and income categories**, with the existing Expense/Income toggle. The household budget for an expense category is compared with everyone's spending in it for the period. (decided 2026-12-01)
 
 ### 2.6 Sync
@@ -153,11 +160,13 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 - Import **replaces everything**, all or nothing, behind a confirmation. The file is validated first (version, structure, every transaction points to a category, amounts and dates valid); the load then runs in one database transaction, so a bad file changes nothing.
 - The export holds every row on the phone. (Until Google Sheets sync was removed, other people's rows from the Sheet were left out.)
 - When household data arrives (Phase 3), the format version is raised, files made by older versions must still import (a test checks it), and the household links (`remoteId`) and project settings become part of the file (next bullet).
-- **A backup is the main way to a new phone.** (decided 2026-12-26) The person imports their backup, signs in again, gets the key (section 2.8), and the rest comes from the cloud. It is better than signing in alone (section 2.5), because their own transactions come back editable and private ones come back too. The details below were part of the suggestion the owner agreed to; Phase 3 settles how they are built.
+- **A backup is the main way to a new phone.** (decided 2026-12-26) The person imports their backup, signs in again, gets the key (section 2.8), and the rest comes from the cloud. It is better than signing in alone (section 2.5), because private transactions come back too. The details below were part of the suggestion the owner agreed to; Phase 3 settles how they are built.
   - The file then also holds the Firebase project settings, the category links and the cloud ids of shared transactions. Without the ids the same transaction would appear twice. It never holds the household key, a password or a session, because it is not encrypted.
-  - Shared transactions added after the backup was made are in the cloud but not in the file. They are added back as ordinary, editable transactions, matched by cloud id. If both sides have a transaction, the newer change wins.
+  - Shared transactions added after the backup was made are in the cloud but not in the file. They are added back as ordinary, editable transactions, matched by cloud id. A backup made before sharing has no cloud ids, so a transaction is then recognised by its number on the phone and its creation time, which the encrypted part in the cloud also holds. If both sides have a transaction, the newer change wins, by the phone's own time of the change, not by the time it reached the cloud.
   - A restore never deletes a transaction that is in the file. The cloud marks a deleted transaction and one that was only made private in the same way, so acting on that mark could delete a private transaction. The price: a transaction deleted after the backup comes back.
   - Private transactions added after the backup was made are lost, as today.
+  - **While the phone is in a household, the app refuses an import** and says what to do: "Reset all data" in Settings, import, then sign in again as on a new phone. (decided 2026-12-26) This is one rule for every backup, also one made in the same household. (*assumed*)
+  - **"Reset all data" on a phone in a household** clears the phone: its data, the link to the household, the key and the session. Nothing in the cloud changes and the person stays a member, so it also works for the owner, who cannot leave. The confirmation says that transactions not in a backup, and changes not sent yet, are lost, and it reminds the owner that the six words are needed to come back. (decided 2026-12-26; the texts are settled in Phase 4)
   - **Without a backup:** open the invite or paste the project settings first, then sign in, because a new phone does not know which project to use. (decided 2026-12-26)
 
 ### 2.10 Rollout
@@ -219,7 +228,7 @@ The setup sends the owner to the Firebase website and takes about 15 minutes, so
 | Mockup | Screens | Built in |
 |---|---|---|
 | Backup and restore | Backup and restore, Export saved, Import: check the file, Import: file rejected | Phase 1 |
-| Household views | Ledger Household view, Reports Household income, History All view with read-only rows, History restored on a new phone, read-only transaction details | Phase 7 (restored view: Phase 6) |
+| Household views | Ledger Household view, Reports Household income, History All view with read-only rows, read-only transaction details ("History restored on a new phone" is drawn but no longer needed, 2026-12-26) | Phase 7 |
 | Sync problems and empty states | Sync problem banner, Banner messages, Empty: nothing shared yet, Empty: nothing linked yet, Empty: no one else yet | Phases 6 and 7 (empty states: Phase 5 and 7) |
 | Members leaving or removed | Owner: a member left, Delete their shared transactions, Member: removed notice | Phase 4 |
 
@@ -338,11 +347,11 @@ Scope:
 - Repositories and services for household, members, household categories, household transactions, cursors.
 - The crypto module and a `SyncTransport` abstraction with a Firestore implementation and an in-memory fake used by tests.
 - Settings keys and secure storage wrappers for the key and the session.
-- The backup format raised to the next version, with the household decision from section 2.9, including the rules for restoring next to cloud data.
+- The backup format raised to the next version, with the household decision from section 2.9, including the rules for restoring next to cloud data, and no import while in a household.
 
-End-to-end slice: a Maestro flow that opens the app on a v1 database file (from the Phase 1 export) and finds all data intact.
+End-to-end slice: a flow that installs the app as it was before Phase 3, enters data, installs the new app over it and finds all data intact. (A database file cannot be copied in, because it is encrypted per phone.)
 
-Exit criteria: a v1 database file opens and keeps all data; a v1 backup file still imports; Phase 0 suite green; new modules covered by tests.
+Exit criteria: updating the app keeps all data; a v1 backup file still imports; Phase 0 suite green; new modules covered by tests.
 
 Technical analysis: `docs/v2/tech/phase-3-data-layer.md`.
 
@@ -379,7 +388,7 @@ Technical analysis: `docs/v2/tech/phase-5-categories-linking.md`.
 ### Phase 6: transaction sync
 Goal: shared spending flows both ways.
 
-Scope: push on change with debouncing; withdraw on delete, recategorise and unlink; backfill when linking, in chunks; pull by member and cursor; per-member tombstones, watermarks and full re-read; the `household_transactions` cache; restoring a member's own shared transactions on a new phone as read-only; what leaves and what stays when a member leaves, and the owner's deletion of a leaver's data on other phones; one banner for sync problems; retry with back-off.
+Scope: push on change with debouncing; withdraw on delete, recategorise and unlink; backfill when linking, in chunks; pull by member and cursor; per-member tombstones, watermarks and full re-read; the `household_transactions` cache; bringing a member's own shared transactions back on a new phone, editable; what leaves and what stays when a member leaves, and the owner's deletion of a leaver's data on other phones; one banner for sync problems; retry with back-off.
 
 End-to-end slice: two-party scenarios against the test-only Firebase project (the app plus the scripted member): add, edit, delete, link, unlink, remove, offline and back, new phone.
 

@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.2, 2026-12-26 (Google Sheets sync is removed before this phase, so 3.1 and the tests get simpler). Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). **No code is written yet.** Two questions for the owner are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. **No code is written yet.** The owner's answers are in section 9, and PLAN.md and SCHEMA.md follow this document (step 3.1 is done). Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -115,12 +115,10 @@ What a restore does:
 | The backup | The phone | Result |
 |---|---|---|
 | no household | no household | as today |
-| household A | no household | restored, and household A is remembered. The person signs in and gets the key (Phase 4) |
-| household A | household A, same account | restored. The missing newer shared transactions come from the cloud (Phase 6) |
-| no household | household A | question Q2 |
-| household B, or another account | household A | refused before anything changes: "Leave the household first" (*assumed*) |
+| household A | no household | restored, and household A is remembered. The person signs in and gets the key (Phase 4). Newer shared transactions come from the cloud (Phase 6) |
+| any | in a household | refused before anything changes. The message says: "Reset all data", import, then sign in again (Q2) |
 
-A restore empties `household_outbox`, the bookmarks and the copies of other people's transactions. They are read again from the cloud.
+Because an import never meets a live household, it does not have to clean up `household_outbox`, the bookmarks or other people's transactions. "Reset all data" does that: it empties every household table and deletes the household secrets from secure storage. Phase 3 builds this part of the reset, Phase 4 its texts.
 
 The comparison between restored and cloud transactions is written and tested in Phase 3 as a pure function. Phase 6 connects it.
 
@@ -157,14 +155,20 @@ Suggested pull requests: 3.1 to 3.5 with 3.8 (the data on the phone), then 3.6 a
 | A mistake shows only once a household exists | Nothing uses the new tables before Phase 4. The hand-calculated totals of Phase 0 stay the reference |
 | The old app cannot be built on GitHub some day | Its result is kept in the cache and can be rebuilt from the fixed commit. If that stops working, the step becomes a manual check **(validate)** |
 
-## 9. Questions for the owner
+## 9. The owner's answers (2026-12-26)
 
-**Q1. Should your own shared transactions always come back editable on a new phone?**
-Today's decision: with a backup they come back editable, without one only to look at (2026-12-01). The read-only case needs its own labels, its own rules and its own place, and those transactions would also be missing from the next backup.
-*Recommendation: yes, always editable.* They are the person's own, and the cloud holds everything needed (3.2, 3.3). It is also less to build. The private ones are still lost without a backup.
+The owner asked for the simplest version with the least to build.
 
-**Q2. What happens when somebody in a household restores a backup that knows nothing about it?**
-For example a file made with today's app.
-*Recommendation: the phone stays in the household, and nothing is deleted from the cloud.* All categories are private after the restore, and the app offers the matching screen again. Once a category is linked, its transactions are recognised (3.2), so nothing appears twice. The alternative is to refuse the restore until the person has left the household. That is simpler, but it blocks somebody who needs their data back.
+**Q1. Own shared transactions on a new phone: always editable**, with or without a backup. This replaces "read-only without a backup" (2026-12-01).
+- They go into `transactions`, like any other own transaction, so editing, deleting and backups work unchanged.
+- It is less to build: that way is needed anyway for transactions shared after the last backup. Read-only would have needed its own place, labels and rules.
+- Their categories come back linked. After restoring a backup made before sharing, the matching screen comes first (*assumed*, Phase 6).
 
-Settled in their own phase: what "Reset database" in Settings does for somebody in a household (Phase 4), and the message for a note that is too long (Phase 6).
+**Q2. No import while the phone is in a household.** The person presses "Reset all data", imports, and signs in again as on a new phone.
+- No new screen or button: one message, and a reset that also clears the household from the phone.
+- The cloud does not change and the person stays a member, so it works for the owner too, who cannot leave.
+- After signing in again the restored transactions are recognised (3.2), so nothing appears twice.
+- One rule for every backup, also one from the same household (*assumed*: less to build and to explain).
+- The price: transactions that are not in the backup and were never shared are lost, as with every import. The owner needs the six words again.
+
+Settled in their own phase: the texts of the reset (Phase 4), how the app says that the old phone should no longer be used (Phase 4), and the message for a note that is too long (Phase 6).
