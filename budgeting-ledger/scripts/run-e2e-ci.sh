@@ -38,6 +38,22 @@ settle_app() {
   sleep 3
 }
 
+# On a slow runner a system app can hang while the emulator settles ("Pixel Launcher isn't responding").
+# Android then shows a dialog over whatever is open, it stays until someone answers, and every flow fails.
+# The setting stops new dialogs: Android just restarts the app that hangs. It does not remove a dialog that
+# is already there, so the package it names is stopped. Never the app under test: if that hangs, the flow
+# must fail.
+adb shell settings put global hide_error_dialogs 1 || echo "::warning::could not turn off system error dialogs"
+dismiss_system_dialogs() {
+  local package
+  for package in $(adb shell dumpsys window windows | tr -d '\r' |
+    sed -nE 's/.*Application (Not Responding|Error): ([A-Za-z0-9_.]+).*/\2/p' | sort -u); do
+    [ "$package" = "$APP_ID" ] && continue
+    echo "Closing the system dialog about $package"
+    adb shell am force-stop "$package"
+  done
+}
+
 failed=()
 flaky=()
 
@@ -47,6 +63,7 @@ for flow in "${flows[@]}"; do
   for attempt in 1 2; do
     echo "::group::$name (attempt $attempt)"
     settle_app
+    dismiss_system_dialogs
     if maestro test "$flow" \
       --format junit --output "$REPORT/$name.xml" \
       --debug-output "$REPORT/debug/$name-attempt$attempt" --flatten-debug-output; then

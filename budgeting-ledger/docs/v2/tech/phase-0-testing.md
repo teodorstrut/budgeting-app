@@ -548,6 +548,7 @@ This replaces the single `e2e` job described above. Before: about 31 minutes for
 - **`e2e`** is now a short job that is green only if all groups are. It keeps the name of the required check. It always runs on a pull request, because GitHub counts a skipped required check as passed.
 - **Gradle cache:** it never hit before, because only pull requests saved it and GitHub does not share the caches of one pull request with another. Now `main` saves it, every pull request reads it, and `--build-cache` reuses compiled libraries. The first pull request after this change still builds cold.
 - **Launch race fixed.** Flows sometimes hung on the splash screen for 60 seconds (pull request #21: `10-persistence` twice, `09-month-start-day` once). Clearing the data of an open app makes Android remove its task and, one second later, kill whatever process the app has by then; Maestro relaunches after about 0.9 seconds, so the new process was sometimes the one killed. `scripts/run-e2e-ci.sh` now clears the app and waits 3 seconds before each attempt.
+- **System dialogs.** On pull request #23 a "Pixel Launcher isn't responding" dialog covered the app and failed every flow of a group, retries included, although the app itself had started normally. The script now turns such dialogs off and closes one that is already open, except for the app under test, whose own hang must still fail the flow. Reproduced and checked on the local emulator.
 
 ### First run on GitHub: one test failed that had passed locally (2026-11-30)
 
