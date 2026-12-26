@@ -185,6 +185,17 @@ describe('replaceAll', () => {
     expect(snapshotDb().budgets).toEqual([{ categoryId: category, amount: 9 }]);
   });
 
+  it('sets the counters back when the old data had higher ids', () => {
+    populate(); // transactions up to 41, categories up to 8
+    const file = makeFile({
+      categories: [{ id: 1, emoji: null, name: 'Only', type: 'expense' }],
+      budgets: [],
+      transactions: [{ ...makeFile().transactions[0], id: 2, categoryId: 1 }],
+    });
+    backupRepository.replaceAll(file);
+    expect([makeCategory(), makeTransaction()]).toEqual([2, 3]);
+  });
+
   it('takes the write lock before it touches anything', () => {
     const fault = injectFault(() => false);
     backupRepository.replaceAll(makeFile());

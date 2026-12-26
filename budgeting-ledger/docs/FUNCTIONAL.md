@@ -17,7 +17,8 @@ A free, personal budget tracker for iOS and Android. Data lives on-device by def
 | Budget Health | `app/budget-health.tsx` | Detailed budget-vs-actual per category, with progress bars |
 | Reports | `app/reports.tsx` | Donut chart, "All Categories" list, and bar chart trend — all driven by one Expense/Income toggle; tap a category to drill into its transactions for the period |
 | Manage Categories | `app/manage-categories.tsx` | Create/edit/delete categories (emoji + name + income/expense); adopt categories shared by other users |
-| Settings | `app/settings.tsx` | Theme (light/dark), month-start-day configuration, links to category management and sync settings |
+| Settings | `app/settings.tsx` | Theme (light/dark), month-start-day configuration, links to category management, backup and sync settings |
+| Backup and Restore | `app/backup.tsx` | Save all own data to one file, or replace everything on the phone with such a file (Android) |
 | Sync Settings | `app/sync-settings.tsx` | Connect/disconnect Google account, choose spreadsheet + tab for transaction sync and for category/budget sync, manual "Sync Now", sync status |
 | Bill Splitter | `app/bill-splitter.tsx` | Split one bill across multiple categories by percentage or amount, saving each split as its own transaction |
 | OAuth redirect | `app/oauthredirect.tsx` | Landing route for the Google sign-in redirect; not user-facing |
@@ -45,6 +46,16 @@ Tapping a category in "All Categories" opens a slide-up modal listing every tran
 
 Lets a user divide one purchase (e.g. a shared grocery run) across multiple categories, either by percentage or by exact amount per slice, then commits each slice as its own transaction.
 
+### Backup and restore
+
+Settings > Backup and Restore writes everything the person has on the phone (categories, budgets, transactions, month start day, theme) to one file in a folder they choose, and can read such a file back.
+
+- The file is plain JSON and **not protected**: the screen says so, and advises to keep it private and delete it when it is no longer needed.
+- **Only the person's own data** is exported. Read-only transactions of other people (from Google Sheets) are left out, and the screen says how many. Google Sheets settings are never in the file.
+- Import checks the whole file first and shows it next to what is on the phone. After "Replace everything" the phone holds exactly what is in the file; there is no merging. If anything is wrong, nothing is changed and the screen says why.
+- The Google Sheets connection survives a restore; the next sync is a full one.
+- There are no options, no partial or automatic backups and no password, on purpose.
+
 ### Google Sheets sync (optional)
 
 A user can connect a Google account (OAuth) and pick a spreadsheet + tab to back up their transactions to, and separately, a spreadsheet + tab to sync categories/budgets. Sync can be run manually or happens automatically once per day in the background. This is a backup/sharing mechanism, not a login system — the app itself has no accounts.
@@ -57,6 +68,24 @@ There's no real multi-user auth. Instead, each install has a random per-device i
 - Foreign categories show up in a "From Other Users" section in Manage Categories; a user can **Adopt** one to make it their own going forward (matched to an existing category of theirs by emoji + case-insensitive name, if one exists, otherwise created as a new owned copy).
 - Category/budget sync deduplicates rows across users by emoji + case-insensitive name — if both users have "Groceries" with the same emoji, it's treated as one row in the sheet. Where both users have set a budget for the same (deduplicated) category, the higher amount wins on import.
 - Deletions are respected: a transaction deleted on one device is marked deleted in the sheet and removed from the other device on its next sync, rather than reappearing.
+
+## Baseline totals
+
+Reference numbers for the test data in `tests/support/fixtures/baseline.ts` (40 transactions, December 2023 to March 2024), calculated by hand and checked against the app by `tests/services/baseline.test.ts`. They must stay the same in every version.
+
+| Month starts on | Period | Income | Expenses | Balance |
+|---|---|---|---|---|
+| 1 | 1 to 31 December 2023 | 3,020.00 | 1,213.25 | 1,806.75 |
+| 1 | 1 to 31 January 2024 | 3,000.00 | 1,231.00 | 1,769.00 |
+| 1 | 1 to 29 February 2024 | 3,145.50 | 1,286.15 | 1,859.35 |
+| 1 | 1 to 31 March 2024 | 3,350.00 | 1,611.50 | 1,738.50 |
+| 15 | 15 November to 14 December 2023 | 3,000.00 | 985.70 | 2,014.30 |
+| 15 | 15 December 2023 to 14 January 2024 | 3,020.00 | 1,230.55 | 1,789.45 |
+| 15 | 15 January to 14 February 2024 | 3,100.00 | 1,271.80 | 1,828.20 |
+| 15 | 15 February to 14 March 2024 | 3,145.50 | 1,592.35 | 1,553.15 |
+| 15 | 15 March to 14 April 2024 | 250.00 | 261.50 | -11.50 |
+
+Both views add up to 12,515.50 in and 5,341.90 out. The totals per category are in the fixture.
 
 ## Screens NOT present
 

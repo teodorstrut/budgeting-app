@@ -30,6 +30,7 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 | `budgetRepository.ts` | `Budget` | `upsert` (`INSERT OR REPLACE`), `getAll`, `getByCategory`, `delete`, `deleteAll` |
 | `syncConfigRepository.ts` | — | `getGoogleConfig`, `upsertGoogleConfig`, `setGoogleStatus` |
 | `syncDeletionRepository.ts` | — | `recordTransactionDeletion` (upsert via `ON CONFLICT`), `getDeletedSince`, `purgeOldTombstones` |
+| `backupRepository.ts` | `BackupSnapshot` | `readSnapshot` (own rows only), `getCurrent`, `replaceAll` (all or nothing; throws `DatabaseBusyError` when another transaction is open) |
 
 `getExpenseTotalForDateRange` and `getCategoryTotalsForDateRange` both default their `type` param to `'expense'` but accept `'income'` too — despite the former's name, both are used to power expense *or* income aggregates (see Reports in [FUNCTIONAL.md](./FUNCTIONAL.md)).
 
@@ -43,6 +44,8 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 | `syncService.ts` | Google OAuth token lifecycle, Sheets API calls, transaction sync orchestration (full + incremental), foreign-row pull/merge |
 | `autoSyncService.ts` | Background task registration, once-per-day guard, `AppState` foreground trigger |
 | `categorySyncService.ts` | Export/import of categories + budgets to a dedicated Sheets tab |
+| `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` |
+| `backupFiles.ts` | `saveBackupFile` (folder dialog, write, read back), `pickBackupFile` (file dialog, size limit, strict UTF-8) |
 | `googleSheetsUtils.ts` | Shared HTTP helpers used by both sync services: `authorizedFetch`, `parseErrorMessage`, `sanitizeForSheets` |
 
 **Models** (TypeScript interfaces):

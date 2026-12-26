@@ -46,22 +46,30 @@ const walk = (dir, out = []) => {
 };
 
 // ---- the testIDs that exist in the app source ----------------------------------------------------
+const PREFIX = '${testIDPrefix}';
 const collectTestIds = () => {
   const patterns = [];
+  const prefixes = [];
   const scan = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) scan(full);
       else if (/\.tsx?$/.test(entry.name)) {
         const source = fs.readFileSync(full, 'utf8');
-        for (const m of source.matchAll(/testID=(?:"([^"]+)"|\{`([^`]+)`\}|\{'([^']+)'\})/g)) {
+        // valueTestID and the like too: a component that hands an id on
+        for (const m of source.matchAll(/\b\w*[tT]estID=(?:"([^"]+)"|\{`([^`]+)`\}|\{'([^']+)'\})/g)) {
           patterns.push(m[1] ?? m[2] ?? m[3]);
         }
+        for (const m of source.matchAll(/testIDPrefix(?:=| = )["']([^"']+)["']/g)) prefixes.push(m[1]);
       }
     }
   };
   ['app', 'components'].forEach((dir) => scan(path.join(ROOT, dir)));
-  return patterns;
+  // ToggleButtonGroup builds its ids as "${testIDPrefix}-${value}". Taken literally that is "anything,
+  // hyphen, anything" and would accept every typo, so it becomes one pattern per prefix in use.
+  return patterns.flatMap((pattern) =>
+    pattern.startsWith(PREFIX) ? [...new Set(prefixes)].map((prefix) => prefix + pattern.slice(PREFIX.length)) : [pattern]
+  );
 };
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -70,6 +78,9 @@ const toRegex = (pattern) =>
   new RegExp('^' + pattern.split(/\$\{[^}]*\}/).map(escapeRegex).join('.+') + '$');
 
 const testIdPatterns = collectTestIds();
+for (const pattern of testIdPatterns) {
+  if (pattern.startsWith('${')) fail(__filename, `testID '${pattern}' starts with a variable, so this check would accept almost any id`);
+}
 const testIdRegexes = testIdPatterns.map(toRegex);
 
 const idExists = (id) => {

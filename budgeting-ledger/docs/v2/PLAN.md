@@ -1,6 +1,6 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.2, 2026-12-01. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3); next: the owner reviews them, then Phase 1.
+Status: draft 0.2, 2026-12-01. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); no household code exists yet. The undrawn screens are drawn (section 3). Phase 1 is built and tested (steps 1.0 to 1.7, 2026-12-26, see `tech/phase-1-backup.md` 12); left: the owner's own export and restore (step 1.8).
 
 Changes since draft 0.1 (2026-11-29), all decided by the owner on 2026-12-01:
 - New **Phase 1: backup and restore** (full export and import of the app's data). The Firebase spike is now Phase 2, and every later phase moves up by one (Phases 0 to 8).

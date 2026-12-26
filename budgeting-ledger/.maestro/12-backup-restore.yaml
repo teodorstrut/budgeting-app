@@ -1,0 +1,135 @@
+appId: com.teodorstrut.budgetingledger
+---
+# Export everything to a file, erase the app's data, and get it back from the file, through Android's
+# own folder and file dialogs. The dialogs belong to the system, so their buttons are found by text.
+# Findings behind these steps: docs/v2/tech/phase-1-backup.md 12.2.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 60000
+
+# ---- something to back up: one transaction, start day 15, light theme ----
+- runFlow:
+    file: subflows/add-transaction.yaml
+    env:
+      TYPE: expense
+      AMOUNT: "12.50"
+      CATEGORY: Groceries
+      NOTE: Back me up
+- tapOn:
+    id: header-right
+- tapOn:
+    id: theme-toggle-light
+- tapOn:
+    id: month-start-15
+
+# ---- export ----
+- scrollUntilVisible:
+    element:
+      id: settings-backup
+- tapOn:
+    id: settings-backup
+- tapOn:
+    id: backup-export
+- tapOn: '(?i)use this folder'
+- tapOn: '(?i)allow'
+- extendedWaitUntil:
+    visible: Backup saved
+    timeout: 20000
+- assertVisible:
+    id: backup-file-name
+    text: 'budgeting-ledger-backup-.*\.json'
+- scrollUntilVisible:
+    element:
+      id: backup-done
+- tapOn:
+    id: backup-done
+- tapOn:
+    id: header-back
+
+# ---- erase the data and choose other settings ----
+- scrollUntilVisible:
+    element:
+      id: settings-reset
+- tapOn:
+    id: settings-reset
+- tapOn: '(?i)reset'
+- extendedWaitUntil:
+    visible: Database reset successfully.
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: theme-toggle-dark
+    direction: UP
+- tapOn:
+    id: theme-toggle-dark
+- tapOn:
+    id: month-start-1
+# The header scrolls away with the page.
+- scrollUntilVisible:
+    element:
+      id: header-back
+    direction: UP
+- tapOn:
+    id: header-back
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 30000
+- assertVisible:
+    id: expenses-value
+    text: '\$0\.00'
+- assertNotVisible: Back me up
+
+# ---- choose the file, then cancel: nothing changes ----
+- tapOn:
+    id: header-right
+- scrollUntilVisible:
+    element:
+      id: settings-backup
+- tapOn:
+    id: settings-backup
+- tapOn:
+    id: backup-import
+- tapOn: 'budgeting-ledger-backup-.*'
+- scrollUntilVisible:
+    element:
+      id: backup-cancel
+- tapOn:
+    id: backup-cancel
+- assertVisible:
+    id: backup-import
+
+# ---- import ----
+- tapOn:
+    id: backup-import
+- tapOn: 'budgeting-ledger-backup-.*'
+- scrollUntilVisible:
+    element:
+      id: backup-confirm
+- tapOn:
+    id: backup-confirm
+- extendedWaitUntil:
+    visible: 'Restored: 1 transaction, 5 categories, 0 budgets\.'
+    timeout: 20000
+- tapOn: '(?i)ok'
+
+# ---- everything is back, on a fresh Ledger ----
+- extendedWaitUntil:
+    visible:
+      id: balance-value
+    timeout: 30000
+- assertVisible:
+    id: expenses-value
+    text: '\$12\.50'
+- assertVisible: Back me up
+- tapOn:
+    id: header-right
+- assertVisible:
+    id: theme-toggle-light
+    selected: true
+- assertVisible:
+    id: month-start-15
+    selected: true
