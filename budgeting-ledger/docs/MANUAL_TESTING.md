@@ -63,6 +63,17 @@ There is no automated test suite or CI in this repo (see [TECHNICAL.md § Securi
 - Toggle theme light/dark and confirm it persists across an app restart.
 - Change month-start-day (including the boundary values 1 and 28) and confirm Dashboard, History, Reports, Budgets, and Budget Health all re-anchor to the new period definition.
 
+## Backup and restore (`app/backup.tsx`)
+
+The whole round trip runs automatically (`.maestro/12-backup-restore.yaml`, Android 14). By hand, check what that cannot cover:
+
+- On a real phone: Settings > Backup and Restore > Export, choose a folder, and find the file with the phone's own file app. Android does not allow Downloads or the top folder.
+- Export twice on one day: the second file gets " (1)" and the screen shows that name.
+- Save to and import from Google Drive or a USB cable copy, if you use them.
+- Import on a second install and compare the totals of Dashboard, History, Reports, Budgets, the category list and Settings with the first phone.
+- Cancel each dialog with the Back button: no message appears and nothing changes.
+- In both themes, with a large system font: all texts and both buttons of the comparison are readable.
+
 ## Sync Settings (`app/sync-settings.tsx`)
 
 - Connect a Google account, pick a spreadsheet + tab for transaction sync, pick one separately for category/budget sync, run "Sync Now" manually, then disconnect.

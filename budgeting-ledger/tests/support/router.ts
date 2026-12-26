@@ -20,6 +20,8 @@ export const router = {
   navigate: jest.fn(),
   setParams: jest.fn(),
   canGoBack: jest.fn(() => true),
+  canDismiss: jest.fn(() => true),
+  dismissAll: jest.fn(),
 };
 
 let searchParams: Record<string, string | string[] | undefined> = {};

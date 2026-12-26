@@ -1,6 +1,6 @@
 # Phase 1 technical analysis: backup and restore
 
-Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. Step 1.0 (package update) is done, see 12.1; no backup code has been written. Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
+Status: draft 0.1, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 1 and section 2.9. Steps 1.0 to 1.7 are done, see section 12; what the work corrected in this document is listed in 12.3. Left: step 1.8 (owner). Every claim marked **(validate)** is something I could not confirm from here and that the first task of the phase must check. Decisions that need the owner are in section 11.
 
 ## 1. What Phase 1 delivers
 
@@ -17,7 +17,7 @@ It adds no option, no partial export, no merge, no encryption, no automatic or s
 | All SQL goes through a wrapper with four synchronous methods (`execSync`, `runSync`, `getAllSync`, `getFirstSync`). There is no transaction helper; the code uses manual `BEGIN` / `COMMIT` / `ROLLBACK` (`transactionService.deleteTransaction`, `budgetService.saveBudgets`) | `database/connection.ts`, `GOTCHAS.md` "Database" | Export and import use the same manual pattern. SQLite does not nest transactions, so neither may be called from inside another |
 | Five tables: `categories` (id, emoji, name, type, ownerKey, isAdopted), `transactions` (id, amount, type, categoryId, note, date, createdAt, updatedAt, ownerKey, isReadOnly), `budgets` (id, categoryId UNIQUE, amount), `settings` (key/value), `sync_deletions`, `sync_configs` | `database/schema.ts` | Export reads the first three and two settings keys. The other three are Sheets machinery |
 | `settings` holds the two preferences as text under the keys `monthStartDay` (1 to 28) and `theme` (`light` or `dark`; absent means "follow the system"), next to about a dozen Google Sheets keys, among them the random `googleSyncOwnerKey` | `constants/settings.ts`, `settingsService`, `ThemeProvider` | Settings are exported by **whitelist** (these two keys, nothing else), never by "everything except". A future settings key can then never leak into a backup by accident |
-| `ThemeProvider` keeps the theme in React state, read from the database once on mount. `useMonthAnchor`, `useCurrentMonthPeriod` and `app/settings.tsx` read `monthStartDay` into state on mount (some re-read on focus) | `providers/ThemeProvider.tsx`, `hooks/` | After an import the visible theme must be updated through `setColorScheme`, and the app must return to the home screen so screens re-read their data. A test checks both |
+| `ThemeProvider` keeps the theme in React state, read from the database once on mount. `useMonthAnchor`, `useCurrentMonthPeriod` and `app/settings.tsx` read `monthStartDay` into state on mount (some re-read on focus) | `providers/ThemeProvider.tsx`, `hooks/` | After an import the visible theme must be re-read through `reloadColorScheme` (12.3), and the app must return to the home screen so screens re-read their data. A test checks both |
 | Rows from the person's own phone have `ownerKey` NULL and `isReadOnly` 0. Rows pulled from the Google Sheet that belong to another `ownerKey` are stored with `isReadOnly` 1 and the other `ownerKey`; their categories have `ownerKey` set and `isAdopted` 0 until adopted | `transactionRepository.upsertForeignTransaction`, `categoryRepository.getOrCreateForeignCategory`, `syncService.pullForeignRowsFromSheet` | "Own rows only" (owner decision) means `isReadOnly = 0`. See the new-phone consequence in the next row |
 | **The `ownerKey` is a random UUID per install with no recovery.** On a new phone (or after reinstalling) all earlier rows of the same person come back from the Sheet as **read-only rows of another owner** | `GOTCHAS.md` "Sync", `settingsService.ensureSyncOwnerKey` | An export made on the new phone does **not** contain the history that arrived through Sheets, by the "own rows only" rule. This is the owner's own situation. See decision Q1 in section 11 |
 | `getOrCreateForeignCategory` attaches a foreign transaction to one of the person's own categories when name and emoji match | `GOTCHAS.md` "Sync" | Such a category is the person's own (`ownerKey` NULL) and is exported; the foreign transaction is not |
@@ -80,13 +80,13 @@ These follow from the plan and the owner's instructions. The owner can overrule 
 ### 4.1 Validation rules (the validator is a pure function: text in, result out, no database)
 
 1. At most 50 MB; valid UTF-8 JSON; the root is an object.
-2. `app` equals `budgeting-ledger`; `formatVersion` is an integer: below 1 or not an integer is "not a backup", above the current version is "made by a newer version".
+2. `app` equals `budgeting-ledger`; `formatVersion` is an integer: missing, below 1 or not an integer is `invalid-version`, above the current version is "made by a newer version".
 3. The upgrade chain is applied; the rest is checked against the current shape.
 4. `counts` is present and equals the array lengths.
 5. `settings.monthStartDay` is an integer 1 to 28; `settings.theme` is `light`, `dark` or `null`.
 6. Categories: `id` positive integer and unique; `name` a string that is not empty after trimming; `type` is `income` or `expense`; `emoji` is a string or `null`.
 7. Budgets: `categoryId` refers to an exported category; unique per category; `amount` finite and not below 0.
-8. Transactions: `id` positive integer and unique; `amount` finite and not below 0; `type` is `income` or `expense`; `categoryId` is `null` or refers to an exported category; `note` a string or `null`; `date` matches `YYYY-MM-DD` or a full ISO date-time with `Z` or an offset and is a real date; `createdAt` and `updatedAt` are strings or `null`.
+8. Transactions: `id` positive integer and unique; `amount` finite and not below 0; `type` is `income` or `expense`; `categoryId` is `null` or refers to an exported category; `note` a string or `null`; `date` matches `YYYY-MM-DD` or a full ISO date-time with `Z` or an offset and is a real date; `createdAt` and `updatedAt` are strings or `null`. The file's own `exportedAt` is a real date-time and `appVersion` is text.
 9. The result is either `{ ok: true, file, summary }` or `{ ok: false, reason, detail }` where `reason` is one of a fixed list (section 7.3) and `detail` names the first problem (record index and field), so a person or the owner can see what is wrong.
 
 ## 5. How it works
@@ -99,7 +99,7 @@ These follow from the plan and the owner's instructions. The owner can overrule 
 | SQL | `database/repositories/backupRepository.ts` | `readSnapshot()` (the own-rows queries of D3, in one read transaction) and `replaceAll(file)` (the import statements of 5.3). All SQL stays in repositories, as elsewhere |
 | Orchestration | `services/backupService.ts` | `createBackup()` (snapshot to file object), `previewImport(text)`, `applyImport(file)`, the post-import checks |
 | File access | `services/backupFiles.ts` | Thin wrapper over `expo-file-system`: `saveBackupFile(name, text)` and `pickBackupFile()`. Nothing else in the app imports `expo-file-system` for this. Small enough to test fully with a mocked module, so it has **no coverage exclusion** |
-| Screen | `app/backup.tsx` (**(validate)** against artboards B1 to B4) | "Backup and restore" screen reached from a new row in Settings: states Ready, Saved, Checking the file, Rejected, Confirming, Restoring, Restored. Test ids `backup-export`, `backup-import`, `backup-confirm`, `backup-cancel`, `backup-result` and so on |
+| Screen | `app/backup.tsx` (**(validate)** against artboards B1 to B4) | "Backup and restore" screen reached from a new row in Settings: states Ready, Saved, Checking the file, Rejected, Confirming, Restoring; the result of a restore is a message over the home screen. Test ids start with `backup-` |
 
 The new route needs the typed-routes types regenerated (`expo customize` / dev server start); the Jest `structure` and tooling tests must stay green.
 
@@ -108,20 +108,20 @@ The new route needs the typed-routes types regenerated (`expo customize` / dev s
 1. `BEGIN` (a read transaction, so all tables are read at one moment even if a background task writes).
 2. Read the own categories, the budgets for them, the own transactions, `monthStartDay` and `theme` (by key).
 3. `COMMIT`.
-4. Build the object with explicit keys in a fixed order, convert `monthStartDay` to a number, apply D7 ordering, serialise.
-5. Ask the person for a folder (`Directory.pickDirectoryAsync`), create the file (`createFile(name, 'application/json')`), write the text, then read it back and compare its length and `counts`; report success only if they match.
-6. Show the "Saved" state: file name, the counts, the date, and the warning that the file holds the whole financial history unprotected and where to keep it.
+4. Build the object with explicit keys in a fixed order, convert `monthStartDay` to a number, apply D7 ordering, serialise. Before anything is saved, the new text goes through the import validator. A file that could not be imported again is refused with the first problem, so nobody finds out on the day they need it. A missing or impossible month start day or theme in the database is written as the app's default.
+5. Ask the person for a folder (`Directory.pickDirectoryAsync`, starting in Documents because Android refuses the storage root and Downloads, see 12.2), create the file (`createFile(name, 'application/json')`), write the text, then read it back and compare it with what was written; report success only if they match.
+6. Show the "Saved" state: file name as reported by `file.name` (Android adds " (1)" when the name is taken; "Backup file" when it is an internal id, 12.3), the counts, the date, and the warning that the file holds the whole financial history unprotected and where to keep it.
 7. The summary also states what was **not** included when it is more than zero: "N transactions from other people (Google Sheets) are not included." Nothing disappears silently. (See Q1.)
 
-If the person cancels the folder picker, nothing is written and no error is shown. If writing fails (no space, folder gone) the person sees the reason and no partial file is left behind where the app can delete it (validate on the emulator).
+If the person cancels the folder picker, nothing is written and no error is shown. A cancel is recognised by the error **message**: the error code is shortened to something meaningless in release builds (12.2). Any other failure is shown. If writing fails (no space, folder gone) the person sees the reason and no partial file is left behind where the app can delete it (validate on the emulator).
 
 ### 5.3 Import
 
-1. Ask for a file (`File.pickFileAsync`, any type, since Android providers report JSON as `application/json`, `text/plain` or `application/octet-stream` inconsistently; the content decides, not the type). Cancel: nothing happens.
-2. Check the size (D9), read the text, run `validateBackup`. If it fails, show the reason from 7.3 and stop. **Nothing in the database has been touched at this point.**
+1. Ask for a file (`File.pickFileAsync`, any type, since Android providers report JSON as `application/json`, `text/plain` or `application/octet-stream` inconsistently; the content decides, not the type). Cancel: nothing happens. `pickFileAsync({...})` reports real errors as a cancel too (12.2), so the wrapper uses the form that rejects and recognises a cancel by its message.
+2. Check the size (D9), read the **bytes** and decode them strictly as UTF-8 (`text()` would silently replace invalid bytes, 12.2; a byte-order mark is dropped), run `validateBackup`. If it fails, show the reason from 7.3 and stop. **Nothing in the database has been touched at this point.**
 3. Show the preview: file date, counts, date range of the transactions, month start day, theme, and a plain sentence about what will be lost: "This replaces everything on this phone: N transactions, N categories, N budgets. Settings for Google Sheets stay as they are." Buttons: Cancel, Replace everything.
 4. On confirmation: let the screen draw its "Restoring" state, then run `replaceAll` synchronously:
-   1. `BEGIN IMMEDIATE` (takes the write lock at once; if a background sync holds it, fail with "the app is busy, try again" and change nothing).
+   1. `BEGIN IMMEDIATE` (takes the write lock at once; if a background sync holds it, or a transaction is already open on the same connection, fail with "the app is busy, try again" and change nothing).
    2. Delete from `budgets`, `transactions`, `categories`, `sync_deletions` (in that order, because of the foreign keys).
    3. `DELETE FROM sqlite_sequence WHERE name IN ('transactions','categories','budgets')`, so new rows continue after the highest imported id.
    4. Insert categories with their `id` (`ownerKey` NULL, `isAdopted` 0), then transactions with their `id` (`ownerKey` NULL, `isReadOnly` 0), then budgets.
@@ -129,7 +129,7 @@ If the person cancels the folder picker, nothing is written and no error is show
    6. `UPDATE sync_configs SET lastSync = NULL`.
    7. **Check before committing:** row counts equal `counts`; `PRAGMA foreign_key_check` returns nothing; `PRAGMA integrity_check` is not needed (the database is not corrupted by this, and it is slow).
    8. `COMMIT`. On **any** error before this point: `ROLLBACK` (guarded, so a failing rollback still reports the first error) and show the failure; the database is exactly as before.
-5. After success the screen calls `setColorScheme` with the restored theme, navigates to the home screen with `router.replace('/')`, and shows "Restored: N transactions, N categories, N budgets."
+5. After success the screen calls `reloadColorScheme()` (re-reads the stored theme and stores nothing), closes every screen above the first with `router.dismissAll()`, starts the home screen again with `router.replace('/')`, and shows "Restored: N transactions, N categories, N budgets."
 
 Known existing behaviour, unchanged and pinned by a test: `initDatabase` seeds the five default categories when the `categories` table is empty at app start, so a backup with no categories restores as empty until the next app start, which seeds the defaults. Changing that is out of scope.
 
@@ -224,8 +224,8 @@ Phase 0 planned `tests/support/fixtures/baseline.ts` but it was never created. I
 
 ### 8.5 End to end (Maestro) and manual
 - **Step 1.1 spike (on the emulator only):** find out whether Maestro can drive Android's system folder picker and file picker (the DocumentsUI app: "Use this folder", "Allow", select file by name). Maestro sees system UI through accessibility, so it is likely to work; the unknowns are the dialog texts on the emulator's Android version and stability.
-- **If it works:** flow `.maestro/12-backup-restore.yaml`: add a known transaction and set month start day and theme, Export to the Downloads folder, Reset all data, check the data is gone, Import the file, assert the transaction, totals, month start day and theme are back. Runs in the `e2e` job; stable file name set by the flow's date is avoided by picking the only `budgeting-ledger-backup-*` file in a clean emulator.
-- **If it does not work reliably:** the flow covers everything up to the pickers (screens, Export button present, Import button present, warning text) and the file hand-over becomes a written check in `MANUAL_TESTING.md`: export, see the file in the Files app, import it. The Jest side stays the same.
+- **It works (12.2), so this is the plan:** flow `.maestro/12-backup-restore.yaml`: add a known transaction and set month start day and theme, Export to the Documents folder (Android refuses Downloads, 12.2), Reset all data, check the data is gone, Import the file, assert the transaction, totals, month start day and theme are back. Runs in the `e2e` job; stable file name set by the flow's date is avoided by picking the only `budgeting-ledger-backup-*` file in a clean emulator.
+- **Fallback, only if it turns out unreliable in CI:** the flow covers everything up to the pickers (screens, Export button present, Import button present, warning text) and the file hand-over becomes a written check in `MANUAL_TESTING.md`: export, see the file in the Files app, import it. The Jest side stays the same.
 - **Manual check, owner, on their own phone (exit criterion):** export the real data; restore it on the emulator or a second install; compare the totals screen by screen (dashboard, history, reports, budgets, categories, settings); record the totals in this document's results section.
 
 ## 9. Risks
@@ -319,6 +319,62 @@ This document's `expo-file-system ~58.0.15` now means `~58.0.18` (Expo's list af
 
 Still to come for step 1.0: the `ci` and `e2e` jobs on GitHub.
 
-### 12.2 Later steps
+### 12.2 Step 1.1: spike on the file pickers (2026-12-26)
 
-(Filled in as the steps are done: spike findings, test counts, coverage, the owner's restore check.)
+Run on the Android 14 emulator (API 34, the same version as CI) in a release build, with a throwaway screen that lived only in the local build copy. Nothing of it is in the repository.
+
+**Decision: the folder picker stays (D1, Q2); `expo-sharing` is not needed.** Export, read-back, import, cancel and delete all work, and Maestro can drive both system dialogs.
+
+| Question | Finding |
+|---|---|
+| API on `expo-file-system` 58.0.18 | `Directory.pickDirectoryAsync(initialUri?)`, `directory.createFile(name, mimeType)`, `File.pickFileAsync(...)`, `file.write(text)`, `file.text()`, `file.bytes()`, `file.size`, `file.delete()`. `write`, `text` and `bytes` return promises |
+| Round trip | A file with Romanian letters, emoji with skin tone and joiner, quotes, a newline and Hebrew came back identical |
+| **Where can one save?** | **Not in the storage root and not in Downloads:** Android disables "Use this folder" there ("Can't use this folder. To protect your privacy, choose another folder"). The picker opens in the root the first time, so the person would start at a dead end. Passing `content://com.android.externalstorage.documents/document/primary%3ADocuments` as `initialUri` opens it in Documents, where saving works |
+| Consent | Android then asks "Allow budgeting-ledger to access files in Documents? This will let budgeting-ledger access current and future content stored in Documents". The library keeps this permission permanently and offers no way to give it back |
+| Same file name twice | Android adds a number: `budgeting-ledger-backup-2026-12-26 (1).json`. Nothing is overwritten. The Saved state must show the name the file really got (`file.name`) |
+| Cancelling | The folder picker rejects. `pickFileAsync({...})` returns `canceled: true`, but **also for every real error**, so a failure would look like a cancel. The form `pickFileAsync(undefined, '*/*')` rejects with the reason, but is marked deprecated |
+| **Telling a cancel from an error** | The error `code` is useless in a release build: it was `ERR_VH1`, because it is made from a class name that R8 shortens. Only the message is stable ("The file picker was cancelled by the user") |
+| Invalid UTF-8 | `text()` does not fail, it silently puts in replacement characters. `bytes()` with `new TextDecoder('utf-8', { fatal: true })` works on Hermes, throws on invalid bytes and drops a byte-order mark |
+| Speed | 5.9 MB (60,000 records): 0.24 s to write and read back, 0.14 s to read twice |
+| Deleting a partial file | `file.delete()` works on a file created through the picker |
+| Picker memory | It reopens in the last folder used. Back goes up one folder at a time, so a cancel can take several presses |
+| Maestro 2.13.0 | A flow that exports, imports and cancels an import passed 3 of 3 runs from a cleared picker (35 to 39 s each). The dialogs are found by their text ("USE THIS FOLDER", "ALLOW") and the file by its name |
+
+**Changes made to this document because of it:** 5.2 step 5 and 5.3 steps 1 and 2 (start folder, real file name, strict decoding, how a cancel is recognised), 8.5 (the flow uses Documents, not Downloads, and there will be a flow instead of a manual check).
+
+**Not covered:** other Android versions and manufacturers' own file apps, and saving straight to Google Drive (no account on the emulator). If the start folder is not understood, the picker opens wherever it likes and still works.
+
+### 12.3 Steps 1.2 to 1.7 (2026-12-26, branch `phase-1-backup`)
+
+**Where this document was wrong or incomplete.** Sections 2, 4.1, 5.1, 5.2 and 5.3 are corrected; the reasons:
+
+| Was | Now | Why |
+|---|---|---|
+| The screen calls `setColorScheme` after a restore | `reloadColorScheme` | `setColorScheme` always stores a theme. A backup that says "follow the system" (`null`) would have come back as a fixed theme, so the restore would not have been exact |
+| `router.replace('/')` | `router.dismissAll()`, then `router.replace('/')` | `replace` only swaps the top screen. The old Settings screen stayed underneath with the old month start day |
+| A missing or impossible `formatVersion` is "not a backup" (4.1) | `invalid-version` | 4.1 contradicted the list of reasons in 7.3, which has a reason for exactly this |
+| `exportedAt` and `appVersion` not checked | Checked | The preview shows the date |
+| Export writes what it reads | Export also validates its own text | A file that cannot be imported is worse than an error message |
+| Two repository functions | Also `getCurrent()` | The confirmation compares the file with **everything** on the phone, other people's rows included, because the import removes those too |
+| `busy` only for a lock held by someone else | Also when a transaction is already open | SQLite reports it as another error, but it means the same to the person |
+| Reading problems have no place in 7.3 | Shown as "The file could not be read" with the system's reason | They are not a verdict about the file |
+| The name shown is `file.name` | "Backup file" when `file.name` has no extension | `expo-file-system` takes the name from the end of the file's address. For a file chosen in Downloads that is an internal id (`msf:1000000018`), found in the two-phone test below |
+
+**Differences from the artboards B1 to B4:** no "Share the file again" button (there is no share sheet, D1), no list of "other messages you may see", and a rejected file shows the reason and the first problem, as 7.3 says, instead of counts of damaged records.
+
+**Known limit, not fixed:** if a Google Sheets sync is running at the moment of a restore, it writes `lastSync` when it ends, and restored rows with an older `updatedAt` are not sent until they change. The phone's data is not affected. The fix belongs in the Sheets code, which stays untouched (see `GOTCHAS.md`).
+
+**Results:**
+
+| Check | Result |
+|---|---|
+| Jest | 1272 tests pass in UTC, Los Angeles and Auckland (997 before Phase 1) |
+| Coverage | 99.66% of lines (1810/1816), 97.31% of branches (1159/1191); every new file (format, repository, service, file dialogs, screen) is at 100% of lines and branches, with no exclusions |
+| Broken on purpose | 16 single faults were put into the new code one at a time. The tests caught 15; for the last (id counters not set back after a restore) a test was added and it catches it now |
+| `typecheck`, `lint`, `check:bundle`, `check:e2e`, `licenses` | pass; no new licence |
+| `check:e2e` | No longer accepts any id with a hyphen (12.1, finding 4): each prefix in use gives its own pattern, and an id that starts with a variable is an error. Four planted typos were all caught |
+| Maestro | All 12 flows passed on an Android 14 emulator with a fresh release build. In the full run 11 of 12 passed; in `05-history` the app was gone right after its launch (the screenshot shows Android's home screen), and the flow passed when run again. This fits the launch race that pull request #23 describes and fixes; no system log was kept to prove it. The new flow `12-backup-restore` passed both times. In CI it runs in group 1 of the `flows` matrix in `pipeline.yml`, which was the shortest group |
+| Two phones (emulators) | Source data written without app code (2,054 transactions, awkward text, amounts and dates) loaded on A, 3 more typed by hand, exported, restored on B over different data, exported again from B: no difference in any value, and the two files differ only in the export time. Totals on Reports match the hand-calculated ones; "Total Spent" there leaves out transactions without a category, on both phones. Rows of other people were not part of this test |
+
+**Not covered by a machine:** a real phone and its own file app, Google Drive, other Android versions, and the owner's real data (step 1.8). The list is in `MANUAL_TESTING.md`.
+

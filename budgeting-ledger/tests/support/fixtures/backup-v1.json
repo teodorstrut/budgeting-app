@@ -1,0 +1,27 @@
+{
+  "app": "budgeting-ledger",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-26T09:30:00.000Z",
+  "appVersion": "1.0.0",
+  "counts": { "categories": 4, "budgets": 2, "transactions": 7 },
+  "settings": { "monthStartDay": 15, "theme": "light" },
+  "categories": [
+    { "id": 1, "emoji": "🍎", "name": "Groceries", "type": "expense" },
+    { "id": 3, "emoji": "👨‍👩‍👧", "name": "Family, \"kids\"", "type": "expense" },
+    { "id": 6, "emoji": null, "name": "Salariu și bonus", "type": "income" },
+    { "id": 9, "emoji": "", "name": "Unused", "type": "expense" }
+  ],
+  "budgets": [
+    { "categoryId": 1, "amount": 400 },
+    { "categoryId": 3, "amount": 99.99 }
+  ],
+  "transactions": [
+    { "id": 1, "amount": 12.5, "type": "expense", "categoryId": 1, "note": "Weekly shop", "date": "2026-11-14T23:59:59.999Z", "createdAt": "2026-11-14T18:04:10.123Z", "updatedAt": "2026-11-15T07:00:00.000Z" },
+    { "id": 2, "amount": 3000, "type": "income", "categoryId": 6, "note": null, "date": "2026-11-15T00:00:00.000Z", "createdAt": "2026-11-15 08:00:00", "updatedAt": "2026-11-15 08:00:00" },
+    { "id": 4, "amount": 0.1, "type": "expense", "categoryId": 1, "note": "", "date": "2026-11-20", "createdAt": null, "updatedAt": null },
+    { "id": 5, "amount": 0.2, "type": "expense", "categoryId": 1, "note": "tab\tand\nnewline \\ backslash", "date": "2026-12-14T23:59:59.999Z", "createdAt": "2026-12-14T23:59:59.999Z", "updatedAt": "2026-12-14T23:59:59.999Z" },
+    { "id": 8, "amount": 45.67, "type": "expense", "categoryId": 3, "note": "שלום", "date": "2026-12-15T01:30:00.000+02:00", "createdAt": "2026-12-15T00:00:00.000Z", "updatedAt": "2026-12-15T00:00:00.000Z" },
+    { "id": 12, "amount": 0, "type": "expense", "categoryId": null, "note": "Free", "date": "2026-12-20T18:04:00.000Z", "createdAt": "2026-12-20T18:04:10.123Z", "updatedAt": "2026-12-20T18:04:10.123Z" },
+    { "id": 17, "amount": 1000000000, "type": "income", "categoryId": null, "note": "Lottery", "date": "2026-12-20T18:05:00.000Z", "createdAt": "2026-12-20T18:05:10.123Z", "updatedAt": "2026-12-20T18:05:10.123Z" }
+  ]
+}

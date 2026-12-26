@@ -17,6 +17,7 @@ A personal budgeting ledger — a React Native / Expo app (iOS + Android, with a
 | Routing | Expo Router (file-based, Stack navigator only, no tabs) | `~58.1.2` |
 | Local DB | `expo-sqlite`, synchronous API, SQLCipher-encrypted | `~58.0.20` |
 | Secure storage | `expo-secure-store` (OAuth tokens, DB encryption key) | `~58.0.4` |
+| Backup file dialogs | `expo-file-system` | `~58.0.18` |
 | Cloud sync | Google Sheets API v4 + Drive API v3 (REST, no SDK) | — |
 | OAuth | `expo-auth-session` (Google provider, PKCE) | `~58.0.21` |
 | Background sync | `expo-background-task` + `expo-task-manager` | `~58.0.16` / `~58.0.17` |
@@ -27,7 +28,7 @@ A personal budgeting ledger — a React Native / Expo app (iOS + Android, with a
 | Web build | `react-native-web` (static output, degraded/demo mode) | `^0.21.4` |
 | State management | None — plain `useState`/`useContext` only. Redux/Zustand/Jotai/MobX are intentionally not used. | — |
 
-No test framework, no CI pipeline currently exist in the repo.
+Tests: Jest with real SQL on an in-memory database (`tests/`, 90/90 coverage gate) and Maestro flows on an Android emulator (`.maestro/`), both run by `.github/workflows/pipeline.yml`. See [phase-0-testing.md](./v2/tech/phase-0-testing.md).
 
 ## Layered architecture
 
@@ -96,6 +97,10 @@ The Google Sheets sync layer sits beside the service layer, not inside the core 
 - an `AppState` foreground listener.
 
 See [TECHNICAL.md § Sync mechanism](./TECHNICAL.md#google-sheets-sync-mechanism) for the detailed protocol.
+
+## Where backup fits in
+
+Four pieces, each testable alone: `utils/backupFormat.ts` (file shape, validation, versions; pure), `database/repositories/backupRepository.ts` (reads the own rows, replaces everything in one transaction), `services/backupService.ts` (puts them together) and `services/backupFiles.ts` (system dialogs, the only user of `expo-file-system`). `app/backup.tsx` is the screen. The format is specified in [phase-1-backup.md](./v2/tech/phase-1-backup.md).
 
 ## Theming
 

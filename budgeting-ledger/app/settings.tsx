@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, Platform, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../providers/ThemeProvider';
 import { useSharedStyles } from '../theme/styles';
@@ -144,6 +144,25 @@ export default function Settings() {
             </TouchableOpacity>
           </Card>
 
+          {Platform.OS !== 'web' && (
+            <Card style={styles.sectionCard}>
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>Your Data</Text>
+
+              <TouchableOpacity
+                style={[styles.linkButton, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surfaceContainerHigh }]}
+                onPress={() => router.push('/backup')}
+                activeOpacity={0.8}
+                testID="settings-backup"
+              >
+                <View>
+                  <Text style={[styles.linkTitle, { color: theme.colors.onSurface }]}>Backup and Restore</Text>
+                  <Text style={[styles.linkSubtitle, { color: theme.colors.onSurfaceVariant }]}>Save everything to a file, or bring it back</Text>
+                </View>
+                <Text style={[styles.linkChevron, { color: theme.colors.primary }]}>›</Text>
+              </TouchableOpacity>
+            </Card>
+          )}
+
           {__DEV__ && (
             <Card style={styles.sectionCard}>
               <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>Developer Tools</Text>
@@ -174,6 +193,7 @@ export default function Settings() {
               style={[shared.buttons.primaryLarge, styles.resetButton, { backgroundColor: theme.colors.secondary, borderColor: theme.colors.secondary }]}
               onPress={handleReset}
               activeOpacity={0.8}
+              testID="settings-reset"
             >
               <Text style={[shared.buttons.primaryLargeText, styles.resetButtonText, { color: theme.colors.onSecondary ?? '#fff' }]}>
                 Reset all data
@@ -189,6 +209,11 @@ export default function Settings() {
             <Text style={[styles.hint, { color: theme.colors.outline }]}>
               This action is not reversible. By using this button you will erase all of your financial data.
             </Text>
+            {Platform.OS !== 'web' && (
+              <Text style={[styles.hint, { color: theme.colors.outline }]}>
+                Export a backup first if you may want your data back.
+              </Text>
+            )}
           </Card>
         </View>
       </ScrollView>

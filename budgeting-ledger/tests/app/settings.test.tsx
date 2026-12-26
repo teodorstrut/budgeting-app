@@ -4,7 +4,7 @@
  * Behaviour reference: docs/MANUAL_TESTING.md (Settings).
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import Settings from '@/app/settings';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
@@ -108,6 +108,22 @@ describe('Settings screen: layout and navigation', () => {
     await fireEvent.press(screen.getByText('Google Sheets Sync'));
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith('/sync-settings');
+  });
+
+  it('opens Backup and Restore, and suggests it before a reset', async () => {
+    await renderScreen();
+    expect(screen.getByText('Save everything to a file, or bring it back')).toBeTruthy();
+    expect(screen.getByText('Export a backup first if you may want your data back.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('settings-backup'));
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/backup');
+  });
+
+  it('does not offer a backup on the web, which stores nothing', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await renderScreen();
+    expect(screen.queryByTestId('settings-backup')).toBeNull();
+    expect(screen.queryByText(/Export a backup first/)).toBeNull();
   });
 
   it('paints the page in the surface colour of the current theme', async () => {
