@@ -250,7 +250,7 @@ Result: 7 tests pass in about 3 seconds; `tsc --noEmit` reports 0 errors; `expo 
 Validation items now answered:
 - `better-sqlite3` installs on this Windows machine with the prebuilt binary and runs real SQL in memory. **Resolved.**
 - The Reanimated 4, Worklets and Gesture Handler libraries import under Jest. **Resolved**, but only with four settings, which are the working recipe for this stack:
-  1. `expo-modules-core` has to be installed at the top level. `jest-expo` 58 requires it from its own location, and under Expo 58 it is otherwise only present inside `expo/node_modules`, so Jest cannot find it. It is a dev dependency of the same version Expo uses (`~58.2.0`).
+  1. `expo-modules-core` has to be installed at the top level. `jest-expo` 58 requires it from its own location, and under Expo 58 it is otherwise only present inside `expo/node_modules`, so Jest cannot find it. It is a dev dependency of the same version Expo uses (`~58.2.0`). **No longer needed (2026-12-26):** `jest-expo` 58.0.18 finds it through `expo`, so the direct dependency was removed; it made `expo-doctor` fail.
   2. `resolver: 'react-native-reanimated/jest/resolver'` in `jest.config.js`, so Reanimated and Worklets load their JavaScript implementations.
   3. `setupFiles: ['react-native-gesture-handler/jestSetup']`, Gesture Handler's own mocks.
   4. In `tests/support/setup.ts`, a mock of `react-native-worklets` using Worklets' own `src/mock`, because Gesture Handler asks Worklets for its UI runtime when imported and the web implementation throws.
