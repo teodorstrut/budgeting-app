@@ -9,6 +9,7 @@
  *   - a top-level flow that does not start from a clean install (launchApp with clearState: true);
  *   - an `id:` selector that matches no testID in the app source (typo, or a testID that was removed);
  *   - a runFlow that points to a file that does not exist;
+ *   - a top-level flow that is in no group of the CI matrix (it would silently never run), or in two;
  *   - fixed waits (the plan allows none: Maestro waits for elements by itself).
  *
  * Usage: node scripts/check-maestro-flows.js        (npm run check:e2e)
@@ -19,6 +20,7 @@ const yaml = require('js-yaml');
 
 const ROOT = path.join(__dirname, '..');
 const FLOW_DIR = path.join(ROOT, '.maestro');
+const PIPELINE = path.join(ROOT, '..', '.github', 'workflows', 'pipeline.yml');
 const APP_ID = 'com.teodorstrut.budgetingledger';
 
 // Every command name Maestro accepts that the flows may use. A name outside this list is a typo or
@@ -159,6 +161,18 @@ for (const file of files) {
     }
   }
   checkCommands(file, commands);
+}
+
+// ---- the CI groups -----------------------------------------------------------------------------------
+const groups = yaml.load(fs.readFileSync(PIPELINE, 'utf8'))?.jobs?.flows?.strategy?.matrix?.include ?? [];
+const grouped = groups.flatMap((group) => String(group.flows ?? '').split(/\s+/).filter(Boolean));
+const topLevel = fs.readdirSync(FLOW_DIR).filter((f) => /\.ya?ml$/.test(f)).map((f) => f.replace(/\.ya?ml$/, ''));
+for (const name of topLevel) {
+  const count = grouped.filter((g) => g === name).length;
+  if (count !== 1) fail(PIPELINE, `flow ${name} must be in exactly one group of the flows matrix (found in ${count})`);
+}
+for (const name of grouped) {
+  if (!topLevel.includes(name)) fail(PIPELINE, `the flows matrix names ${name}, which is not in .maestro/`);
 }
 
 if (errors.length > 0) {
