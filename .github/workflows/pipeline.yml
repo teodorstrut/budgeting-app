@@ -35,9 +35,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -69,7 +69,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: budgeting-ledger/coverage
@@ -85,15 +85,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: budgeting-ledger/package-lock.json
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -102,7 +102,7 @@ jobs:
       # saves this one (last step). A new lockfile starts from the latest older cache.
       - name: Restore the Gradle cache
         id: gradle-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches
@@ -135,14 +135,14 @@ jobs:
 
       - name: Hand the APK to the flows jobs
         if: github.event_name == 'pull_request'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: budgeting-ledger/android/app/build/outputs/apk/release/app-release.apk
           key: e2e-apk-${{ github.run_id }}
 
       - name: Save the Gradle cache
         if: github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.gradle/caches
@@ -170,10 +170,10 @@ jobs:
           - group: 4
             flows: 02-add-transactions 08-categories 11-theme
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get the APK of this run
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: budgeting-ledger/android/app/build/outputs/apk/release/app-release.apk
           key: e2e-apk-${{ github.run_id }}
@@ -209,7 +209,7 @@ jobs:
 
       - name: Upload screenshots and report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-report-${{ matrix.group }}
           path: budgeting-ledger/e2e-report
