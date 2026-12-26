@@ -121,7 +121,7 @@ describe('the rules the database itself enforces', () => {
   };
 
   it.each<Case>([
-    ...['connected', 'removed', 'disconnected', 'ended'].map((status): Case => ['household', { status }]),
+    ...['connected', 'restored', 'removed', 'disconnected', 'ended'].map((status): Case => ['household', { status }]),
     ['household', { myRole: null }], // known only after signing in
     ...['owner', 'manager', 'member'].map((role): Case => ['household_members', { role }]),
     ...['active', 'left', 'removed'].map((status): Case => ['household_members', { status }]),

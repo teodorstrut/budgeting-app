@@ -221,7 +221,7 @@ describe('Backup screen: a file that is refused', () => {
   const texts: [BackupRejectionReason, () => string][] = [
     ['not-json', () => 'hello'],
     ['not-a-backup', () => '{}'],
-    ['newer-version', () => damaged((f) => { f.formatVersion = 2; })],
+    ['newer-version', () => damaged((f) => { f.formatVersion = 99; })],
     ['invalid-version', () => damaged((f) => { f.formatVersion = 'x'; })],
     ['counts-mismatch', () => damaged((f) => { f.counts.budgets = 5; })],
     ['invalid-data', () => damaged((f) => { f.settings.theme = 'blue'; })],

@@ -97,7 +97,7 @@ erDiagram
         TEXT myName
         TEXT myRole "owner, manager or member"
         INTEGER keyVersion
-        TEXT status "connected, removed, disconnected or ended"
+        TEXT status "connected, restored, removed, disconnected or ended"
         TEXT lastSyncAt
         TEXT lastError
     }
@@ -151,6 +151,7 @@ Never stored in SQLite: the household key, this phone's private key (used once t
 7. When a member leaves or is removed, their `household_members.status` changes and their `household_transactions` rows stay on the phones of the people who remain. On the leaver's own phone the whole `household_transactions` table is emptied, linked categories are unlinked, and `household` is set to `disconnected` or `removed`. The leaver keeps their own rows in `transactions` and nothing else.
 8. When a member deletes their account, their cloud entries are deleted, and their member document stays as an empty marker with status `deleted`, without name or email. Other phones clear the name and email in `household_members`, keep the `household_transactions` rows and show them under a neutral label. This differs from `transactionsDeletedAt` (the owner deleted a leaver's data), where the rows are dropped. (the outcome was decided on 2026-12-26; the marker is *assumed*)
 9. When the owner ends the household, every phone does what a leaver's phone does (invariant 7), and `household.status` becomes `ended`. (*assumed*)
+10. `household.status` is `restored` after importing a backup that names a household, until the person has signed in and has the key again. Only `connected` counts as "in a household"; a backup carries the household while the status is `connected` or `restored`.
 10. While `household` has a connected row, no backup can be imported. "Reset all data" removes that row, all household tables, the key and the session from the phone, and sends nothing to the cloud.
 
 ## 3. Cloud (Firestore) layout

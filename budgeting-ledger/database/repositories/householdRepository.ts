@@ -2,7 +2,11 @@ import db from '../connection';
 import { buildSetClause } from './queryHelpers';
 
 export type HouseholdRole = 'owner' | 'manager' | 'member';
-export type HouseholdStatus = 'connected' | 'removed' | 'disconnected' | 'ended';
+/**
+ * `restored`: the household came with a backup, and the person still has to sign in. `disconnected`: the
+ * person left, or deleted their account. `removed` and `ended`: somebody else decided it.
+ */
+export type HouseholdStatus = 'connected' | 'restored' | 'removed' | 'disconnected' | 'ended';
 
 /** This phone's household. Nothing here is secret; keys and the session are in expo-secure-store. */
 export interface Household {

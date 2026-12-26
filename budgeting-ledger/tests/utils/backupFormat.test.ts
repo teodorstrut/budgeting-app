@@ -18,19 +18,20 @@ import {
 
 const valid = (): any => ({
   app: 'budgeting-ledger',
-  formatVersion: 1,
+  formatVersion: 2,
   exportedAt: '2026-12-26T09:30:00.000Z',
   appVersion: '1.0.0',
   counts: { categories: 2, budgets: 1, transactions: 2 },
   settings: { monthStartDay: 15, theme: 'dark' },
+  household: { projectId: 'demo', apiKey: 'key', appId: '1:2:android:3', ownerPublicKey: 'ab'.repeat(32), myUid: 'ann' },
   categories: [
-    { id: 1, emoji: '🍎', name: 'Groceries', type: 'expense' },
-    { id: 6, emoji: null, name: 'Salary', type: 'income' },
+    { id: 1, emoji: '🍎', name: 'Groceries', type: 'expense', remoteId: 'c1' },
+    { id: 6, emoji: null, name: 'Salary', type: 'income', remoteId: null },
   ],
   budgets: [{ categoryId: 1, amount: 400 }],
   transactions: [
-    { id: 1, amount: 12.5, type: 'expense', categoryId: 1, note: 'Weekly shop', date: '2026-12-20T18:04:00.000Z', createdAt: '2026-12-20T18:04:10.123Z', updatedAt: '2026-12-20T18:04:10.123Z' },
-    { id: 2, amount: 3000, type: 'income', categoryId: null, note: null, date: '2026-12-01', createdAt: '2026-12-01 08:00:00', updatedAt: null },
+    { id: 1, amount: 12.5, type: 'expense', categoryId: 1, note: 'Weekly shop', date: '2026-12-20T18:04:00.000Z', createdAt: '2026-12-20T18:04:10.123Z', updatedAt: '2026-12-20T18:04:10.123Z', remoteId: 't1' },
+    { id: 2, amount: 3000, type: 'income', categoryId: null, note: null, date: '2026-12-01', createdAt: '2026-12-01 08:00:00', updatedAt: null, remoteId: null },
   ],
 });
 
@@ -145,7 +146,7 @@ describe('validateBackup: format version', () => {
   });
 
   it('does not look at the rest of a newer file', () => {
-    expect(validateBackup('{"app":"budgeting-ledger","formatVersion":2}')).toMatchObject({ reason: 'newer-version' });
+    expect(validateBackup('{"app":"budgeting-ledger","formatVersion":3}')).toMatchObject({ reason: 'newer-version' });
   });
 });
 
@@ -211,6 +212,21 @@ describe('validateBackup: invalid data, naming the first problem', () => {
     ['a category left out', (f) => { delete f.transactions[0].categoryId; }, 'transaction 1: category'],
     ['a note that is not text', (f) => { f.transactions[0].note = 7; }, 'transaction 1: note'],
     ['a createdAt that is not text', (f) => { f.transactions[0].createdAt = 7; }, 'transaction 1: createdAt'],
+    ['a household left out', (f) => { delete f.household; }, 'household: missing'],
+    ['a household that is not an object', (f) => { f.household = 'x'; }, 'household: missing'],
+    ...(['projectId', 'apiKey', 'appId', 'myUid'] as const).flatMap((key): [string, (f: any) => void, string][] => [
+      [`a household with an empty ${key}`, (f) => { f.household[key] = ''; }, `household: ${key}`],
+      [`a household without ${key}`, (f) => { delete f.household[key]; }, `household: ${key}`],
+    ]),
+    ['a short owner key', (f) => { f.household.ownerPublicKey = 'ab'; }, 'household: ownerPublicKey'],
+    ['an owner key that is not text', (f) => { f.household.ownerPublicKey = 5; }, 'household: ownerPublicKey'],
+    ['an empty cloud id', (f) => { f.categories[0].remoteId = ''; }, 'category 1: remoteId'],
+    ['a cloud id left out', (f) => { delete f.transactions[1].remoteId; }, 'transaction 2: remoteId'],
+    ['two categories with one cloud id', (f) => { f.categories[1].remoteId = 'c1'; }, 'category 2: duplicate remoteId'],
+    ['two transactions with one cloud id', (f) => { f.transactions[1].remoteId = 't1'; }, 'transaction 2: duplicate remoteId'],
+    ['a shared category without a household', (f) => { f.household = null; }, 'category 1: remoteId'],
+    ['a shared transaction without a household', (f) => { f.household = null; f.categories[0].remoteId = null; }, 'transaction 1: remoteId'],
+
     ['an updatedAt left out', (f) => { delete f.transactions[0].updatedAt; }, 'transaction 1: updatedAt'],
   ];
 
@@ -243,6 +259,11 @@ describe('upgrade chain', () => {
     expect(upgradeBackup({}, 2, 3, steps)).toEqual({ log: ['v2 to v3'] });
   });
 
+  it('version 1 to 2: nothing was shared, whatever such a file says; damage is left for the checks', () => {
+    const file = { categories: [{ id: 1, remoteId: 'x' }, 'damaged'], transactions: 'damaged', other: 1 };
+    expect(upgradeBackup(file, 1, 2)).toEqual({ household: null, categories: [{ id: 1, remoteId: null }, 'damaged'], transactions: 'damaged', other: 1 });
+  });
+
   it('leaves a current file alone', () => {
     const file = {};
     expect(upgradeBackup(file, 3, 3, steps)).toBe(file);
@@ -258,6 +279,7 @@ describe('serializeBackup', () => {
     shuffled.transactions[0] = Object.fromEntries(Object.entries(shuffled.transactions[0]).reverse());
     shuffled.categories[0] = { ownerKey: 'secret', ...shuffled.categories[0] };
     shuffled.googleToken = 'secret';
+    shuffled.household = { householdKey: 'secret', ...shuffled.household };
     expect(serializeBackup(Object.fromEntries(Object.entries(shuffled).reverse()) as unknown as BackupFile)).toBe(text);
   });
 
@@ -279,10 +301,10 @@ describe('summarizeBackup', () => {
   });
 });
 
-describe('messages and the frozen version 1 file', () => {
+describe('messages and the frozen files', () => {
   it('has a message for every reason, each saying that nothing changed', () => {
     expect(Object.keys(BACKUP_REJECTION_MESSAGES).sort()).toEqual([
-      'busy', 'counts-mismatch', 'failed', 'invalid-data', 'invalid-version', 'newer-version', 'not-a-backup', 'not-json', 'too-large',
+      'busy', 'counts-mismatch', 'failed', 'in-household', 'invalid-data', 'invalid-version', 'newer-version', 'not-a-backup', 'not-json', 'too-large',
     ]);
     Object.values(BACKUP_REJECTION_MESSAGES).forEach((m) => expect(m).toMatch(/Nothing on this phone was changed\.$/));
   });
@@ -294,5 +316,10 @@ describe('messages and the frozen version 1 file', () => {
       ok: true,
       summary: { categories: 4, budgets: 2, transactions: 7, monthStartDay: 15, theme: 'light', firstDate: '2026-11-14', lastDate: '2026-12-20' },
     });
+  });
+
+  it('accepts backup-v2.json', () => {
+    const text = fs.readFileSync(path.join(__dirname, '../support/fixtures/backup-v2.json'), 'utf8');
+    expect(validateBackup(text)).toMatchObject({ ok: true, summary: { categories: 3, budgets: 1, transactions: 4 } });
   });
 });

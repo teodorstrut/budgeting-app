@@ -1,6 +1,8 @@
 import db from '@/database/connection';
+import { householdRepository } from '@/database/repositories/householdRepository';
 import { createTables, initDatabase, resetAndReseed } from '@/database/schema';
-import { freshDb } from '@/tests/support/db';
+import { snapshotWholeDb } from '@/tests/support/backupAssertions';
+import { freshDb, injectFault } from '@/tests/support/db';
 import { makeBudget, makeCategory, makeTransaction } from '@/tests/support/factories';
 
 const columnsOf = (table: string): string[] =>
@@ -160,6 +162,17 @@ describe('resetAndReseed', () => {
     for (const table of ['transactions', 'budgets']) {
       expect(db.getFirstSync(`SELECT COUNT(*) AS c FROM ${table}`)).toEqual({ c: 0 });
     }
+  });
+
+  it('forgets the household, and changes nothing if it fails half-way', () => {
+    householdRepository.save({ projectId: 'p', apiKey: 'k', appId: 'a', status: 'connected' });
+    const before = snapshotWholeDb();
+    const fault = injectFault((_, sql) => sql.startsWith('INSERT INTO categories'));
+    expect(() => resetAndReseed()).toThrow('injected fault');
+    fault.restore();
+    expect(snapshotWholeDb()).toEqual(before);
+    resetAndReseed();
+    expect(householdRepository.get()).toBeNull();
   });
 
   it('restarts the ids at 1', () => {

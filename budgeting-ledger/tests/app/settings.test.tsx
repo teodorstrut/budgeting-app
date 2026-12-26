@@ -10,8 +10,9 @@ import Settings from '@/app/settings';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
 import { transactionRepository } from '@/database/repositories/transactionRepository';
 import { budgetRepository } from '@/database/repositories/budgetRepository';
-import * as schema from '@/database/schema';
+import { householdRepository } from '@/database/repositories/householdRepository';
 import { seedMockData } from '@/database/mockData';
+import { resetService } from '@/services/resetService';
 import { settingsService } from '@/services/settingsService';
 import db from '@/database/connection';
 import { themes } from '@/theme/themes';
@@ -22,6 +23,9 @@ import { renderWithTheme } from '../support/render';
 
 jest.mock('expo-router', () => require('@/tests/support/router').expoRouterMock);
 jest.mock('expo-router/react-navigation', () => require('@/tests/support/focus').navigationMock);
+
+const mockDeleteSecret = jest.fn(async (_name: string) => {});
+jest.mock('expo-secure-store', () => ({ deleteItemAsync: (name: string) => mockDeleteSecret(name) }));
 
 // The demo-data generator is real by default; a few tests make it fail.
 jest.mock('@/database/mockData', () => ({ seedMockData: jest.fn() }));
@@ -452,9 +456,33 @@ describe('Settings screen: reset all data', () => {
     expect(screen.queryByText('Database reset successfully.')).toBeNull();
   });
 
+  it('forgets the household as well, and deletes its key and sign-in from secure storage', async () => {
+    householdRepository.save({ projectId: 'p', apiKey: 'k', appId: 'a', status: 'connected' });
+    mockDeleteSecret.mockClear();
+    const alert = spyOnAlert();
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Reset all data'));
+    await confirmAlert(alert);
+    expect(householdRepository.get()).toBeNull();
+    expect(mockDeleteSecret.mock.calls.map(([name]) => name).sort()).toEqual([
+      'household_joining_key', 'household_key', 'household_session', 'household_words',
+    ]);
+    expect(screen.getByText('Database reset successfully.')).toBeTruthy();
+  });
+
+  it('does not claim success when the household key could not be deleted', async () => {
+    mockDeleteSecret.mockRejectedValueOnce(new Error('secure storage is locked'));
+    const alert = spyOnAlert();
+    await renderScreen();
+    await fireEvent.press(screen.getByText('Reset all data'));
+    await confirmAlert(alert);
+    expect(alert).toHaveBeenLastCalledWith('Reset failed', 'secure storage is locked');
+    expect(screen.queryByText('Database reset successfully.')).toBeNull();
+  });
+
   it('uses a generic message when something that is not an error is thrown', async () => {
     const alert = spyOnAlert();
-    jest.spyOn(schema, 'resetAndReseed').mockImplementation(() => {
+    jest.spyOn(resetService, 'resetAllData').mockImplementation(() => {
       throw 'boom';
     });
     await renderScreen();

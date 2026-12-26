@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.4 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 to 3.5 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -193,3 +193,11 @@ Settled in their own phase: the texts of the reset (Phase 4), how the app says t
 - **Known limit:** Firebase could hand out an older version of the same transaction, because an old text is still genuine. Encryption alone cannot notice that.
 - Secure storage has four fixed names, so that "Reset all data" can delete all of them. Phase 4 has to keep the whole sign-in under `household_session`.
 - Jest translates the `@noble` libraries, because they come only as ES modules.
+
+**3.5, backup format 2, import rule, reset (2026-12-26).**
+- **New status `restored`** for the household after an import. `disconnected` already means "this person left", and somebody who left must not be asked to sign in again.
+- A phone that left, was removed, or whose household ended makes backups without a household and without cloud ids. A file with cloud ids but no household is refused.
+- An import on a phone whose household is not `connected` is allowed and forgets that household. So a wrong file can be replaced by the right one without a reset.
+- The refusal is checked inside the restore's own transaction as well, not only on the screen.
+- "Reset all data" is now all or nothing. If only a secret cannot be deleted, the data is already gone, and the message says that the reset failed; pressing it again finishes it.
+- For someone without a household, the new file differs from version 1 only by the empty new fields (compared byte by byte).

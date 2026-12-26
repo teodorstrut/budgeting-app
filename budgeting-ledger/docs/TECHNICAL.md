@@ -16,7 +16,7 @@ Defined in `database/schema.ts` (`createTables()`), run on every app start — s
 
 **Phones that had Google Sheets sync** end up with the same tables as a new install. `database/sheetsCleanup.ts` removes, once: the tables `sync_configs` and `sync_deletions`, the columns `transactions.ownerKey`, `transactions.isReadOnly`, `categories.ownerKey` and `categories.isAdopted`, the settings `google*` and `categorySync*`, and the Google sign-in in `expo-secure-store`.
 
-`seedData()` inserts 5 default expense categories (🍎 Groceries, 🏠 Rent, 💡 Utilities, 🍽️ Dining Out, 🚗 Transport) only if `categories` is empty. `resetAndReseed()` (dev/reset path) deletes rows in FK-safe order and resets `sqlite_sequence`.
+`seedData()` inserts 5 default expense categories (🍎 Groceries, 🏠 Rent, 💡 Utilities, 🍽️ Dining Out, 🚗 Transport) only if `categories` is empty. `resetAndReseed()` erases everything but the settings, all or nothing: rows in FK-safe order, `sqlite_sequence`, and the household on this phone. Screens call `resetService.resetAllData()`, which also deletes the household secrets.
 
 Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId → categories.id`; `PRAGMA foreign_keys = ON` enforces both. There is no `accounts`/`users` table.
 
@@ -42,7 +42,9 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 | `transactionService.ts` | `validateTransaction` (positive finite amount, valid type, valid ISO date, existing category); `addTransaction`/`updateTransaction`/`deleteTransaction`; `addTransactions` (several as one unit); month-aware summaries (`getCurrentMonthSummary`, `getMonthlySummaries`); reporting helpers (`getCategorySpendingForMonth(…, type?)`, `getSpendingEvolutionForPeriods(…, categoryId?, type?)`, `getTransactionsForCategory`); `getNoteHistory` (source of the note suggestions, ranked by `utils/noteSuggestions.ts`) |
 | `budgetService.ts` | `getBudgetsWithCategories`, `saveBudgets` (delete-all + re-insert), `getBudgetHealthData` (a multi-table JOIN run directly via `db.getAllSync`, the one place a service bypasses the repository layer), `getAllCategoryBudgetData` |
 | `settingsService.ts` | Generic get/set/number/boolean helpers over the `settings` table, plus the month start day |
-| `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` |
+| `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` (both refuse while the phone is in a household) |
+| `resetService.ts` | `resetAllData`: the database (`resetAndReseed`), then the household secrets |
+| `household/` | `encryption.ts` (AES-GCM), `keys.ts` (six words, key pairs, check code), `records.ts` (encrypted transactions and categories, checked when opened), `secrets.ts` (secure storage). Unused before Phase 4; design in [phase-3-data-layer.md](./v2/tech/phase-3-data-layer.md) |
 | `backupFiles.ts` | `saveBackupFile` (folder dialog, write, read back), `pickBackupFile` (file dialog, size limit, strict UTF-8) |
 
 **Models** (TypeScript interfaces):

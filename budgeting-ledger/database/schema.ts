@@ -1,4 +1,6 @@
 import db from './connection';
+import { householdRepository } from './repositories/householdRepository';
+import { inTransaction } from './transaction';
 
 /** Adds a column when it is missing, on a new install as well, so that every phone gets the same table. */
 const addColumn = (table: 'categories' | 'transactions', column: string, type: string) => {
@@ -36,7 +38,7 @@ const createHouseholdTables = () => {
       myName TEXT,
       myRole TEXT CHECK (myRole IN ('owner', 'manager', 'member')),
       keyVersion INTEGER,
-      status TEXT NOT NULL CHECK (status IN ('connected', 'removed', 'disconnected', 'ended')),
+      status TEXT NOT NULL CHECK (status IN ('connected', 'restored', 'removed', 'disconnected', 'ended')),
       lastSyncAt TEXT,
       lastError TEXT
     );
@@ -182,11 +184,14 @@ export const initDatabase = () => {
 };
 
 // Clear all data and re-seed (for dev/reset purposes)
-export const resetAndReseed = () => {
-  // Delete in FK-safe order: budgets before the categories they point to
-  db.execSync('DELETE FROM budgets;');
-  db.execSync('DELETE FROM transactions;');
-  db.execSync('DELETE FROM categories;');
-  db.execSync(`DELETE FROM sqlite_sequence WHERE name IN ('transactions', 'categories', 'budgets');`);
-  seedData();
-};
+/** Erases everything but the settings, and forgets the household on this phone. All or nothing. */
+export const resetAndReseed = () =>
+  inTransaction(() => {
+    // Delete in FK-safe order: budgets before the categories they point to
+    db.execSync('DELETE FROM budgets;');
+    db.execSync('DELETE FROM transactions;');
+    db.execSync('DELETE FROM categories;');
+    db.execSync(`DELETE FROM sqlite_sequence WHERE name IN ('transactions', 'categories', 'budgets');`);
+    householdRepository.forget();
+    seedData();
+  });
