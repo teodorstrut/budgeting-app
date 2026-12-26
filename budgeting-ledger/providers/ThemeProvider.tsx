@@ -34,6 +34,8 @@ const ThemeContext = createContext<{
   theme: Theme;
   colorScheme: AppColorScheme;
   setColorScheme: (scheme: AppColorScheme) => void;
+  /** Shows the stored theme again (or the system's when none is stored) without storing anything. */
+  reloadColorScheme: () => void;
 } | null>(null);
 
 export const useTheme = () => {
@@ -54,8 +56,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     persistColorScheme(scheme);
   };
 
+  // After a backup was restored. setColorScheme would store a choice the person never made.
+  const reloadColorScheme = () => setColorSchemeState(getStoredColorScheme());
+
   return (
-    <ThemeContext.Provider value={{ theme, colorScheme, setColorScheme }}>
+    <ThemeContext.Provider value={{ theme, colorScheme, setColorScheme, reloadColorScheme }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -55,6 +55,19 @@ describe('ThemeProvider', () => {
     expect(second.result.current.colorScheme).toBe('light');
   });
 
+  it('reloads what is stored now, and stores nothing by doing so', async () => {
+    jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
+    setSetting('theme', 'dark');
+    const { result } = await renderHook(() => useTheme(), { wrapper });
+    db.runSync("DELETE FROM settings WHERE key = 'theme'");
+    await act(async () => result.current.reloadColorScheme());
+    expect(result.current.colorScheme).toBe('light'); // the system's
+    expect(storedTheme()).toBeUndefined();
+    setSetting('theme', 'dark');
+    await act(async () => result.current.reloadColorScheme());
+    expect(result.current.colorScheme).toBe('dark');
+  });
+
   it('falls back to the system scheme when the database is not ready (GOTCHAS)', async () => {
     jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
     closeDb(); // reading now throws "No test database"
