@@ -25,6 +25,7 @@ import { AppInputLabel } from '../components/ui/AppInputLabel';
 import { AppTextInput } from '../components/ui/AppTextInput';
 import { Header } from '../components/layout/Header';
 import { CategoryPickerModal } from '../components/ui/CategoryPickerModal';
+import { TransactionDateTimeField } from '../components/ui/TransactionDateTimeField';
 import { useCalculatorKeypad } from '../hooks/useCalculatorKeypad';
 import { formatAmountForCalculator } from '../utils/formatting';
 
@@ -48,6 +49,7 @@ export default function BillSplitter() {
   const [step, setStep] = useState<1 | 2>(1);
   const [totalAmount, setTotalAmount] = useState('');
   const [note, setNote] = useState('');
+  const [date, setDate] = useState(() => new Date());
   const calc = useCalculatorKeypad<'total' | number>(true, 'total');
   const [splits, setSplits] = useState<Split[]>([]);
   const [categoryPickerVisible, setCategoryPickerVisible] = useState(false);
@@ -173,7 +175,6 @@ export default function BillSplitter() {
       .filter((row) => row.cents > 0);
     rows[rows.length - 1].cents -= differenceCents;
 
-    const today = new Date().toISOString();
     try {
       // All rows or none: a failure part way must not leave some of them saved.
       transactionService.addTransactions(
@@ -184,7 +185,7 @@ export default function BillSplitter() {
             type: 'expense' as const,
             categoryId: row.categoryId,
             note: note.trim() || undefined,
-            date: today,
+            date: date.toISOString(),
           })),
       );
     } catch (error) {
@@ -235,6 +236,7 @@ export default function BillSplitter() {
               placeholder="What's this bill for?"
               testID="split-note"
             />
+            <TransactionDateTimeField value={date} onChange={setDate} />
           </View>
 
           <TouchableOpacity
