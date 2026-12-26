@@ -19,7 +19,7 @@ Example: the Transport category has earlier transactions with the note "Bus". Ty
 | 5 | At most **3** suggestions |
 | 6 | Notes that differ only in case or surrounding spaces count as one. The spelling shown is the most recent one |
 | 7 | A note identical to what is already in the field is not offered. A different capitalisation is ("bus" typed, "Bus" offered) |
-| 8 | Tapping a suggestion replaces the whole note and closes the dropdown. The keyboard stays open and the text can still be edited. Nothing is saved until Save / Update |
+| 8 | Tapping a suggestion replaces the whole note and closes the dropdown and the keyboard. Tapping the field again allows editing the text. Nothing is saved until Save / Update |
 | 9 | Changing the category or the type refreshes the suggestions. The typed text is kept |
 | 10 | When editing, the edited transaction does not count, so it never suggests its own note |
 | 11 | The dropdown also closes when the field loses focus or the keyboard is hidden, so it does not stay over the date field. Typing opens it again |
@@ -103,7 +103,7 @@ The coverage gate (90% lines and branches) applies to all new files.
 | `tests/utils/noteSuggestions.test.ts` | empty and space-only query; case-insensitive prefix; no mid-word match; grouping and latest spelling; all three sort keys; limit; exact match hidden, other capitalisation offered; non-ASCII letters |
 | `tests/database/repositories/transactionRepository.test.ts` | category and type filter; uncategorised; blank and `NULL` notes skipped; `excludeId`; read-only rows included |
 | `tests/components/simpleComponents.test.tsx` | renders the rows, reports the tapped note, floats (absolute position) where told, renders nothing when empty |
-| `tests/app/add.test.tsx` | hidden until focused and typed; placed under the field and outside the card; tap fills the note and Save stores it; closes on choice and on keyboard hide, reopens on typing; category and type change refresh; edit excludes itself |
+| `tests/app/add.test.tsx` | hidden until focused and typed; placed under the field and outside the card; tap fills the note and Save stores it; closes on choice (with the keyboard) and on keyboard hide, reopens on typing; category and type change refresh; edit excludes itself |
 
 ### Manual checks
 

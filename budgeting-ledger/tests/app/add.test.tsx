@@ -445,6 +445,17 @@ describe('Add screen: note suggestions', () => {
     expect(within(screen.getByTestId('transaction-card')).queryByTestId('note-suggestions')).toBeNull();
   });
 
+  it('choosing one hides the keyboard; typing does not', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockClear();
+    makeTransaction({ note: 'Bus' });
+    await renderAdd();
+    await typeNote('b');
+    expect(dismiss).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('note-suggestion-0'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(noteField().props.value).toBe('Bus');
+  });
+
   it('closes when one is chosen, and typing opens it again', async () => {
     makeTransaction({ note: 'Bus' });
     makeTransaction({ note: 'Bus' });

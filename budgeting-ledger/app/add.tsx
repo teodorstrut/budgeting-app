@@ -302,6 +302,7 @@ export default function AddTransaction() {
           onSelect={(suggestion) => {
             setNote(suggestion);
             setSuggestionsOpen(false);
+            Keyboard.dismiss();
           }}
           style={[styles.noteSuggestions, { top: cardTop + noteBottomInCard }]}
         />
