@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Join a household - Budgeting Ledger</title>
+<style>
+  :root { color-scheme: light dark; --back: #f6fafe; --text: #0f172a; --soft: #3c4947; --main: #006b5f; --on-main: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --back: #0d131f; --text: #dde2f3; --soft: #bbc9c7; --main: #6feee1; --on-main: #003733; } }
+  body { margin: 0; background: var(--back); color: var(--text); font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 28rem; margin: 0 auto; padding: 3rem 1.25rem; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .75rem; }
+  p { color: var(--soft); margin: 0 0 1.25rem; }
+  a.button { display: block; text-align: center; padding: 1rem; border-radius: 1rem; background: var(--main); color: var(--on-main); font-weight: 700; text-decoration: none; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <section id="invite" hidden>
+    <h1>Join a household</h1>
+    <p>Somebody invited you to share a budget in Budgeting Ledger.</p>
+    <p><a class="button" id="open" href="#">Open in Budgeting Ledger</a></p>
+    <p>Nothing happens? Install the app on this phone first, then open this invite again.</p>
+    <p>You can also copy this page's address and paste it in the app: Settings, Household cloud, I'm joining someone else's household.</p>
+  </section>
+  <section id="no-invite">
+    <h1>This invite is not complete</h1>
+    <p>Ask the owner of the household to send the link again, and open all of it.</p>
+  </section>
+</main>
+<script>
+  // The settings of the household stand after the "#". A browser never sends that part to a server.
+  var show = function () {
+    var invite = location.hash.slice(1);
+    var complete = /^v=\d+&[\w=&.:%-]+$/.test(invite);
+    document.getElementById('invite').hidden = !complete;
+    document.getElementById('no-invite').hidden = complete;
+    if (complete) document.getElementById('open').href = 'budgetingledger://join?' + invite;
+  };
+  show();
+  window.addEventListener('hashchange', show);
+</script>
+</body>
+</html>

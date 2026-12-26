@@ -183,3 +183,11 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 **Step 4.1, done 2026-12-26.** The two rule changes (3.3, 3.4) and all household actions. One set of tests runs against the version in memory and against the real one with our rules on the local Firestore emulator. Three faults put in on purpose were all noticed.
 - Creating the household and starting a reset can be repeated safely with the same key (section 5).
 - Approving somebody again keeps the notes about their deleted transactions, so other phones still find out.
+
+**Step 4.2, done 2026-12-26.** `connection.ts` (sign-in and database of one Firebase project), `sessionStorage.ts` (the sign-in as one value in secure storage), `projectSettings.ts` (reads what was copied from the Firebase website) and `setupCheck.ts` (what a project still needs). `npm run test:firestore` now also starts the sign-in emulator, on port 9099.
+- The emulator tests use the build of the sign-in library that the phone uses. Jest would take the one for Node, which cannot keep the sign-in.
+- The setup check asks three times in a row before it says that the rules are published, because old and new rules answer in turns for some minutes.
+
+**Step 4.3, done 2026-12-26.** The invite link (`invite.ts`), the QR code and the web page in `docs/join/` of the repository. The link itself and the button on the page both open the join screen.
+- The page is only online after the owner switches on GitHub Pages for the `docs` folder of `main`.
+- Opening the app without the button also needs `assetlinks.json` in a second repository, `teodorstrut.github.io` (section 3.1). The app is prepared for it.

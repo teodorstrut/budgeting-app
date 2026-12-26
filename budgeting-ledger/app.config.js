@@ -89,6 +89,16 @@ module.exports = {
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
       package: 'com.teodorstrut.budgetingledger',
+      // Invites open the app directly once https://teodorstrut.github.io/.well-known/assetlinks.json names it.
+      // Until then Android opens the web page, which has a button (docs/v2/tech/phase-4-membership.md 3.1).
+      intentFilters: [
+        {
+          action: 'VIEW',
+          autoVerify: true,
+          data: [{ scheme: 'https', host: 'teodorstrut.github.io', pathPrefix: '/budgeting-app/join' }],
+          category: ['BROWSABLE', 'DEFAULT'],
+        },
+      ],
     },
     web: {
       output: 'static',
