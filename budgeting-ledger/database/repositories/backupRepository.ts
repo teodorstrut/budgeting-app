@@ -1,4 +1,5 @@
 import db from '../connection';
+import { inTransaction } from '../transaction';
 import { SETTING_KEYS } from '../../constants/settings';
 import type { BackupBudget, BackupCategory, BackupFile, BackupTransaction } from '../../utils/backupFormat';
 
@@ -19,37 +20,6 @@ export interface CurrentData {
   theme: string | null;
 }
 
-/** Someone else is writing, or a transaction is already open. Trying again later can work. */
-export class DatabaseBusyError extends Error {}
-
-const BUSY = /database is locked|within a transaction/i;
-
-const begin = (sql: string): void => {
-  try {
-    db.execSync(sql);
-  } catch (error) {
-    const { message } = error as Error;
-    throw BUSY.test(message) ? new DatabaseBusyError(message) : error;
-  }
-};
-
-/** Runs `work` in a transaction: all of it is kept or, on any error, none of it. */
-const inTransaction = <T>(beginSql: string, work: () => T): T => {
-  begin(beginSql); // outside the try: a transaction that did not start is not ours to roll back
-  try {
-    const result = work();
-    db.execSync('COMMIT');
-    return result;
-  } catch (error) {
-    try {
-      db.execSync('ROLLBACK');
-    } catch {
-      // SQLite already rolled back by itself after some errors. The first error is the one that matters.
-    }
-    throw error;
-  }
-};
-
 const getSetting = (key: string): string | null =>
   (db.getFirstSync('SELECT value FROM settings WHERE key = ?', [key]) as { value: string } | null)?.value ?? null;
 
@@ -66,7 +36,7 @@ const count = (table: 'categories' | 'budgets' | 'transactions'): number =>
 export const backupRepository = {
   /** Everything the person has, read at one moment. */
   readSnapshot: (): BackupSnapshot =>
-    inTransaction('BEGIN', () => ({
+    inTransaction(() => ({
       categories: db.getAllSync('SELECT id, emoji, name, type FROM categories ORDER BY id') as BackupCategory[],
       budgets: db.getAllSync('SELECT categoryId, amount FROM budgets ORDER BY categoryId') as BackupBudget[],
       transactions: db.getAllSync(
@@ -75,7 +45,7 @@ export const backupRepository = {
       ) as BackupTransaction[],
       monthStartDay: getSetting(SETTING_KEYS.MONTH_START_DAY),
       theme: getSetting(SETTING_KEYS.THEME),
-    })),
+    }), 'BEGIN'),
 
   /** What is on this phone now and would be replaced. */
   getCurrent: (): CurrentData => ({
@@ -91,7 +61,7 @@ export const backupRepository = {
    * changes nothing and throws. Ids are kept, so exporting again gives the same file.
    */
   replaceAll: (file: BackupFile): void =>
-    inTransaction('BEGIN IMMEDIATE', () => {
+    inTransaction(() => {
       // Children before parents (foreign keys).
       db.execSync('DELETE FROM budgets');
       db.execSync('DELETE FROM transactions');

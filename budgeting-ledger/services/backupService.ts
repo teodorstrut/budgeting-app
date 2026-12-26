@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
-import { backupRepository, DatabaseBusyError } from '../database/repositories/backupRepository';
+import { backupRepository } from '../database/repositories/backupRepository';
+import { DatabaseBusyError } from '../database/transaction';
 import {
   BACKUP_APP,
   CURRENT_FORMAT_VERSION,

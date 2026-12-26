@@ -4,7 +4,8 @@
  * Specification: docs/v2/tech/phase-1-backup.md, D2 to D4, 5.2, 5.3 and 8.2.
  */
 import db from '@/database/connection';
-import { backupRepository, DatabaseBusyError } from '@/database/repositories/backupRepository';
+import { backupRepository } from '@/database/repositories/backupRepository';
+import { DatabaseBusyError } from '@/database/transaction';
 import { budgetService } from '@/services/budgetService';
 import { transactionService } from '@/services/transactionService';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
@@ -111,11 +112,11 @@ describe('replaceAll', () => {
     backupRepository.replaceAll(makeFile());
     expect(snapshotDb()).toEqual({
       categories: [
-        { id: 3, emoji: '🍎', name: 'Food', type: 'expense' },
-        { id: 20, emoji: null, name: 'Pay', type: 'income' },
+        { id: 3, emoji: '🍎', name: 'Food', type: 'expense', remoteId: null },
+        { id: 20, emoji: null, name: 'Pay', type: 'income', remoteId: null },
       ],
       budgets: [{ categoryId: 3, amount: 250.5 }],
-      transactions: makeFile().transactions,
+      transactions: makeFile().transactions.map((t) => ({ ...t, remoteId: null })),
       settings: [{ key: 'monthStartDay', value: '15' }, { key: 'theme', value: 'light' }],
     });
   });

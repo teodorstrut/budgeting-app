@@ -8,10 +8,11 @@ Defined in `database/schema.ts` (`createTables()`), run on every app start — s
 
 | Table | Columns | Notes |
 |---|---|---|
-| `categories` | `id` PK autoincrement · `emoji` TEXT · `name` TEXT NOT NULL · `type` TEXT NOT NULL (`'income'\|'expense'`) | |
-| `transactions` | `id` PK autoincrement · `amount` REAL NOT NULL CHECK(≥0) · `type` TEXT NOT NULL CHECK IN ('income','expense') · `categoryId` INTEGER FK→`categories(id)` · `note` TEXT · `date` TEXT NOT NULL (ISO) · `createdAt`/`updatedAt` TEXT DEFAULT CURRENT_TIMESTAMP | Indexes: `idx_transactions_date`, `idx_transactions_categoryId`, `idx_transactions_type` |
+| `categories` | `id` PK autoincrement · `emoji` TEXT · `name` TEXT NOT NULL · `type` TEXT NOT NULL (`'income'\|'expense'`) · `remoteId` TEXT | `remoteId`: which shared category this is, empty = private; unique where set. Not used before Phase 4 |
+| `transactions` | `id` PK autoincrement · `amount` REAL NOT NULL CHECK(≥0) · `type` TEXT NOT NULL CHECK IN ('income','expense') · `categoryId` INTEGER FK→`categories(id)` · `note` TEXT · `date` TEXT NOT NULL (ISO) · `createdAt`/`updatedAt` TEXT DEFAULT CURRENT_TIMESTAMP · `remoteId` TEXT | Indexes: `idx_transactions_date`, `idx_transactions_categoryId`, `idx_transactions_type`, `idx_transactions_remoteId` (unique, where set) |
 | `budgets` | `id` PK autoincrement · `categoryId` INTEGER NOT NULL UNIQUE FK→`categories(id)` · `amount` REAL NOT NULL CHECK(≥0) | One budget per category, enforced by the UNIQUE constraint. Table is dropped and recreated if a legacy `period` column is detected. |
 | `settings` | `id` PK · `key` TEXT UNIQUE NOT NULL · `value` TEXT | Generic key/value store — app settings: theme, month-start-day (`settingsService.ts`) |
+| `household`, `household_members`, `household_categories`, `household_transactions`, `household_outbox`, `sync_cursors` | See [v2/SCHEMA.md](./v2/SCHEMA.md) section 2 | For sharing with a household. Always empty until Phase 4. The copies of other people's data have no foreign keys, on purpose |
 
 **Phones that had Google Sheets sync** end up with the same tables as a new install. `database/sheetsCleanup.ts` removes, once: the tables `sync_configs` and `sync_deletions`, the columns `transactions.ownerKey`, `transactions.isReadOnly`, `categories.ownerKey` and `categories.isAdopted`, the settings `google*` and `categorySync*`, and the Google sign-in in `expo-secure-store`.
 
@@ -32,11 +33,13 @@ Relationships: `transactions.categoryId → categories.id`, `budgets.categoryId 
 
 `getExpenseTotalForDateRange` and `getCategoryTotalsForDateRange` both default their `type` param to `'expense'` but accept `'income'` too — despite the former's name, both are used to power expense *or* income aggregates (see Reports in [FUNCTIONAL.md](./FUNCTIONAL.md)).
 
+**All or nothing:** `database/transaction.ts` has `inTransaction(work)`. Everything that must be saved together goes through it; nothing else writes `BEGIN`, `COMMIT` or `ROLLBACK`. It cannot be nested and throws `DatabaseBusyError` when another transaction is open.
+
 **Services** (`services/`) sit above repositories and hold everything else — screens call these, never repositories directly:
 
 | Service | Responsibility |
 |---|---|
-| `transactionService.ts` | `validateTransaction` (positive finite amount, valid type, valid ISO date, existing category); `addTransaction`/`updateTransaction`/`deleteTransaction`; `addTransactions` (several as one unit, in an explicit `BEGIN/COMMIT/ROLLBACK`); month-aware summaries (`getCurrentMonthSummary`, `getMonthlySummaries`); reporting helpers (`getCategorySpendingForMonth(…, type?)`, `getSpendingEvolutionForPeriods(…, categoryId?, type?)`, `getTransactionsForCategory`); `getNoteHistory` (source of the note suggestions, ranked by `utils/noteSuggestions.ts`) |
+| `transactionService.ts` | `validateTransaction` (positive finite amount, valid type, valid ISO date, existing category); `addTransaction`/`updateTransaction`/`deleteTransaction`; `addTransactions` (several as one unit); month-aware summaries (`getCurrentMonthSummary`, `getMonthlySummaries`); reporting helpers (`getCategorySpendingForMonth(…, type?)`, `getSpendingEvolutionForPeriods(…, categoryId?, type?)`, `getTransactionsForCategory`); `getNoteHistory` (source of the note suggestions, ranked by `utils/noteSuggestions.ts`) |
 | `budgetService.ts` | `getBudgetsWithCategories`, `saveBudgets` (delete-all + re-insert), `getBudgetHealthData` (a multi-table JOIN run directly via `db.getAllSync`, the one place a service bypasses the repository layer), `getAllCategoryBudgetData` |
 | `settingsService.ts` | Generic get/set/number/boolean helpers over the `settings` table, plus the month start day |
 | `backupService.ts` | `createBackup` (refuses to make a file it could not import), `previewImport`, `applyImport` |

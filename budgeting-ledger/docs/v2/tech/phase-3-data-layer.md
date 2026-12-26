@@ -1,6 +1,6 @@
 # Phase 3 technical analysis: the data layer on the phone
 
-Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. **No code is written yet.** The owner's answers are in section 9, and PLAN.md and SCHEMA.md follow this document (step 3.1 is done). Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.3, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 3, and [SCHEMA.md](../SCHEMA.md). Google Sheets sync is removed before this phase. Steps 3.1 and 3.2 are done, see section 10. The owner's answers are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -172,3 +172,12 @@ The owner asked for the simplest version with the least to build.
 - The price: transactions that are not in the backup and were never shared are lost, as with every import. The owner needs the six words again.
 
 Settled in their own phase: the texts of the reset (Phase 4), how the app says that the old phone should no longer be used (Phase 4), and the message for a note that is too long (Phase 6).
+
+## 10. Progress
+
+**3.2, tables and the shared helper (2026-12-26).** `database/schema.ts`, `database/transaction.ts`.
+- The git history has seven table layouts, from April to December 2026. The update is tested from all of them: every row stays, a second start changes nothing, and a start interrupted at any statement is finished by the next one. Layouts since the database is encrypted (2026-04-23) end up exactly like a new install.
+- The four places that wrote their own `BEGIN` / `COMMIT` now use `inTransaction`. Saving budgets and split bills therefore takes the write lock at the start instead of at the first change; with one connection nobody notices.
+- `household` allows an empty owner, account and role: after restoring a backup they are not known before the person signs in (section 6).
+- The test that lists the exported columns names `remoteId` as not exported yet. Step 3.5 adds it with format version 2. Until then nothing sets it.
+- Not yet tried on the emulator's encrypted database; that is step 3.8.

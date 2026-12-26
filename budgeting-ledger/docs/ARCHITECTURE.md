@@ -59,6 +59,7 @@ budgeting-ledger/
 ├── database/
 │   ├── connection.ts         Async DB init → exports a synchronous db handle
 │   ├── schema.ts              Table DDL, idempotent migrations, seed data, reset/reseed
+│   ├── transaction.ts         inTransaction: several changes, all or nothing
 │   ├── sheetsCleanup.ts       One-time clean-up on phones that had Google Sheets sync
 │   └── repositories/          One raw-SQL file per table
 ├── services/                  Business logic layer — screens call these, never repositories

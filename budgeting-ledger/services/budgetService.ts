@@ -2,6 +2,7 @@ import { budgetRepository } from '../database/repositories/budgetRepository';
 import { categoryRepository } from '../database/repositories/categoryRepository';
 import { transactionService } from './transactionService';
 import db from '../database/connection';
+import { inTransaction } from '../database/transaction';
 
 export interface BudgetEntry {
   categoryId: number;
@@ -42,19 +43,14 @@ export const budgetService = {
    * Items with amount <= 0 are skipped (treated as removed).
    */
   saveBudgets: (items: { categoryId: number; amount: number }[]): void => {
-    db.execSync('BEGIN TRANSACTION');
-    try {
+    inTransaction(() => {
       budgetRepository.deleteAll();
       for (const item of items) {
         if (item.amount > 0) {
           budgetRepository.upsert(item.categoryId, item.amount);
         }
       }
-      db.execSync('COMMIT');
-    } catch (error) {
-      db.execSync('ROLLBACK');
-      throw error;
-    }
+    });
   },
 
   /**

@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import db from './connection';
+import { inTransaction } from './transaction';
 
 /** Where the removed Google Sheets sync kept the Google sign-in. */
 const GOOGLE_SECURE_KEYS = [
@@ -45,8 +46,7 @@ export const removeSheetsLeftovers = async (): Promise<void> => {
   if (!hasTable('sync_configs')) return;
   const signInForgotten = await forgetGoogleSignIn();
 
-  db.execSync('BEGIN IMMEDIATE');
-  try {
+  inTransaction(() => {
     // Before the columns: SQLite refuses to drop a column that an index uses.
     db.execSync('DROP INDEX IF EXISTS idx_transactions_foreign_key');
     // An install that skipped versions may lack some columns, and a repeated clean-up has none left.
@@ -56,9 +56,5 @@ export const removeSheetsLeftovers = async (): Promise<void> => {
     db.execSync(`DELETE FROM settings WHERE key LIKE 'google%' OR key LIKE 'categorySync%'`);
     db.execSync('DROP TABLE IF EXISTS sync_deletions');
     if (signInForgotten) db.execSync('DROP TABLE sync_configs');
-    db.execSync('COMMIT');
-  } catch (error) {
-    db.execSync('ROLLBACK');
-    throw error;
-  }
+  });
 };

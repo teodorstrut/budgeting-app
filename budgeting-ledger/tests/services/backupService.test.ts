@@ -271,11 +271,13 @@ describe('what must not be in the file', () => {
     );
   });
 
+  // remoteId joins the file with format version 2 (docs/v2/tech/phase-3-data-layer.md, step 3.5). Until then
+  // nothing in the app sets it.
   it('covers every column of the exported tables, or leaves it out on purpose', () => {
     const columns = (table: string) => db.getAllSync(`PRAGMA table_info(${table})`).map((c: { name: string }) => c.name);
-    expect(columns('categories')).toEqual(['id', 'emoji', 'name', 'type']);
+    expect(columns('categories')).toEqual(['id', 'emoji', 'name', 'type', 'remoteId']);
     expect(columns('budgets')).toEqual(['id', 'categoryId', 'amount']);
-    expect(columns('transactions')).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt']);
+    expect(columns('transactions')).toEqual(['id', 'amount', 'type', 'categoryId', 'note', 'date', 'createdAt', 'updatedAt', 'remoteId']);
   });
 });
 

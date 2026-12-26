@@ -11,6 +11,11 @@ const tableNames = (): string[] =>
     .getAllSync(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
     .map((t: any) => t.name);
 
+const ALL_TABLES = [
+  'budgets', 'categories', 'household', 'household_categories', 'household_members', 'household_outbox',
+  'household_transactions', 'settings', 'sync_cursors', 'transactions',
+];
+
 const SEED_NAMES = ['Groceries', 'Rent', 'Utilities', 'Dining Out', 'Transport'];
 
 /** The tables as the very first installs created them. */
@@ -44,11 +49,14 @@ describe('createTables', () => {
 
   it('creates every table and index on an empty database', () => {
     createTables();
-    expect(tableNames()).toEqual(['budgets', 'categories', 'settings', 'transactions']);
+    expect(tableNames()).toEqual(ALL_TABLES);
     const indexes = db
       .getAllSync(`SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name`)
       .map((i: any) => i.name);
-    expect(indexes).toEqual(['idx_transactions_categoryId', 'idx_transactions_date', 'idx_transactions_type']);
+    expect(indexes).toEqual([
+      'idx_categories_remoteId', 'idx_household_transactions_category', 'idx_household_transactions_date',
+      'idx_transactions_categoryId', 'idx_transactions_date', 'idx_transactions_remoteId', 'idx_transactions_type',
+    ]);
   });
 
   it('is safe to run again and again (it runs on every app start)', () => {
@@ -87,7 +95,7 @@ describe('createTables on a database from an older version', () => {
     expect(db.getFirstSync('SELECT * FROM transactions')).toMatchObject({ amount: 9.5, note: 'apples' });
     expect(db.getFirstSync('SELECT * FROM categories')).toMatchObject({ name: 'Groceries' });
     expect(db.getFirstSync(`SELECT value FROM settings WHERE key = 'monthStartDay'`)).toEqual({ value: '15' });
-    expect(tableNames()).toEqual(['budgets', 'categories', 'settings', 'transactions']);
+    expect(tableNames()).toEqual(ALL_TABLES);
   });
 
   it('drops and recreates budgets when the legacy period column exists (data is discarded, GOTCHAS)', () => {

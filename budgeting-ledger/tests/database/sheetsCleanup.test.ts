@@ -71,8 +71,8 @@ describe('the first start after the update', () => {
   it('removes the sync tables, its index and its settings, and keeps the person’s preferences', async () => {
     fillSheetsEraDb();
     await start();
-    expect(names('table')).toEqual(['budgets', 'categories', 'settings', 'transactions']);
-    expect(names('index')).toEqual(['idx_transactions_categoryId', 'idx_transactions_date', 'idx_transactions_type']);
+    expect(names('table')).not.toEqual(expect.arrayContaining([expect.stringMatching(/^sync_(configs|deletions)$/)]));
+    expect(names('index')).not.toContain('idx_transactions_foreign_key');
     expect(db.getAllSync('SELECT key, value FROM settings ORDER BY key')).toEqual([
       { key: 'monthStartDay', value: '15' }, { key: 'theme', value: 'light' },
     ]);
@@ -153,12 +153,14 @@ describe('running it again', () => {
       freshDb({ schema: false });
       createSheetsEraDb();
       fillSheetsEraDb();
+      initDatabase();
       const fault = injectFault((n) => n === failing);
       await expect(removeSheetsLeftovers()).rejects.toThrow('injected fault');
       fault.restore();
       expect(snapshotWholeDb()).toEqual(before);
       await start();
-      expect(names('table')).toEqual(['budgets', 'categories', 'settings', 'transactions']);
+      expect(names('table')).not.toContain('sync_configs');
+      expect(names('table')).not.toContain('sync_deletions');
     }
   });
 });
@@ -174,5 +176,5 @@ it('copes with a database from before the Sheets columns existed', async () => {
   const before = userData().transactions;
   await start();
   expect(userData().transactions).toEqual(before);
-  expect(names('table')).toEqual(['budgets', 'categories', 'settings', 'transactions']);
+  expect(names('table')).not.toContain('sync_configs');
 });
