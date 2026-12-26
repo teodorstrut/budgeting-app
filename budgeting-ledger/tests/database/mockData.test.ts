@@ -50,8 +50,14 @@ describe('seedMockData', () => {
       expect(r.type).toBe(r.categoryType);
       expect(r.date <= new Date().toISOString()).toBe(true);
     }
-    const salaryMonths = new Set(rows.filter((r: any) => r.categoryName === 'Salary').map((r: any) => r.date.slice(0, 7)));
-    expect(salaryMonths.size).toBeGreaterThanOrEqual(6);
+    // Grouped by LOCAL month, as the generator picks its dates: a salary in the first or last hours of a
+    // month has a UTC date in the neighbouring month, which made this fail at random in test:tz.
+    const localMonth = (iso: string) => {
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${d.getMonth()}`;
+    };
+    const salaryMonths = new Set(rows.filter((r: any) => r.categoryName === 'Salary').map((r: any) => localMonth(r.date)));
+    expect(salaryMonths.size).toBe(6);
   });
 
   it('only budgets expense categories', () => {
