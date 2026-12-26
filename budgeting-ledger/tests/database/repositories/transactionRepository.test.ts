@@ -48,6 +48,48 @@ describe('transactionRepository', () => {
     });
   });
 
+  describe('getNoteHistory', () => {
+    it('returns the notes of one category and type, newest first, one per transaction', () => {
+      const transport = makeCategory();
+      const other = makeCategory();
+      makeTransaction({ categoryId: transport, note: 'Bus', date: '2026-03-01' });
+      makeTransaction({ categoryId: transport, note: 'Taxi', date: '2026-03-20' });
+      makeTransaction({ categoryId: transport, note: 'Bus', date: '2026-03-10' });
+      makeTransaction({ categoryId: transport, note: 'Refund', type: 'income' });
+      makeTransaction({ categoryId: other, note: 'Bread' });
+      makeTransaction({ note: 'No category' });
+      expect(transactionRepository.getNoteHistory(transport, 'expense')).toEqual([
+        { note: 'Taxi', date: '2026-03-20' },
+        { note: 'Bus', date: '2026-03-10' },
+        { note: 'Bus', date: '2026-03-01' },
+      ]);
+    });
+
+    it('reads uncategorised transactions when the category is null', () => {
+      makeTransaction({ categoryId: makeCategory(), note: 'Bus' });
+      makeTransaction({ note: 'Loose' });
+      expect(transactionRepository.getNoteHistory(null, 'expense').map((n) => n.note)).toEqual(['Loose']);
+    });
+
+    it('skips missing and blank notes', () => {
+      makeTransaction({ note: null });
+      makeTransaction({ note: '' });
+      makeTransaction({ note: '   ' });
+      expect(transactionRepository.getNoteHistory(null, 'expense')).toEqual([]);
+    });
+
+    it('leaves out only the transaction asked for', () => {
+      const edited = makeTransaction({ note: 'Edited' });
+      makeTransaction({ note: 'Other' });
+      expect(transactionRepository.getNoteHistory(null, 'expense', edited).map((n) => n.note)).toEqual(['Other']);
+    });
+
+    it('includes read-only rows of another owner', () => {
+      makeTransaction({ note: 'From the Sheet', ownerKey: 'bob', isReadOnly: 1 });
+      expect(transactionRepository.getNoteHistory(null, 'expense').map((n) => n.note)).toEqual(['From the Sheet']);
+    });
+  });
+
   describe('getByDateRange', () => {
     it('includes both end days and excludes the days outside', () => {
       makeTransaction({ date: '2026-02-28', note: 'before' });

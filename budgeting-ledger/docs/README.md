@@ -8,3 +8,10 @@
 | [DEVELOPMENT_HISTORY.md](./DEVELOPMENT_HISTORY.md) | Historical record of the v1.0 and v1.1 milestones — past bugs, root causes, fixes, and feature deliveries. Not current-state documentation. |
 
 These four files replace what used to be scattered across `.github/copilot-instructions.md`, `.github/instructions/budgeting-ledger.instructions.md`, `development-plan*.md`, and `audit/Security_Audit.md`. The original `mdfiles/app-description.md` (informal product brief) is kept as-is as source material.
+
+## Feature notes
+
+| Doc | Feature |
+|---|---|
+| [features/note-autocomplete.md](./features/note-autocomplete.md) | Note suggestions from the selected category on Add / Edit Transaction |
+| [features/split-bill-date.md](./features/split-bill-date.md) | Choosing the date and time of a split bill |

@@ -167,6 +167,14 @@ export const transactionService = {
     return transactions.slice(0, limit);
   },
 
+  /**
+   * Notes already used in a category (null = uncategorised), the source of the note suggestions.
+   * Pass excludeId to leave out the transaction being edited.
+   */
+  getNoteHistory: (categoryId: number | null, type: 'income' | 'expense', excludeId?: number) => {
+    return transactionRepository.getNoteHistory(categoryId, type, excludeId);
+  },
+
   getRowsForGoogleSync: (): SyncRow[] => {
     const categoriesById = getCategoryMap();
     return transactionRepository.getAll()

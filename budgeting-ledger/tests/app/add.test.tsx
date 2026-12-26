@@ -399,6 +399,118 @@ describe('Add screen: type and categories', () => {
   });
 });
 
+describe('Add screen: note suggestions', () => {
+  const noteField = () => screen.getByTestId('note-input');
+  const suggestions = () => screen.queryAllByTestId(/^note-suggestion-/).map((node) => within(node).getByText(/.+/).props.children);
+  /** Focuses the note field and types. */
+  const typeNote = async (text: string) => {
+    await fireEvent(noteField(), 'focus');
+    await fireEvent.changeText(noteField(), text);
+  };
+
+  it('offers earlier notes of the selected category; tapping one fills the note, and Save stores it', async () => {
+    const { food, rent } = seedCategories();
+    makeTransaction({ categoryId: food, note: 'Bus' });
+    makeTransaction({ categoryId: rent, note: 'Balcony' });
+    await renderAdd();
+    await press('5', 'done');
+    await typeNote('b');
+    expect(suggestions()).toEqual(['Bus']); // Food is the default category
+    await fireEvent.press(screen.getByTestId('note-suggestion-0'));
+    expect(noteField().props.value).toBe('Bus');
+    expect(suggestions()).toEqual([]);
+    expect(savedTransactions()).toHaveLength(2); // nothing is saved until Save
+    await fireEvent.press(screen.getByText('Save Transaction'));
+    expect(savedTransactions().find((t) => t.amount === 5)).toMatchObject({ categoryId: food, note: 'Bus' });
+  });
+
+  it('shows them only while the field is focused and has text', async () => {
+    makeTransaction({ note: 'Bus' });
+    await renderAdd();
+    await fireEvent(noteField(), 'focus');
+    expect(suggestions()).toEqual([]);
+    await fireEvent.changeText(noteField(), 'b');
+    expect(suggestions()).toEqual(['Bus']);
+    await fireEvent(noteField(), 'blur');
+    expect(suggestions()).toEqual([]);
+  });
+
+  it('floats right under the note field, outside the card, so the form does not move', async () => {
+    makeTransaction({ note: 'Bus' });
+    await renderAdd();
+    await fireEvent.layout(screen.getByTestId('transaction-card'), { y: 100, width: 300, height: 400 });
+    await fireEvent.layout(noteField(), { y: 250, width: 280, height: 48 });
+    await typeNote('b');
+    expect(screen.getByTestId('note-suggestions')).toHaveStyle({ position: 'absolute', top: 398 });
+    expect(within(screen.getByTestId('transaction-card')).queryByTestId('note-suggestions')).toBeNull();
+  });
+
+  it('choosing one hides the keyboard; typing does not', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockClear();
+    makeTransaction({ note: 'Bus' });
+    await renderAdd();
+    await typeNote('b');
+    expect(dismiss).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('note-suggestion-0'));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(noteField().props.value).toBe('Bus');
+  });
+
+  it('closes when one is chosen, and typing opens it again', async () => {
+    makeTransaction({ note: 'Bus' });
+    makeTransaction({ note: 'Bus' });
+    makeTransaction({ note: 'Bus ticket' });
+    await renderAdd();
+    await typeNote('b');
+    expect(suggestions()).toEqual(['Bus', 'Bus ticket']);
+    await fireEvent.press(screen.getByTestId('note-suggestion-0'));
+    expect(noteField().props.value).toBe('Bus');
+    expect(suggestions()).toEqual([]); // although "Bus ticket" starts with "Bus"
+    await fireEvent.changeText(noteField(), 'Bus ');
+    expect(suggestions()).toEqual(['Bus ticket']);
+  });
+
+  it('closes when the keyboard is hidden, and stops listening when the screen is left', async () => {
+    const remove = jest.fn();
+    const addListener = jest.spyOn(Keyboard, 'addListener').mockReturnValue({ remove } as any);
+    makeTransaction({ note: 'Bus' });
+    const { unmount } = await renderAdd();
+    await typeNote('b');
+    expect(suggestions()).toEqual(['Bus']);
+    const [, onHide] = addListener.mock.calls.find(([event]) => event === 'keyboardDidHide')!;
+    await act(async () => onHide({} as any));
+    expect(suggestions()).toEqual([]);
+    await unmount();
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it('follows the category and the type, and keeps the typed text', async () => {
+    const { food, rent, bonus } = seedCategories();
+    makeTransaction({ categoryId: food, note: 'Bread' });
+    makeTransaction({ categoryId: rent, note: 'Balcony' });
+    makeTransaction({ categoryId: bonus, note: 'Big sale', type: 'income' });
+    await renderAdd();
+    await typeNote('b');
+    expect(suggestions()).toEqual(['Bread']);
+    await openPicker();
+    await fireEvent.press(chip('Rent'));
+    expect(suggestions()).toEqual(['Balcony']);
+    await fireEvent.press(screen.getByText('Income'));
+    expect(suggestions()).toEqual(['Big sale']);
+    expect(noteField().props.value).toBe('b');
+  });
+
+  it('an edited transaction does not suggest its own note', async () => {
+    const { food } = seedCategories();
+    const id = makeTransaction({ categoryId: food, note: 'Bus ticket' });
+    makeTransaction({ categoryId: food, note: 'Butter' });
+    setSearchParams({ editId: String(id) });
+    await renderAdd();
+    await typeNote('bu');
+    expect(suggestions()).toEqual(['Butter']);
+  });
+});
+
 describe('Add screen: saving a new transaction', () => {
   it('refuses an empty amount with an alert, and saves nothing', async () => {
     const alert = alertSpy();

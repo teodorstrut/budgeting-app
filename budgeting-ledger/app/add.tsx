@@ -27,8 +27,10 @@ import { CategoryPickerModal } from '../components/ui/CategoryPickerModal';
 import { AppInputLabel } from '../components/ui/AppInputLabel';
 import { AppTextInput } from '../components/ui/AppTextInput';
 import { AppSelectorField } from '../components/ui/AppSelectorField';
+import { NoteSuggestions } from '../components/ui/NoteSuggestions';
 import { transactionRepository } from '../database/repositories/transactionRepository';
 import { confirmDialog } from '../utils/confirmDialog';
+import { rankNoteSuggestions } from '../utils/noteSuggestions';
 import { useCalculatorKeypad } from '../hooks/useCalculatorKeypad';
 
 export default function AddTransaction() {
@@ -46,6 +48,10 @@ export default function AddTransaction() {
   const [amount, setAmount] = useState('');
   const [type, setType] = useState<'income' | 'expense'>('expense');
   const [note, setNote] = useState('');
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  // Measured, to place the suggestions dropdown right under the note field.
+  const [cardTop, setCardTop] = useState(0);
+  const [noteBottomInCard, setNoteBottomInCard] = useState(0);
   const [date, setDate] = useState(() => {
     if (params.date) {
       const parsed = new Date(params.date);
@@ -120,6 +126,20 @@ export default function AddTransaction() {
     [categories, categoryId]
   );
 
+  // Read once per category, not per keystroke. The edited transaction must not suggest its own note.
+  const noteHistory = useMemo(
+    () => transactionService.getNoteHistory(categoryId, type, isEditing ? editId : undefined),
+    [categoryId, type, isEditing, editId]
+  );
+  const noteSuggestions = suggestionsOpen ? rankNoteSuggestions(noteHistory, note) : [];
+
+  // The dropdown lies over the date field. On Android the keyboard can be hidden while the note keeps
+  // the focus, so without this it would stay in the way.
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidHide', () => setSuggestionsOpen(false));
+    return () => subscription.remove();
+  }, []);
+
   const handleSave = () => {
     const parsedAmount = parseFloat(amount);
     if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
@@ -185,7 +205,11 @@ export default function AddTransaction() {
           containerStyle={styles.addHeaderSpacing}
         />
 
-        <View style={[styles.card, { backgroundColor: theme.colors.surfaceContainerHigh }]}>
+        <View
+          testID="transaction-card"
+          style={[styles.card, { backgroundColor: theme.colors.surfaceContainerHigh }]}
+          onLayout={(e) => setCardTop(e.nativeEvent.layout.y)}
+        >
           <AppInputLabel>Amount</AppInputLabel>
           <AppSelectorField testID="amount-field" onPress={() => { Keyboard.dismiss(); calc.open(); }}>
             <Text style={[styles.amountDisplayText, { color: amount ? theme.colors.onSurface ?? theme.colors.onSurfaceVariant : theme.colors.outline }]}>
@@ -225,8 +249,16 @@ export default function AddTransaction() {
             testID="note-input"
             placeholder="Optional details"
             value={note}
-            onChangeText={setNote}
-            onFocus={calc.close}
+            onChangeText={(text) => {
+              setNote(text);
+              setSuggestionsOpen(true);
+            }}
+            onFocus={() => {
+              calc.close();
+              setSuggestionsOpen(true);
+            }}
+            onBlur={() => setSuggestionsOpen(false)}
+            onLayout={(e) => setNoteBottomInCard(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
           />
 
           <TransactionDateTimeField value={date} onChange={setDate} />
@@ -263,6 +295,17 @@ export default function AddTransaction() {
             </TouchableOpacity>
           )}
         </View>
+
+        {/* Last, and outside the card, so it is drawn over the date field and the footer. */}
+        <NoteSuggestions
+          suggestions={noteSuggestions}
+          onSelect={(suggestion) => {
+            setNote(suggestion);
+            setSuggestionsOpen(false);
+            Keyboard.dismiss();
+          }}
+          style={[styles.noteSuggestions, { top: cardTop + noteBottomInCard }]}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
       <CategoryPickerModal
@@ -310,6 +353,11 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 24,
     padding: 16,
+  },
+  // As wide as the fields: the padding of the scroll content plus that of the card.
+  noteSuggestions: {
+    left: 32,
+    right: 32,
   },
   amountDisplayText: {
     fontSize: 22,

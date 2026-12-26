@@ -1,5 +1,5 @@
 /**
- * Small components: toggles, empty state, progress bar, navigation bar, month navigator, header,
+ * Small components: toggles, note suggestions, empty state, progress bar, navigation bar, month navigator, header,
  * animated backdrop. Rendered inside the real ThemeProvider (tests/support/render.tsx).
  */
 import React from 'react';
@@ -7,6 +7,7 @@ import { Animated } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { ToggleButtonGroup } from '@/components/ui/ToggleButtonGroup';
 import { OwnershipToggle } from '@/components/ui/OwnershipToggle';
+import { NoteSuggestions } from '@/components/ui/NoteSuggestions';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { AnimatedBackdrop } from '@/components/ui/AnimatedBackdrop';
@@ -53,6 +54,27 @@ describe('ToggleButtonGroup', () => {
     expect(onSelect).toHaveBeenLastCalledWith('income');
     await fireEvent.press(screen.getByText('Expense'));
     expect(onSelect).toHaveBeenLastCalledWith('expense');
+  });
+});
+
+describe('NoteSuggestions', () => {
+  it('shows a row per note, in the order given, and reports the pressed one', async () => {
+    const onSelect = jest.fn();
+    await renderWithTheme(<NoteSuggestions suggestions={['Bus', 'Bus ticket']} onSelect={onSelect} />);
+    expect(screen.getByTestId('note-suggestion-0')).toHaveTextContent('Bus');
+    await fireEvent.press(screen.getByLabelText('Use note Bus ticket'));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith('Bus ticket');
+  });
+
+  it('floats over the content below instead of taking up room', async () => {
+    await renderWithTheme(<NoteSuggestions suggestions={['Bus']} onSelect={jest.fn()} style={{ top: 120 }} />);
+    expect(screen.getByTestId('note-suggestions')).toHaveStyle({ position: 'absolute', top: 120 });
+  });
+
+  it('renders nothing without suggestions', async () => {
+    await renderWithTheme(<NoteSuggestions suggestions={[]} onSelect={jest.fn()} />);
+    expect(screen.queryByTestId(/^note-suggestion-/)).toBeNull();
   });
 });
 

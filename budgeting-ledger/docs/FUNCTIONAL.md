@@ -11,7 +11,7 @@ A free, personal budget tracker for iOS and Android. Data lives on-device by def
 | Screen | Route | Purpose |
 |---|---|---|
 | Dashboard | `app/index.tsx` | Home screen — current billing-period balance, income/expense totals, budget health summary widget, recent transactions |
-| Add / Edit Transaction | `app/add.tsx` | Create or edit a single income/expense transaction: calculator-style keypad for amount, category picker, date/time field, note |
+| Add / Edit Transaction | `app/add.tsx` | Create or edit a single income/expense transaction: calculator-style keypad for amount, category picker, date/time field, note (with suggestions from earlier notes in the same category) |
 | History | `app/history.tsx` | Browse past billing periods, search by note/amount/category, transactions grouped by date, month navigation |
 | Budgets | `app/budgets.tsx` | Set/edit a monthly spending limit per category |
 | Budget Health | `app/budget-health.tsx` | Detailed budget-vs-actual per category, with progress bars |
@@ -19,7 +19,7 @@ A free, personal budget tracker for iOS and Android. Data lives on-device by def
 | Manage Categories | `app/manage-categories.tsx` | Create/edit/delete categories (emoji + name + income/expense); adopt categories shared by other users |
 | Settings | `app/settings.tsx` | Theme (light/dark), month-start-day configuration, links to category management and sync settings |
 | Sync Settings | `app/sync-settings.tsx` | Connect/disconnect Google account, choose spreadsheet + tab for transaction sync and for category/budget sync, manual "Sync Now", sync status |
-| Bill Splitter | `app/bill-splitter.tsx` | Split one bill across multiple categories by percentage or amount, saving each split as its own transaction |
+| Bill Splitter | `app/bill-splitter.tsx` | Split one bill across multiple categories by percentage or amount, saving each split as its own transaction on a chosen date |
 | OAuth redirect | `app/oauthredirect.tsx` | Landing route for the Google sign-in redirect; not user-facing |
 
 ## Core business rules
@@ -43,7 +43,11 @@ Tapping a category in "All Categories" opens a slide-up modal listing every tran
 
 ### Bill Splitter
 
-Lets a user divide one purchase (e.g. a shared grocery run) across multiple categories, either by percentage or by exact amount per slice, then commits each slice as its own transaction.
+Lets a user divide one purchase (e.g. a shared grocery run) across multiple categories, either by percentage or by exact amount per slice, then commits each slice as its own transaction. Every slice gets the date and time chosen on the first step, which starts at the moment the screen was opened ([features/split-bill-date.md](./features/split-bill-date.md)).
+
+### Note suggestions
+
+While typing a note on Add / Edit Transaction, up to three earlier notes from the selected category that start with the typed text (ignoring case) are offered in a dropdown under the field, most used first. Tapping one fills the note ([features/note-autocomplete.md](./features/note-autocomplete.md)).
 
 ### Google Sheets sync (optional)
 
