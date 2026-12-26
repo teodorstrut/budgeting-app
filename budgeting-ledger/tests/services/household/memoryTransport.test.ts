@@ -1,8 +1,11 @@
-import { MemoryCloud } from '../../support/memoryTransport';
+import { MemoryCloud, type CloudSeed } from '../../support/memoryTransport';
+import { testActions } from './actionsContract';
 import { testTransport } from './transportContract';
 
 const cloud = new MemoryCloud();
-testTransport({ setUp: async (seed) => cloud.setUp(seed), as: (uid) => cloud.as(uid) });
+const testCloud = { setUp: async (seed: CloudSeed) => cloud.setUp(seed), as: (uid: string | null) => cloud.as(uid) };
+testTransport(testCloud);
+testActions(testCloud);
 
 it('can be offline', async () => {
   cloud.offline = true;

@@ -32,7 +32,7 @@ Non-obvious constraints, workarounds, and ordering dependencies that aren't visi
 - **Send one person's transactions one step after the other, never side by side.** Other phones remember the server time they have read up to, so a step that arrives late with an earlier time would never be seen.
 - **Server times are kept as text with nine digits, never as a `Date`.** A `Date` cuts them to milliseconds, and transactions of the same millisecond would be skipped or read twice.
 - **`disconnected` and `restored` are not the same.** The first person left the household, the second restored a backup and has to sign in again.
-- **Two ways to talk to Firestore, one set of tests** (`tests/services/household/transportContract.ts`). A change in `firestoreTransport.ts` or in `tests/support/memoryTransport.ts` needs both runs: `npm test` and `npm run test:firestore`.
+- **Two ways to talk to Firestore, one set of tests** (`transportContract.ts` and `actionsContract.ts` in `tests/services/household/`). A change in `firestoreTransport.ts`, `firestoreActions.ts` or in `tests/support/memoryTransport.ts` needs both runs: `npm test` and `npm run test:firestore`.
 - **`fetch` in Jest is Expo's stand-in and connects to nothing.** The tests against the Firestore emulator put Node's own back (`tests/firestore/setup.ts`).
 
 ## UI / Animation

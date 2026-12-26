@@ -10,7 +10,6 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function member(uid) { return get(path(['members', uid])).data; }
-    function hasMember(uid) { return exists(path(['members', uid])); }
     function household() { return get(path(['household', 'settings'])).data; }
     function ended() { return get(path(['household', 'status'])).data.get('endedAt', null) != null; }
     function isActive() { return signedIn() && member(request.auth.uid).status == 'active'; }
@@ -59,9 +58,9 @@ service cloud.firestore {
         && getAfter(path(['household', 'status'])).data.keyVersion == request.resource.data.keyVersion;
     }
 
-    // What somebody who is no longer a member may still know: was the key reset, did the household end?
+    // What former members and people who wait for approval may know: was the key reset, did the household end?
     match /household/status {
-      allow get: if signedIn() && hasMember(request.auth.uid);
+      allow get: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['keyVersion'])
         && getAfter(path(['household', 'settings'])).data.ownerUid == request.auth.uid;
@@ -188,7 +187,8 @@ service cloud.firestore {
 
     // ---- shared transactions, each person under their own id ----
     match /entries/{uid}/transactions/{id} {
-      allow read: if isActive();
+      // One's own also after leaving: deleting an account has to find them.
+      allow read: if isMe(uid) || isActive();
       allow create, update: if isMe(uid)
         && isActive()
         && request.resource.data.keys().hasOnly(['encryptedData', 'deleted', 'updatedAt'])

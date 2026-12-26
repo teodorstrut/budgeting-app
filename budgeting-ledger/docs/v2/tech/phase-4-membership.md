@@ -1,6 +1,6 @@
 # Phase 4 technical analysis: connecting, joining, roles
 
-Status: draft 0.1, 2026-12-26, for the owner to read. Belongs to [PLAN.md](../PLAN.md), Phase 4, and [SCHEMA.md](../SCHEMA.md). No code is written yet. The questions for the owner are in section 9. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
+Status: draft 0.2, 2026-12-26. Belongs to [PLAN.md](../PLAN.md), Phase 4, and [SCHEMA.md](../SCHEMA.md). The owner's answers are in section 9; step 4.1 has begun. Claims marked **(validate)** have not been tried and are checked in the step that needs them.
 
 ## 1. In short
 
@@ -22,7 +22,7 @@ The design from Phases 2 and 3 holds. Checking it against the screens, the rules
 | `expo-camera` brings the QR scanner from Google's ML Kit. Its licence is the "ML Kit Terms of Service", which is not an open-source licence | the library's `build.gradle` and Google's package files | Against the licence policy. `npm run licenses` would not notice, because it sees npm packages only |
 | Gmail and other apps often do not make links with an app's own scheme (`budgetingledger://`) clickable | several developer reports, not tried by us | An invite sent as a message would be dead text (3.1) |
 | An invite has about 210 characters. Its QR code has 55 x 55 to 59 x 59 squares | measured with a made-up project | Easy to scan from a phone screen |
-| `expo-local-authentication` answers `not_enrolled` on a phone without a screen lock | its Android source | The app can recognise that case (question 3) |
+| `expo-local-authentication` answers `not_enrolled` on a phone without a screen lock | its Android source | The app can recognise that case and then shows the words without asking (section 9) |
 | Changing the password signs the person out on their other phones | Firebase documentation | Such a phone shows "Welcome back" and asks for the password. Nothing on the phone is lost |
 | Free plan: 1,000 verification emails and 150 password emails a day, 100 new accounts an hour from one internet address | Firebase documentation | Far above what a household or our tests need |
 | The owner of a Firebase project can export the scrambled passwords of its accounts | Firebase's own tool has a command for it (from memory, not tried) | "The owner never sees your password" stays true, but the screen adds: use one you use nowhere else |
@@ -30,7 +30,9 @@ The design from Phases 2 and 3 holds. Checking it against the screens, the rules
 
 ## 3. What has to change in the plan
 
-### 3.1 The invite goes through a small web page (question 1)
+### 3.1 The invite goes through a small web page
+**What the owner wants (2026-12-26):** one phone shows the QR code, the other reads it with the phone's own camera, and the link opens Budgeting Ledger to join the household.
+
 The invite becomes an ordinary web link to a page on GitHub Pages, for example `https://teodorstrut.github.io/budgeting-app/join/#...`. The page has one button, "Open in Budgeting Ledger", and says what to do if the app is not installed.
 
 - The link can be tapped in every messenger, and **the phone's own camera** can read the QR code. The app needs no scanner, no camera permission and no Google software.
@@ -39,7 +41,9 @@ The invite becomes an ordinary web link to a page on GitHub Pages, for example `
 - The page has to stay online and be as trustworthy as the app: whoever could change it could send people to another project. It lives in the same repository, so the same protection applies.
 - The same address can later hold the privacy policy and the page about deleting an account that Google Play asks for.
 
-Board `M1` changes: no camera picture, one sentence instead. **(validate)** The button opens the app from the browser on Android.
+- **Straight into the app, without the button:** Android can open a web link directly in an app ("App Links"). For that, a small file with the app's signature must stand at the top of the web address, which on GitHub needs a second repository named `teodorstrut.github.io`. Step 4.3 tries it. The page with the button stays for phones where it does not work, and for people without the app.
+
+Board `M1` changes: no camera picture, one sentence instead. After the link has opened the app, the person still creates an account and the owner approves them. **(validate)** Both ways into the app, on Android.
 
 ### 3.2 After a key reset everyone needs a new invite
 The invite carries the owner's public key, which proves that the household key really comes from the owner. That key is made from the six words, so new words mean a new public key. A phone that joins again with the old one would refuse the new household key, and the check codes would not match.
@@ -71,7 +75,7 @@ Somebody who created an account but was never approved has a sign-in and a reque
 |---|---|
 | Connection | Turns the project settings into a sign-in and a database connection. Keeps the sign-in as one value in secure storage |
 | Setup check | Asks sign-in first, then the database, and repeats for some minutes, because new rules take that long. Names what is missing (PLAN.md 2.12) |
-| Household actions | Create, ask, approve, decline, remove, change role, leave, reset, end, delete. An addition to `SyncTransport`, with the version in memory for tests |
+| Household actions | Create, ask, approve, decline, remove, change role, leave, reset, end, delete. Next to `SyncTransport`, in `householdActions.ts`, with a version in memory for tests |
 | Invite | Writes and reads the link, and refuses anything that does not look right |
 | "Stop sharing on this phone" | One function for removed, left, ended and reset: own data stays, everything of the household goes. It exists since Phase 3 (`householdRepository.forget`) |
 | Look at the household | When the app opens, and on the household screen: am I still a member, was the key reset, did it end, is somebody asking? It runs after the first screen is there and never blocks it |
@@ -109,13 +113,17 @@ All boards of Phase 4, with these limits:
 | Delete my account | ask for the password; mark as deleted, without name and email; delete the own transactions; delete the sign-in; stop sharing on this phone | "Finish"; the sign-in goes last, because without it nothing else can be deleted |
 | Delete a leaver's transactions | delete them; note the time in the person's entry, so that other phones drop their copies | "Finish"; the time is noted last |
 
+If the connection breaks after a household was created or a reset has begun, the phone sends the same again: the rules accept the same key a second time and refuse another one (tested, step 4.1).
+
+A project can hold **one** household, ever: the rules do not allow a second one after the end. Starting again needs a new Firebase project, and the screens say so.
+
 For the reset and the end, deleting has to come **after** removing: the rules do not let the owner delete the transactions of somebody who is still a member (tried).
 
 ## 6. Safety
 
 - Everything in an invite is treated as unknown text. The screen shows the project's name before anybody creates an account.
 - The check code is calculated on both phones and shown in the same three groups. Comparing it is asked for, not forced (PLAN.md 2.8).
-- The six words are shown only during the setup, and later behind the screen lock. Screenshots are not blocked (*assumed*).
+- The six words are shown only during the setup, and later behind the screen lock. A phone without a screen lock shows them directly (owner, 2026-12-26). Screenshots are not blocked (*assumed*).
 - Nothing about the household is written to a log: no key, no email, no project settings.
 - The household code is loaded only when a household exists or is being set up. The existing test checks this.
 
@@ -154,7 +162,7 @@ For the reset and the end, deleting has to come **after** removing: the rules do
 | Risk | Protection |
 |---|---|
 | The largest phase so far: about 35 screens and dialogs | Small steps; one shared layout for the setup and one for the dialogs |
-| A change in Phase 5 to 7 makes an early household unusable | No real household before Phase 7 is done (question 4) |
+| A change in Phase 5 to 7 makes an early household unusable | No real household before Phase 7 is done (owner, 2026-12-26) |
 | The test project is unreachable or busy and blocks a merge | One automatic repeat, a clear message, and starting it again by hand |
 | Own data is touched when sharing stops | Compared row for row in the tests of 4.7 |
 | The web page disappears | Pasting the link into the app still works |
@@ -162,9 +170,17 @@ For the reset and the end, deleting has to come **after** removing: the rules do
 ### Not in Phase 4
 Google Play: an app with accounts needs a way to delete them in the app (4.9) and a web page to ask for it. Google's help page expects that people can **request** it there. We cannot reach a household's project, so whether explaining the way in the app is enough stays open until before a public release (Phase 8).
 
-## 9. Questions for the owner
+## 9. The owner's answers (2026-12-26)
 
-1. **May the invite go through a small web page on GitHub Pages?** Recommended: yes. You would switch it on once in the repository's settings. The alternative is an invite that can only be pasted into the app.
-2. **Should the owner confirm their email address during the setup?** Recommended: yes, with the same "Check your email" screen that members get. With a typing mistake in the address, a forgotten password could never be reset, and nobody could manage the household any more.
-3. **What if the owner's phone has no screen lock?** Recommended: the six words are not shown, and the app asks them to switch on a screen lock first.
-4. **When does your real household start?** Recommended: after Phase 7, when totals are right on every phone. Until then you try it with a test project, also on the two phones.
+1. **The invite:** a QR code on one phone, read with the other phone's own camera; the link opens the app. So the web page is built, and the direct way into the app is tried (3.1).
+2. **The owner confirms their email address during the setup:** yes, with the same "Check your email" screen that members get.
+3. **A phone without a screen lock:** no check for it. A phone with a lock still asks for it before it shows the six words (decided earlier, PLAN.md 2.8); a phone without one shows them directly.
+4. **The real household starts after Phase 7.** Until then a test project is used, also on the two phones.
+
+The owner will update their own phone later, so Phase 3 stays open meanwhile. Phase 4 does not depend on it.
+
+## 10. Progress
+
+**Step 4.1, done 2026-12-26.** The two rule changes (3.3, 3.4) and all household actions. One set of tests runs against the version in memory and against the real one with our rules on the local Firestore emulator. Three faults put in on purpose were all noticed.
+- Creating the household and starting a reset can be repeated safely with the same key (section 5).
+- Approving somebody again keeps the notes about their deleted transactions, so other phones still find out.
