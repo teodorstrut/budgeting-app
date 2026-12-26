@@ -196,3 +196,8 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 - A household that was created although the answer got lost is recognised by its key check: the phone holds the words before the cloud hears of them. The key check cannot simply be sent again, because it is encrypted differently each time.
 - While only the rules are missing, the app looks again every ten seconds for three minutes.
 - `HOUSEHOLD_SETUP.md` was written from the notes of Phase 2. **(validate)** Follow it once on a new project, and see whether the links into the Firebase website open the right pages.
+
+**Step 4.5, done 2026-12-26.** Joining (`app/join.tsx`, `MemberSteps.tsx`, `joinFlow.ts`): from the link or pasted text to "You're in". Also the owner on a new phone with the six words (`WordsStep.tsx`).
+- The waiting screen looks once when it opens. The phone keeps the check code, so it is there without the internet.
+- A household key that did not come from the owner in the invite, or that does not open the household, is refused. The screen then asks for a new invite.
+- A phone restored from a backup keeps its links to the shared data, unless the owner's public key has changed since, which means the key was reset.

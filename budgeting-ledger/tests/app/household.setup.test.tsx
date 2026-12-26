@@ -3,7 +3,7 @@ import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Linking, Share } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import ForgotPassword from '@/app/household/forgot';
 import HouseholdHome from '@/app/household/index';
@@ -15,8 +15,8 @@ import { RULES_TEXT } from '@/services/household/rulesText';
 import { setupProgress, type SetupStep } from '@/services/household/setupProgress';
 import { freshDb } from '../support/db';
 import { addAccount, confirmAddress, PASSWORD, project, PROJECT, READY, resetHousehold, setupCheckMock } from '../support/household';
-import { renderWithTheme } from '../support/render';
 import { resetRouter, router } from '../support/router';
+import { open, press, read, seen, type } from '../support/screenActions';
 import { secureStore } from '../support/secureStore';
 
 jest.mock('expo-router', () => require('@/tests/support/router').expoRouterMock);
@@ -28,23 +28,13 @@ jest.mock('@/services/household/setupCheck', () => require('@/tests/support/hous
 
 const EMAIL = 'olga@example.com';
 const CONFIG = `const firebaseConfig = { apiKey: "${PROJECT.apiKey}", projectId: "${PROJECT.projectId}", appId: "${PROJECT.appId}" };`;
-const press = (testID: string) => fireEvent.press(screen.getByTestId(testID));
-const type = (testID: string, text: string) => fireEvent.changeText(screen.getByTestId(testID), text);
-/** Waits for it, and for the action that brought it to end. */
-const seen = async (testID: string) => {
-  await screen.findByTestId(testID);
-  await act(async () => {});
-};
 const problem = async () => (await seen('household-problem'), screen);
 
 /** Closes the screen and opens it again, as after closing the app. */
-const openSetup = async () => {
-  await screen.unmount?.();
-  await renderWithTheme(<HouseholdSetup />);
-};
+const openSetup = () => open(<HouseholdSetup />);
 const startAt = async (step: SetupStep) => {
   setupProgress.start({ as: 'owner', step, project: PROJECT, name: 'Olga', email: EMAIL });
-  await renderWithTheme(<HouseholdSetup />);
+  await open(<HouseholdSetup />);
 };
 
 beforeEach(() => {
@@ -56,7 +46,7 @@ beforeEach(() => {
 });
 
 it('from the first screen to the invite, with the app closed after every step', async () => {
-  await renderWithTheme(<HouseholdHome />);
+  await open(<HouseholdHome />);
   await press('household-set-up');
   expect(router.push).toHaveBeenCalledWith('/household/setup');
 
@@ -74,7 +64,7 @@ it('from the first screen to the invite, with the app closed after every step', 
   await seen('verify-check');
   await openSetup();
   await press('verify-check');
-  await screen.findByText(/^Not confirmed yet/);
+  await read(/^Not confirmed yet/);
   confirmAddress(EMAIL);
   await press('verify-check');
 
@@ -111,7 +101,7 @@ describe('connecting the project', () => {
     await startAt('connect');
     await type('connect-config', `apiKey: "${PROJECT.apiKey}", projectId: "${PROJECT.projectId}"`);
     await press('connect-check');
-    await screen.findByText('Missing or not right: App ID');
+    await read('Missing or not right: App ID');
     await press('connect-way-fields');
     expect(screen.getByTestId('connect-apiKey').props.value).toBe(PROJECT.apiKey);
     await type('connect-appId', ` ${PROJECT.appId} `);
@@ -216,7 +206,7 @@ describe('the account', () => {
     await press('account-submit');
     await seen('verify-send');
     await press('verify-send');
-    await screen.findByText(/^Sent\./);
+    await read(/^Sent\./);
     expect(project.emails).toEqual([`confirm ${EMAIL}`]);
     await press('verify-other');
     expect(screen.getByTestId('account-email').props.value).toBe(EMAIL);
@@ -254,7 +244,7 @@ describe('coming back to an unfinished setup', () => {
     'after "%s" it continues with step %d',
     async (step, number) => {
       setupProgress.start({ as: 'owner', step, project: PROJECT });
-      await renderWithTheme(<HouseholdHome />);
+      await open(<HouseholdHome />);
       expect(screen.getByText(`Continue with step ${number}`)).toBeTruthy();
       expect(screen.queryAllByTestId(/^setup-step-\d-done$/)).toHaveLength(number - 1);
       // From step 4 on there may be a household.
@@ -269,7 +259,7 @@ describe('coming back to an unfinished setup', () => {
     project.signedIn = EMAIL;
     secureStore.set('household_session', 'x');
     setupProgress.start({ as: 'owner', step: 'account' });
-    await renderWithTheme(<HouseholdHome />);
+    await open(<HouseholdHome />);
     await press('setup-start-over');
     await seen('household-set-up');
     expect(setupProgress.get()).toBeNull();
@@ -282,13 +272,13 @@ it('the rules to copy are the rules of the repository, and the guide opens', asy
   expect(RULES_TEXT).toBe(file);
   await startAt('before');
   await press('setup-copy-rules');
-  await screen.findByText('Security rules copied');
+  await read('Security rules copied');
   await press('setup-guide');
   expect(Linking.openURL).toHaveBeenCalledWith(expect.stringMatching(/\/docs\/HOUSEHOLD_SETUP\.md$/));
 });
 
 it('the first screen also leads to joining and to a new phone', async () => {
-  await renderWithTheme(<HouseholdHome />);
+  await open(<HouseholdHome />);
   await press('household-join');
   await press('household-new-phone');
   expect(router.push.mock.calls).toEqual([['/join'], ['/household/new-phone']]);
@@ -296,14 +286,14 @@ it('the first screen also leads to joining and to a new phone', async () => {
 
 it('"Reset all data" also forgets an unfinished setup', async () => {
   setupProgress.start({ as: 'owner', step: 'account', project: PROJECT });
-  await renderWithTheme(<HouseholdHome />);
+  await open(<HouseholdHome />);
   await act(() => resetService.resetAllData());
   expect(screen.getByTestId('household-set-up')).toBeTruthy();
 });
 
 it('sends a link for a new password without saying whether there is an account', async () => {
   setupProgress.start({ as: 'owner', step: 'account', project: PROJECT, email: EMAIL });
-  await renderWithTheme(<ForgotPassword />);
+  await open(<ForgotPassword />);
   await press('forgot-send');
   await seen('forgot-sent');
   expect(project.emails).toEqual([`password ${EMAIL}`]);

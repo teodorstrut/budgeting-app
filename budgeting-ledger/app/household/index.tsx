@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { ContinueSetup } from '../../components/household/OwnerSetup';
-import { HouseholdScreen, Intro, Lead, LinkButton, Section } from '../../components/household/parts';
-import { Banner, Button } from '../../components/ui/screenParts';
+import { MemberSteps } from '../../components/household/MemberSteps';
+import { HouseholdScreen, Intro, Lead, Line, LinkButton, Section } from '../../components/household/parts';
+import { Banner, Button, Hero } from '../../components/ui/screenParts';
 import { useHousehold } from '../../hooks/useHousehold';
 import { setupProgress } from '../../services/household/setupProgress';
 
@@ -35,12 +36,32 @@ function Start({ onSetUp }: { onSetUp: () => void }) {
 export default function HouseholdHome() {
   const router = useRouter();
   const { setup } = useHousehold();
+  const [justJoined, setJustJoined] = useState(false);
   const goToSetup = () => router.push('/household/setup');
 
-  if (setup?.as === 'owner') {
+  if (setup?.as === 'owner' && setup.step !== 'words') {
     return (
       <HouseholdScreen>
         <ContinueSetup setup={setup} onContinue={goToSetup} />
+      </HouseholdScreen>
+    );
+  }
+  if (setup) {
+    return (
+      <HouseholdScreen>
+        <MemberSteps setup={setup} onJoined={() => setJustJoined(true)} />
+      </HouseholdScreen>
+    );
+  }
+  if (justJoined) {
+    return (
+      <HouseholdScreen>
+        <Hero icon="check" tone="good" title="You're in" lead="This phone has the household key now. Your own entries stay yours." />
+        <Section>
+          <Line title="The key is stored securely on this phone" />
+          <Line title="Did you change phones? Use only this one from now on, and reset the app on the old one" />
+        </Section>
+        <Button label="Open my household" onPress={() => setJustJoined(false)} testID="joined-continue" />
       </HouseholdScreen>
     );
   }
