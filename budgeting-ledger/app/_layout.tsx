@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ThemeProvider, useTheme } from "../providers/ThemeProvider";
 import { Platform, ScrollView, Text, View } from "react-native";
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -9,9 +10,11 @@ import * as SplashScreen from 'expo-splash-screen';
 SplashScreen.preventAutoHideAsync();
 
 function ThemedRoot({ children }: { children: React.ReactNode }) {
-  const { theme } = useTheme();
+  const { theme, colorScheme } = useTheme();
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      {/* The clock and icons of the phone. The app has its own theme, so the phone's setting does not fit them. */}
+      <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
       {children}
     </GestureHandlerRootView>
   );

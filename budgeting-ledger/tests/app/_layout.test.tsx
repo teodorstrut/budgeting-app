@@ -10,6 +10,8 @@ import RootLayout from '@/app/_layout';
 import db, { initDbConnection } from '@/database/connection';
 import * as sheetsCleanup from '@/database/sheetsCleanup';
 import { categoryRepository } from '@/database/repositories/categoryRepository';
+import { createTables } from '@/database/schema';
+import type { useTheme } from '@/providers/ThemeProvider';
 import { themes } from '@/theme/themes';
 import { freshDb } from '../support/db';
 import { setSetting } from '../support/factories';
@@ -17,6 +19,16 @@ import { createSheetsEraDb } from '../support/sheetsEraDb';
 
 // Same as every screen test, with a Stack that shows something, so "the app is on screen" can be seen.
 let mockStackProps: any = null;
+let mockStatusBarStyle: string | null = null;
+let mockTheme: () => ReturnType<typeof useTheme>;
+jest.mock('expo-status-bar', () => ({
+  StatusBar: ({ style }: { style: string }) => {
+    mockStatusBarStyle = style;
+    const theme = require('@/providers/ThemeProvider').useTheme();
+    mockTheme = () => theme;
+    return null;
+  },
+}));
 jest.mock('expo-router', () => {
   const React = require('react');
   const { Text } = require('react-native');
@@ -75,6 +87,15 @@ const holdDatabaseOpening = () => {
   );
   return { finish: () => act(async () => finish()), fail: (reason: unknown) => act(async () => fail(reason)) };
 };
+
+it('the clock at the top of the phone can be read in both themes, also after a switch', async () => {
+  createTables();
+  setSetting('theme', 'light');
+  await renderLayout();
+  expect(mockStatusBarStyle).toBe('dark');
+  await act(async () => mockTheme().setColorScheme('dark'));
+  expect(mockStatusBarStyle).toBe('light');
+});
 
 it('holds the splash screen while the app starts', () => {
   expect(splashHeldAtStartUp).toBe(1);

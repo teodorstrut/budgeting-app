@@ -227,4 +227,4 @@ The owner will update their own phone later, so Phase 3 stays open meanwhile. Ph
 **Tried in a release build on the local emulator, 2026-12-26.** Settings entry, start, setup steps 1 and 2, an invite link that opens the closed app, a pasted invite, the account step with the keyboard, light and dark theme. With a made-up project Google refuses, and the app explains it, so the sign-in library works in the finished app. The flows 01, 09, 11 and 12 still pass.
 - Not tried on a device: everything after the sign-in (six words, QR code, approval, reset, end). It needs a real project, so it is part of steps 4.10 and 4.11. Until then it is covered by the tests in Jest and on the Firebase emulator.
 - After "Copy the security rules", Android's own "copied" bubble covers the button below for a few seconds.
-- In the light theme the clock and icons at the top of the phone are white on white. This is so on every screen and was there before Phase 4.
+- In the light theme the clock and icons at the top of the phone were white on white, on every screen and since before Phase 4. Fixed on 2026-12-27 in `app/_layout.tsx`.
