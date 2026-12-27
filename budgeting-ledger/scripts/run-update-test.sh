@@ -16,9 +16,10 @@ if [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]; then
   echo "This is not an emulator. Stopping, because the test would erase the app's data."
   exit 1
 fi
-adb shell settings put global hide_error_dialogs 1
+source scripts/emulator.sh
 
 flow() {
+  dismiss_system_dialogs
   maestro test ".maestro/update/$1.yaml" --format junit --output "$REPORT/$1.xml" \
     --debug-output "$REPORT/debug/$1-attempt$attempt" --flatten-debug-output
 }
