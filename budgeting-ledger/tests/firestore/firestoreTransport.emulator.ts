@@ -1,13 +1,15 @@
 /**
- * The real SyncTransport against the Firestore emulator with our security rules: `npm run test:firestore`.
+ * The real SyncTransport and HouseholdActions against the Firestore emulator with our security rules: `npm run test:firestore`.
  * The emulator runs on this machine only, with a "demo-" project that cannot reach a real one.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { initializeApp } from 'firebase/app';
 import { connectFirestoreEmulator, doc, getFirestore, terminate, Timestamp, writeBatch, type Firestore } from 'firebase/firestore/lite';
+import { createFirestoreActions } from '@/services/household/firestoreActions';
 import { createFirestoreTransport } from '@/services/household/firestoreTransport';
 import type { CloudSeed } from '../support/memoryTransport';
+import { testActions } from '../services/household/actionsContract';
 import { testTransport } from '../services/household/transportContract';
 
 const PROJECT = 'demo-transport';
@@ -35,8 +37,8 @@ const setUp = async ({ household, status, members, categories, transactions = {}
   expect(cleared.ok).toBe(true);
   const db = connect('admin', { mockUserToken: 'owner' });
   const batch = writeBatch(db);
-  batch.set(doc(db, 'household/settings'), { ...household, updatedAt: Timestamp.now() });
-  batch.set(doc(db, 'household/status'), without({ keyVersion: status.keyVersion, endedAt: status.endedAt && time(status.endedAt) }));
+  if (household) batch.set(doc(db, 'household/settings'), { ...household, updatedAt: Timestamp.now() });
+  if (status) batch.set(doc(db, 'household/status'), without({ keyVersion: status.keyVersion, endedAt: status.endedAt && time(status.endedAt) }));
   members.forEach(({ uid, updatedAt, deletionsClearedBefore: cleared, transactionsDeletedAt: gone, ...rest }) =>
     batch.set(doc(db, 'members', uid), without({
       ...rest, updatedAt: time(updatedAt), deletionsClearedBefore: cleared && time(cleared), transactionsDeletedAt: gone && time(gone),
@@ -69,10 +71,15 @@ beforeAll(async () => {
 });
 afterAll(() => Promise.all([...connections.values()].map((db) => terminate(db))));
 
-testTransport({
+const cloud = {
   setUp,
-  as: (uid) =>
-    uid
-      ? createFirestoreTransport(connect(uid, { mockUserToken: { sub: uid, email: `${uid}@example.com`, email_verified: true } }), uid)
-      : createFirestoreTransport(connect('not signed in'), 'ann'),
-});
+  as: (uid: string | null) => {
+    const db = uid
+      ? connect(uid, { mockUserToken: { sub: uid, email: `${uid}@example.com`, email_verified: true } })
+      : connect('not signed in');
+    const me = uid ?? 'ann';
+    return { ...createFirestoreTransport(db, me), ...createFirestoreActions(db, { uid: me, email: `${me}@example.com` }) };
+  },
+};
+testTransport(cloud);
+testActions(cloud);

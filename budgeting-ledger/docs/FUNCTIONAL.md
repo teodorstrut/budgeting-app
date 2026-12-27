@@ -57,6 +57,18 @@ Settings > Backup and Restore writes everything the person has on the phone (cat
 - Import checks the whole file first and shows it next to what is on the phone. After "Replace everything" the phone holds exactly what is in the file; there is no merging. If anything is wrong, nothing is changed and the screen says why.
 - There are no options, no partial or automatic backups and no password, on purpose.
 
+### Household cloud
+
+Settings > Household cloud. One person sets up a free Firebase project of their own ([HOUSEHOLD_SETUP.md](./HOUSEHOLD_SETUP.md)) and becomes the owner. Until Phase 5 of [v2/PLAN.md](./v2/PLAN.md) it holds only the people: nothing from the budget is shared yet.
+
+- **Invite:** a link or a QR code, which the other phone reads with its own camera. It holds no secret.
+- **Joining:** the person makes an account in that project and asks to join. The owner compares a check code of 12 digits and approves. Only then does the other phone get the household key.
+- **Key:** six words that only the owner has. They are needed on a new phone of the owner. If they are lost, the owner resets the key and everybody joins again.
+- **Roles:** owner, manager, member. Only the owner approves, removes, resets and ends.
+- **When sharing ends** (left, removed, key reset, household ended), the person's own categories, budgets and transactions stay on their phone, and a message on the main screens says what happened.
+- **New phone:** after a backup is restored, the person signs in and gets the key again.
+- **Deleting:** members can delete their account and what they shared. The owner ends the household and then deletes the Firebase project, with the steps on the screen.
+
 ### Google Sheets sync (removed)
 
 The app could sync with a Google spreadsheet until December 2026. The first start after the update forgets the Google sign-in and the sync settings. No transaction, category or budget is deleted: rows that came from the Sheet become ordinary, editable rows. The spreadsheet itself stays in Google Drive and no longer changes. Sharing with other people comes back with the household feature ([v2/PLAN.md](./v2/PLAN.md)).

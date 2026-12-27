@@ -9,6 +9,7 @@ import {
 import { useRouter } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../providers/ThemeProvider';
+import { HouseholdBanner } from '../components/household/HouseholdBanner';
 import { Header } from '../components/layout/Header';
 import { NavBar } from '../components/layout/NavBar';
 import { MonthNavigator } from '../components/layout/MonthNavigator';
@@ -172,6 +173,7 @@ export default function Reports() {
         showsVerticalScrollIndicator={false}
       >
         <Header title="Reports" rightIconName="cog" onRightPress={() => router.push('/settings')} />
+        <HouseholdBanner />
 
         {/* Month Navigator */}
         <MonthNavigator

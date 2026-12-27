@@ -53,10 +53,10 @@ describe('household exists', () => {
 
   // reading
   each(actives, 'active reads everything', async (u) => { const d = as(u); await ok(getDoc(doc(d, 'household/settings'))); await ok(getDoc(doc(d, 'household/status'))); await ok(getDocs(collection(d, 'members'))); await ok(getDoc(doc(d, 'members/bob'))); await ok(getDocs(collection(d, 'categories'))); await ok(getDocs(query(collection(d, 'entries/bob/transactions'), where('updatedAt', '>', ago(1))))); });
-  each(outside, 'outsider reads no household data', async (u) => { const d = as(u); await no(getDoc(doc(d, 'household/settings'))); await no(getDocs(collection(d, 'members'))); await no(getDoc(doc(d, 'members/bob'))); await no(getDocs(collection(d, 'categories'))); await no(getDocs(collection(d, 'entries/bob/transactions'))); await no(getDocs(collection(d, `entries/${u}/transactions`))); });
+  each(outside, 'outsider reads no household data except their own transactions', async (u) => { const d = as(u); await no(getDoc(doc(d, 'household/settings'))); await no(getDocs(collection(d, 'members'))); await no(getDoc(doc(d, 'members/bob'))); await no(getDocs(collection(d, 'categories'))); await no(getDocs(collection(d, 'entries/bob/transactions'))); await ok(getDocs(collection(d, `entries/${u}/transactions`))); });
   test('not signed in reads nothing', async () => { const d = nobody(); for (const p of ['household/settings', 'household/status', 'members/ann', 'categories/c1', 'entries/ann/transactions/t1', 'join_requests/ann']) await no(getDoc(doc(d, p))); });
   each(['left', 'removed', 'deleted'], 'former member reads own entry and the status', async (u) => { await ok(getDoc(doc(as(u), 'members/' + u))); await ok(getDoc(doc(as(u), 'household/status'))); });
-  test('a stranger cannot read the status, but sees that they are no member', async () => { await no(getDoc(doc(as('stranger'), 'household/status'))); await ok(getDoc(doc(as('stranger'), 'members/stranger'))); });
+  test('a stranger can read the status, and sees that they are no member', async () => { await ok(getDoc(doc(as('stranger'), 'household/status'))); await ok(getDoc(doc(as('stranger'), 'members/stranger'))); });
 
   // household document
   each(['owner', 'manager'], 'month start day changed by', (u) => ok(updateDoc(doc(as(u), 'household/settings'), { monthStartDay: 15, updatedAt: now() })));

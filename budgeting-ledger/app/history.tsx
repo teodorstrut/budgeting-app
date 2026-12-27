@@ -9,6 +9,7 @@ import {
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../providers/ThemeProvider';
+import { HouseholdBanner } from '../components/household/HouseholdBanner';
 import { Header } from '../components/layout/Header';
 import { NavBar } from '../components/layout/NavBar';
 import { AddTransactionButton } from '../components/layout/AddTransactionButton';
@@ -175,6 +176,7 @@ export default function History() {
     <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Header title="History" rightIconName="cog" onRightPress={() => router.push('/settings')} />
+        <HouseholdBanner />
 
         <MonthNavigator
           label={formatMonthWindowLabel(monthWindow.start, monthWindow.end)}

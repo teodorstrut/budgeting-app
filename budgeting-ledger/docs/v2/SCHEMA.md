@@ -216,7 +216,7 @@ How each cloud collection is read:
 | Collection | Written by | Read by | How it is pulled |
 |---|---|---|---|
 | `household/settings` | owner, managers (month start day) | all members | read on every sync |
-| `household/status` | owner | all members and former members | read when access is refused, so the phone can tell "removed", "key was reset" and "household ended" apart |
+| `household/status` | owner | everybody who is signed in | read when access is refused, so the phone can tell "removed", "key was reset" and "household ended" apart |
 | `members` | owner (role, status); each member (own display name and `deletionsClearedBefore`; own status only from active to left or deleted, assumed) | all members | read the whole list on every sync |
 | `join_requests` | the person asking; also an active member on a new phone, who needs the key again (assumed) | owner | read when the owner opens the household screen |
 | `categories` | owner and managers | all members | read the whole list on every sync, then diff. Deleted categories are removed outright, so absence means deleted |
@@ -233,7 +233,8 @@ Security rules (published once by the owner; the tested rules are in [firebase/f
 - a member can never write their own `role`, and can change their own `status` only to `left` or `deleted`, never back to `active` (assumed; without this nobody could leave by themselves). They can write their own `displayName` and `deletionsClearedBefore`;
 - every active member can read `household`, `members`, `categories` and all `entries`;
 - a removed member can read and write nothing, except (assumed): read their own member document, so the phone can tell "removed" from a fault, and delete their own entries, name and email when they delete their account;
-- after the household has ended, a former member can still read `household/status`, so their phone can say what happened (assumed).
+- everybody who is signed in can read `household/status` (the key number and the end), so the phone of a former member, or of somebody who waits for approval, can say what happened (Phase 4);
+- everybody can read their own transactions, also after leaving, because deleting an account needs to find them (Phase 4).
 
 **How the key travels** (PLAN.md 2.8, decided 2026-12-26, proven in Phase 2): the asking phone writes `publicKey`, the owner approves and writes `encryptedKey`, the phone opens it with its private key, and `keyCheck` confirms the result. The invite holds the project settings and the owner's public key, never a secret. The six words give, through scrypt and HKDF, the household key and the owner's key pair (settings: `tech/phase-2-spike.md` 3.2).
 

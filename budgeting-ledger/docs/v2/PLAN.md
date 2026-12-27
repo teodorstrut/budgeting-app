@@ -1,6 +1,10 @@
 # v2: household sharing. Functional decisions and phased plan
 
-Status: draft 0.7, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); the household code of Phase 3 is not used by any screen yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Google Sheets sync is removed before Phase 3 (owner, 2026-12-26). Phase 3 is built and tested on the PC; it closes when GitHub is green and the owner has updated their own phone (`tech/phase-3-data-layer.md` 10).
+Status: draft 0.8, 2026-12-26. Written from the design discussions with the product owner. Phase 0 is closed (owner, 2026-12-01); the household code of Phase 3 is not used by any screen yet. The undrawn screens are drawn (section 3). Phase 1 is closed (2026-12-26, see `tech/phase-1-backup.md` 12): built, tested, on `main`, and the owner's real data was exported on one phone and restored on another with matching totals. Phase 2 is done with the result **go**, accepted by the owner (2026-12-26, `tech/phase-2-spike.md` 8). Google Sheets sync is removed before Phase 3 (owner, 2026-12-26). Phase 3 is on `main` with all checks green (pull request #30, 2026-12-26); it closes when the owner has updated their own phone and compared the totals (`tech/phase-3-data-layer.md` 10). The owner does that later; Phase 4 has begun (`tech/phase-4-membership.md`).
+
+Changes since draft 0.7, 2026-12-26:
+- After a key reset, everyone needs a **new invite** (section 2.8). Found in the Phase 4 analysis ([tech/phase-4-membership.md](./tech/phase-4-membership.md), section 3), which also says how the invite travels.
+- The update test from the old app is **removed once v2 is on both phones of the owner's household** (owner; Phase 8).
 
 Changes since draft 0.6, decided by the owner on 2026-12-26 (the simplest way that works):
 - On a new phone, the person's **own shared transactions come back editable**, with or without a backup (section 2.5). This replaces "read-only" from 2026-12-01.
@@ -19,7 +23,7 @@ Changes since draft 0.4, from Phase 2 on 2026-12-26:
 Changes since draft 0.3, from the owner's answers later on 2026-12-26:
 - The key reaches a new member through a **key pair**; the invite holds no secret (section 2.8). Phase 2 must prove it.
 - A **backup is the main way to a new phone** (section 2.9). Without one: open the invite first, then sign in.
-- Only the **owner** can show the household key, behind the phone's screen lock (section 2.8).
+- Only the **owner** can show the household key (section 2.8).
 - "Import" becomes **"Add"** for a household category that is not on the phone yet.
 - **One list of messages** (section 2.6).
 - An unfinished setup can be **continued** later, and the connection check shows what is missing (new section 2.12).
@@ -140,16 +144,16 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
 
 ### 2.8 Household key and invite
 - The key is created on the owner's phone during setup. It is six words from the **EFF large word list** (7,776 words, about 77 bits). The list is CC BY 4.0 data, which the licence policy allows; the attribution stands in `services/household/wordList.ts` and belongs in the third-party notices of Phase 8. (decided 2026-12-01; licence corrected 2026-12-26: EFF's copyright page names 4.0, and the licence check covers installed packages only, so there is no exception to enter)
-- **The invite carries only the Firebase project settings, and no secret.** It is a link and a QR code with the same content, so it can be sent through any app, does not expire and needs no cleaning up. Anyone who has it can ask to join; only people the owner approves get in. (decided 2026-12-26; replaces "one invite code carries the settings and the key, handed over in person" of 2026-12-01)
+- **The invite carries only the Firebase project settings, and no secret.** It is a web link and a QR code with the same content: one phone shows the code, the other reads it with its own camera, and the link opens the app (owner, 2026-12-26). It can be sent through any app, does not expire and needs no cleaning up. Anyone who has it can ask to join; only people the owner approves get in. (decided 2026-12-26; replaces "one invite code carries the settings and the key, handed over in person" of 2026-12-01)
 - **The key reaches a new member through a key pair.** The joining phone makes a key pair and puts the public half in its join request. When the owner approves, the owner's phone encrypts the household key to that public half, and only the joining phone can open it. (decided 2026-12-26, over a link that carries the encrypted key with the other half in Firebase: a link sent through a Google service would leave both halves with one company, and the halves need expiry and cleaning up)
   - Members never see or type the six words. The words are the owner's own recovery.
   - Limits: the owner must be sure who they approve, and Firebase must not swap the public half on the way.
   - **A check code on both phones** makes a swap visible. The owner's screen and the waiting screen show the same code, and the owner is asked to compare it, not forced to. (*assumed*) It has **twelve digits in three groups**, as on the boards, and is slow to compute, because whoever swaps the key could otherwise try key pairs until the code matches. (Phase 2, 2026-12-26: about 4.5 years of work for one graphics card)
   - The opposite direction needs protection too: the joining phone must be able to tell that the key came from the owner, or a swapped key would make it encrypt data for someone else. So the invite also carries the owner's public key, which is not secret. The owner's key pair is made from the six words, so it survives a change of phone. (proven in Phase 2)
   - **Phase 2 has proven this way** with two clients (2026-12-26).
-- **Only the owner can show the key**, on the household screen, behind the phone's screen lock. Members have no such button. (decided 2026-12-26) If the owner loses both the phone and the six words, the household must be reset. What happens on a phone without a screen lock is settled in Phase 4.
+- **Only the owner can show the key**, on the household screen. Members have no such button. (decided 2026-12-26) If the owner loses both the phone and the six words, the household must be reset. The app never asks for the phone's screen lock. (owner, 2026-12-26, in Phase 4; replaces "behind the phone's screen lock")
 - **Getting the key on a new phone:** the owner types the six words. A member makes a new key pair, and the owner approves the new phone once, with the same check code. (follows from the decisions above; the details are *assumed*)
-- There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again (accepted by the owner, 2026-12-26). Every household category becomes private on each phone.
+- There is no re-encryption. If the key is lost, the owner resets it. This deletes everything shared in the cloud, creates a new key, and the owner shares categories again. Members join again with the new key and link their categories again (accepted by the owner, 2026-12-26). They need a **new invite**, because the invite carries the owner's public key, which is made from the six words. (Phase 4 analysis, 2026-12-26) Every household category becomes private on each phone.
 - The reset sits behind a two-step warning: first a full explanation of what is lost, then the owner must type RESET. Each phone keeps its own transactions; only data that exists only in the cloud, such as a lost phone's transactions, is gone for good.
 
 ### 2.9 Backup and restore (Phase 1)
@@ -170,7 +174,7 @@ Marked **decided** unless noted. Items marked *assumed* were proposed and not co
   - **Without a backup:** open the invite or paste the project settings first, then sign in, because a new phone does not know which project to use. (decided 2026-12-26)
 
 ### 2.10 Rollout
-- **There is no gate on unfinished features.** Household screens are ordinary features, merged to `main` phase by phase, because the owner is currently the only person who installs the app. This is revisited before anyone else installs a build. The Phase 1 export is the protection for the owner's own data in the meantime. (decided 2026-12-01)
+- **There is no gate on unfinished features.** Household screens are ordinary features, merged to `main` phase by phase, because the owner is currently the only person who installs the app. The owner starts their real household after Phase 7 and uses a test project until then (owner, 2026-12-26). This is revisited before anyone else installs a build. The Phase 1 export is the protection for the owner's own data in the meantime. (decided 2026-12-01)
 - **Every phase ends with something testable end to end**, on the CI emulator or on a preview build (the end-to-end slice is listed in each phase). The testing rules below still hold: no test code in any build, no test-only switch.
 - **v1 patch release:** after the `v1-baseline` tag, a v1 patch release ships the bug fixes found in Phase 0 (a transaction on the last day of a period missed by Budget Health; the keyboard staying open over the Manage Categories sheet; and the others recorded in the Phase 0 analysis).
 - **Platform:** Android only for release one. iOS builds are not verified in CI or on a device, so iOS households are untested and not supported until a later release.
@@ -358,14 +362,14 @@ Technical analysis: `docs/v2/tech/phase-3-data-layer.md`.
 ### Phase 4: connecting, joining, roles
 Goal: a household exists and people are in it.
 
-Scope: owner setup (project settings with the check for what is missing, account, key generation and storage, the invite as link and QR, rules guide), stopping and continuing the setup (section 2.12), join request with email verification, check code and approval, sending the key to the approved phone, showing the key to the owner behind the screen lock, roles, sign-in and the new-phone screens, removing a member, leaving, deleting an account (section 2.7), ending the household with the steps to delete the Firebase project (section 2.2), the household screen for members, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
+Scope: owner setup (project settings with the check for what is missing, account, key generation and storage, the invite as link and QR, rules guide), stopping and continuing the setup (section 2.12), join request with email verification, check code and approval, sending the key to the approved phone, showing the key to the owner, roles, sign-in and the new-phone screens, removing a member, leaving, deleting an account (section 2.7), ending the household with the steps to delete the Firebase project (section 2.2), the household screen for members, the owner deleting a leaver's shared transactions, key reset with the two-step warning, the "Your name" field, the household screen with Manager rights.
 
 From Phase 2:
 - The household code is loaded only when a household exists or is being set up, so it does not slow down the start.
 - After the person has clicked the link in the verification email, the app renews the sign-in by itself. Without that, joining stays refused.
 - Approving and removing happen in groups of at most ten people, because the rules allow only 20 lookups in one step.
 - Making the key from the six words shows progress and is measured on real phones, a cheap one included. More than about ten seconds comes back for a decision.
-- To decide: whether the owner's email address is verified during the setup.
+- The owner confirms their email address during the setup, like members do. (owner, 2026-12-26)
 - The rules and their tests start from the files kept in `docs/v2/tech/phase-2/`.
 
 End-to-end slice: against the test-only Firebase project in CI, the app on the emulator creates a household as owner; a scripted second member (a test script using the Firebase client, never shipped) joins, is approved, removed and locked out; reset works. Rules tests cover every role path.
@@ -409,6 +413,8 @@ Technical analysis: `docs/v2/tech/phase-7-budget-screens.md`.
 
 ### Phase 8: hardening, release and documentation
 Scope: a final run on two real Android devices; a security review, rules finalised and republished in the owner guide with screenshots; upgrade test from a real v1 install; performance check; the complete documentation (functional, technical, gotchas, manual testing, owner guide); and a third-party notices file generated from the dependency tree (including the EFF word list attribution) plus an open-source licences screen in the app, so that the copyright and licence notices of the bundled libraries (MIT, BSD and Apache-2.0 all require them) ship with the app. The household end-to-end flows already run in CI since Phase 4; this phase reviews and extends them.
+
+After the release, when v2 is on both phones of the owner's household: remove the update test (job `old-apk`, flow group `flows (update)`, `scripts/run-update-test.sh`, `.maestro/update/`). Until then it stays unchanged. (owner, 2026-12-26)
 
 Follow-up, separate: add the CSV export.
 

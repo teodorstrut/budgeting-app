@@ -3,21 +3,22 @@
  * and against the real one on the Firestore emulator (`npm run test:firestore`).
  */
 import { MAX_BATCH, type CloudMember, type CloudTransaction, type SyncTransport } from '@/services/household/syncTransport';
+import type { HouseholdActions } from '@/services/household/householdActions';
 import type { CloudSeed } from '../../support/memoryTransport';
 
 export interface TestCloud {
   /** An empty cloud with just this household. */
   setUp: (seed: CloudSeed) => Promise<void>;
-  as: (uid: string | null) => SyncTransport;
+  as: (uid: string | null) => SyncTransport & HouseholdActions;
 }
 
 const TIME = '2026-12-01T10:00:00.123456000Z';
-const person = (uid: string, change: Partial<CloudMember> = {}): CloudMember => ({
+export const person = (uid: string, change: Partial<CloudMember> = {}): CloudMember => ({
   uid, email: `${uid}@example.com`, displayName: uid, role: 'member', status: 'active', updatedAt: TIME,
   deletionsClearedBefore: null, transactionsDeletedAt: null, ...change,
 });
 
-const SEED: CloudSeed = {
+export const SEED = {
   household: { ownerUid: 'olga', ownerPublicKey: 'ab'.repeat(32), monthStartDay: 15, keyVersion: 3, keyCheck: '1.check' },
   status: { keyVersion: 3, endedAt: null },
   members: [
@@ -79,7 +80,9 @@ export const testTransport = (cloud: TestCloud) => {
 
     it.each(['stranger', null])('tells %s nothing', async (uid) => {
       const nobody = cloud.as(uid);
-      await refused(nobody.getHouseholdStatus());
+      // Somebody who waits for approval may know whether the household still exists.
+      if (uid) expect(await nobody.getHouseholdStatus()).toEqual(SEED.status);
+      else await refused(nobody.getHouseholdStatus());
       await refused(nobody.getHousehold());
       await refused(nobody.getTransactions('ann', null, 10));
       await refused(nobody.sendTransactions([change('t1')]));
@@ -113,6 +116,12 @@ export const testTransport = (cloud: TestCloud) => {
 
       await ann.sendTransactions([change('t1', '1.back')]);
       expect((await readAll(bob, 'ann', 2)).at(-1)).toMatchObject({ remoteId: 't1', encryptedData: '1.back' });
+    });
+
+    it.each(['out', 'left', 'gone'])('of their own, %s can still read', async (uid) => {
+      const list = [{ ...change('t1'), serverTime: TIME }];
+      await cloud.setUp({ ...SEED, transactions: { [uid]: list } });
+      expect(await cloud.as(uid).getTransactions(uid, null, 10)).toEqual(list);
     });
 
     it('sent twice are there once', async () => {
