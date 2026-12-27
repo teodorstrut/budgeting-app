@@ -15,7 +15,8 @@ const LINK = makeInvite(INVITE);
 const openPage = (address: string): string | null => {
   const html = fs.readFileSync(path.join(__dirname, '../../../../docs/join/index.html'), 'utf8');
   const parts: Record<string, { hidden?: boolean; href?: string }> = { invite: {}, 'no-invite': {}, open: {} };
-  vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)![1], {
+  const script = html.slice(html.indexOf('<script>') + '<script>'.length, html.indexOf('</script>'));
+  vm.runInNewContext(script, {
     location: { hash: new URL(address).hash }, window: { addEventListener: () => {} },
     document: { getElementById: (id: string) => parts[id] },
   });
